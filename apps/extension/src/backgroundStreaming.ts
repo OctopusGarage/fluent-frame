@@ -56,10 +56,16 @@ export function registerStreamingPortListener(runtime: StreamingRuntime): void {
               nativeStream = undefined;
             }
           },
-          onDisconnectBeforeTerminal(requestId) {
+          onDisconnectBeforeTerminal(requestId, reason) {
             postToContentPort(
               contentPort,
-              createErrorResponse(requestId, "NATIVE_HOST_DISCONNECTED", "Native host disconnected"),
+              createErrorResponse(
+                requestId,
+                "NATIVE_HOST_DISCONNECTED",
+                reason && reason !== "Native host has exited."
+                  ? reason
+                  : "Local helper disconnected before generation finished.",
+              ),
             );
           },
         },

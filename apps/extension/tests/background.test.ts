@@ -641,7 +641,10 @@ describe("background helpers", () => {
         phrases: [{ id: "p1", cueId: 1, phrase: "nice pass", meaningZh: "传得漂亮", explanationEn: "A good pass.", difficulty: "basic" }],
       },
     });
+    const lastError = vi.fn(() => ({ message: "Native host has exited." }));
+    Object.defineProperty(runtime, "lastError", { get: lastError });
     nativePort.emitDisconnect();
+    expect(lastError).toHaveBeenCalledOnce();
     expect(contentPort.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({
       ok: false,
       code: "NATIVE_HOST_DISCONNECTED",
@@ -740,14 +743,17 @@ describe("background helpers", () => {
       type: "progress",
       progress: { stage: "agent", message: "Generating part 1 of 2" },
     });
+    const lastError = vi.fn(() => ({ message: "Native host has exited." }));
+    Object.defineProperty(runtime, "lastError", { get: lastError });
     nativePort.emitDisconnect();
+    expect(lastError).toHaveBeenCalledOnce();
 
     expect(contentPort.postMessage).toHaveBeenCalledWith({
       id: request.id,
       ok: false,
       type: "error",
       code: "NATIVE_HOST_DISCONNECTED",
-      message: "Native host disconnected",
+      message: "Local helper disconnected before generation finished.",
     });
   });
 

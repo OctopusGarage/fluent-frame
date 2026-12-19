@@ -33,7 +33,7 @@ export type NativeClientRuntime = {
 
 export type NativeStreamSink = {
   onMessage(response: HostResponse): void;
-  onDisconnectBeforeTerminal(requestId: string): void;
+  onDisconnectBeforeTerminal(requestId: string, reason?: string): void;
 };
 
 export function normalizeExtensionError(error: unknown): ExtensionError {
@@ -204,8 +204,11 @@ function openStream(
     sink.onMessage(response);
   });
   nativePort.onDisconnect.addListener(() => {
+    // Chrome reports an exit even after the one-shot host has delivered its final frame.
+    // Read lastError inside this callback before checking whether the exit was expected.
+    const reason = runtime.lastError?.message;
     if (!closedByClient && !terminalResponseReceived) {
-      sink.onDisconnectBeforeTerminal(request.id);
+      sink.onDisconnectBeforeTerminal(request.id, reason);
     }
   });
   try {
