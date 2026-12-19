@@ -13,13 +13,19 @@ function setStatus(message: string): void {
   }
 }
 
+function statusFor(view: string) {
+  return (message: string) => {
+    if (!document.getElementById(view)?.hidden) setStatus(message);
+  };
+}
+
 const queue = createPopupQueue({
   doc: document,
   runtime: chrome.runtime,
   openTab: async (url) => {
     await chrome.tabs.create({ url });
   },
-  setStatus,
+  setStatus: statusFor("queue"),
 });
 
 const library = createPopupLibrary({
@@ -28,18 +34,21 @@ const library = createPopupLibrary({
   openTab: async (url) => {
     await chrome.tabs.create({ url });
   },
-  setStatus,
+  setStatus: statusFor("library"),
 });
 
 const tabs = createPopupTabs({
   tabs: chrome.tabs,
+  onLiveState(active) {
+    document.getElementById("generate")!.textContent = active ? "Stop live translation" : "Start live translation";
+  },
   setStatus,
 });
 
 const health = createPopupHealth({
   doc: document,
   runtime: chrome.runtime,
-  setStatus,
+  setStatus: statusFor("translate"),
 });
 
 document.getElementById("generate")?.addEventListener("click", async () => {
@@ -66,13 +75,36 @@ document.getElementById("refresh-health")?.addEventListener("click", () => {
 
 void bindProviders(setStatus)
   .then((native) => {
-    if (!native) return;
+    if (!native) {
+      void tabs.readLiveState();
+      return;
+    }
     void health.refresh();
-    void queue.refresh();
-    void library.refresh();
-    window.setInterval(() => {
-      void queue.refresh();
-      void library.refresh({ preserveStatusOnFailure: true });
-    }, QUEUE_REFRESH_INTERVAL_MS);
+
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("#views button"));
+    let timer: number | undefined;
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        const view = button.getAttribute("aria-controls")!;
+        if (button.getAttribute("aria-pressed") === "true") return;
+        setStatus("");
+        document.querySelector("footer")!.hidden = view !== "translate";
+        document.getElementById("setup")!.hidden = view !== "translate";
+        for (const item of buttons) {
+          item.setAttribute("aria-pressed", String(item === button));
+          document.getElementById(item.getAttribute("aria-controls")!)!.hidden = item !== button;
+        }
+        window.clearInterval(timer);
+        if (view === "queue") {
+          void queue.refresh();
+          timer = window.setInterval(() => {
+            if (!document.hidden && !document.activeElement?.closest("#queue-list")) {
+              void queue.refresh({ preserveStatusOnFailure: true });
+            }
+          }, QUEUE_REFRESH_INTERVAL_MS);
+        }
+        if (view === "library") void library.refresh();
+      });
+    }
   })
   .catch(() => setStatus("Cannot read translation settings."));

@@ -28,6 +28,8 @@ export async function bindProviders(status: (text: string) => void) {
     const api = engine.value === "api",
       cli = ["", "codex", "claude"].includes(engine.value);
     mode.disabled = !api;
+    mode.parentElement!.hidden = !api;
+    target.parentElement!.classList.toggle("wide", !api);
     if (!api) mode.value = cli ? "learn" : "quick";
     profile.parentElement!.hidden = !api;
     enhance.parentElement!.hidden = mode.value !== "quick";
@@ -36,7 +38,7 @@ export async function bindProviders(status: (text: string) => void) {
     if (target.disabled) target.value = "zh-Hans";
     prepare.hidden = engine.value !== "chrome";
     const descriptions: Record<string, string> = {
-      chrome: "On-device • Turn on English CC. No native host needed for live translation.",
+      chrome: "Turn on English CC in YouTube. Translation runs on this device.",
       apple: "On-device • macOS 15+, Command Line Tools and downloaded languages.",
       google: "Sends captions to Google’s unofficial online endpoint. It may be rate limited.",
       cloud: "Sends captions to Google Cloud Translation. Charges may apply.",
@@ -52,7 +54,35 @@ export async function bindProviders(status: (text: string) => void) {
   });
   for (const element of [engine, mode, enhance]) element.addEventListener("change", sync);
   sync();
+  const form = document.getElementById("providers") as HTMLFieldSetElement;
+  const generate = document.getElementById("generate") as HTMLButtonElement;
+  const apply = document.getElementById("apply-provider") as HTMLButtonElement;
+  const signature = () =>
+    JSON.stringify([
+      engine.value,
+      target.value,
+      mode.value,
+      engine.value === "api" ? profile.value.trim() : "",
+      enhance.checked,
+    ]);
+  const initial = signature();
+  function reflectChanges() {
+    const dirty = invalid || signature() !== initial;
+    apply.hidden = !dirty;
+    document.getElementById("discard")!.hidden = !dirty || invalid;
+    generate.hidden = dirty;
+    document.getElementById("views")!.hidden = dirty || saved?.engine === "chrome";
+    document.getElementById("setup")!.hidden = dirty || saved?.engine === "chrome";
+    document.getElementById("status")!.hidden = dirty && !invalid;
+  }
+  form.disabled = false;
+  generate.disabled = false;
+  form.addEventListener("input", reflectChanges);
+  form.addEventListener("change", reflectChanges);
+  reflectChanges();
   prepare.onclick = async () => {
+    prepare.disabled = true;
+    const language = target.value;
     try {
       const api = (window as TranslatorWindow).Translator;
       if (!api) throw Error("Chrome Translator API unavailable.");
@@ -60,12 +90,16 @@ export async function bindProviders(status: (text: string) => void) {
       if ((await api.availability(pair)) === "unavailable") throw Error("Language pair unavailable.");
       notice.textContent = "Preparing language pack. Keep this popup open…";
       (await api.create(pair)).destroy();
-      notice.textContent = "Language pack ready.";
+      if (engine.value === "chrome" && language === target.value) notice.textContent = "Language pack ready.";
     } catch (error) {
-      notice.textContent = String(error);
+      if (engine.value === "chrome" && language === target.value) notice.textContent = String(error);
+    } finally {
+      prepare.disabled = false;
     }
   };
-  document.getElementById("apply-provider")!.onclick = async () => {
+  document.getElementById("discard")!.onclick = () => location.reload();
+  apply.onclick = async () => {
+    apply.disabled = true;
     try {
       if (!engine.value) await chrome.storage.local.set({ translation: null });
       else
@@ -81,6 +115,7 @@ export async function bindProviders(status: (text: string) => void) {
       location.reload();
     } catch (error) {
       notice.textContent = String(error);
+      apply.disabled = false;
     }
   };
   if (invalid) return false;
@@ -88,11 +123,13 @@ export async function bindProviders(status: (text: string) => void) {
     for (const id of ["refresh-health", "enqueue-current", "enqueue-url-form", "queue-card", "subtitle-library-card"])
       document.getElementById(id)!.hidden = true;
     document.getElementById("native-host")!.parentElement!.hidden = true;
-    document.getElementById("generate")!.textContent = "Start / stop live translation";
-    status("Enable English CC on YouTube, then start translation.");
+    document.getElementById("generate")!.textContent = "Start live translation";
+    status("");
     return false;
   }
-  if (saved && !saved.enhance && !["codex", "claude"].includes(saved.engine))
+  if (saved && !saved.enhance && !["codex", "claude"].includes(saved.engine)) {
     document.getElementById("agent")!.hidden = true;
+    if (saved.mode !== "learn") generate.textContent = "Translate this video";
+  }
   return true;
 }

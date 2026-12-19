@@ -1,0 +1,42 @@
+import { expect, type Page } from "@playwright/test";
+import { mkdir, writeFile } from "node:fs/promises";
+
+// Capture only the synthetic Playwright fixtures. No browser profile or live captions.
+export async function evaluateSurface(page: Page, name: string, selector: string) {
+  const run = process.env.FF_UI_EVAL;
+  if (!run) return;
+  const dir = run === "before" ? "dist/evals/before" : "dist/evals/after";
+  await mkdir(dir, { recursive: true });
+  const surface = page.locator(selector);
+  await page.evaluate(() => document.fonts.ready);
+  const metrics = await surface.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    const controls = [...node.querySelectorAll("button,select,input,summary")].filter(
+      (el) => el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().width,
+    );
+    return {
+      height: Math.round(rect.height),
+      scrollHeight: node.scrollHeight,
+      overflow: node.scrollWidth - node.clientWidth,
+      visibleControls: controls.length,
+      clipped: controls
+        .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.tagName !== "SELECT")
+        .map((el) => el.id || el.textContent?.trim()),
+      outside: controls
+        .filter((el) => el.getBoundingClientRect().right > innerWidth + 1 || el.getBoundingClientRect().left < -1)
+        .map((el) => el.id),
+    };
+  });
+  await writeFile(`${dir}/${name}.json`, JSON.stringify(metrics, null, 2));
+  await surface.screenshot({ path: `${dir}/${name}.png`, animations: "disabled" });
+  if (run !== "before") {
+    expect(metrics.overflow).toBeLessThanOrEqual(1);
+    expect(metrics.outside).toEqual([]);
+    expect(metrics.clipped).toEqual([]);
+    if (name === "idle") {
+      expect(metrics.visibleControls).toBeLessThanOrEqual(5);
+      expect(metrics.height).toBeLessThanOrEqual(240);
+    }
+    if (name.startsWith("popup")) expect(metrics.height).toBeLessThanOrEqual(600);
+  }
+}

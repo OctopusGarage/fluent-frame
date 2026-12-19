@@ -123,7 +123,15 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
   });
   ui.mount(doc.body);
 
-  const live = liveTranslator(doc, win, page.currentVideoId, (message) => ui.setStatus(message));
+  function updateAction(active: boolean) {
+    const button = doc.getElementById("ff-generate");
+    const title = button?.querySelector(".ff-command-title");
+    if (!button || !title) return;
+    const local = selection?.engine === "chrome";
+    title.textContent = local ? (active ? "Stop live translation" : "Start live translation") : "Generate subtitles";
+    button.setAttribute("aria-label", local ? title.textContent : "Generate learning subtitles");
+  }
+  const live = liveTranslator(doc, win, page.currentVideoId, (message) => ui.setStatus(message), updateAction);
   function reconcilePlayerUi(): void {
     if (live.active()) live.update(page.mainVideo());
     if (!page.currentVideoId()) {
@@ -180,13 +188,22 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
     const local = value?.engine === "chrome";
     const enqueue = doc.getElementById("ff-enqueue");
     if (enqueue) enqueue.hidden = local;
-    const meta = doc.querySelector("#ff-generate .ff-command-meta");
-    if (meta)
-      meta.textContent = local
-        ? "Start / stop live English CC translation"
-        : value
-          ? value.engine + " · " + value.target
-          : "Translate and explain this video";
+    updateAction(false);
+    const subtitle = doc.querySelector("#ff-panel .ff-subtitle");
+
+    if (subtitle) {
+      const languages: Record<string, string> = { "zh-Hans": "简体中文", "zh-Hant": "繁體中文" };
+      subtitle.textContent = value
+        ? "English → " +
+          (languages[value.target] ??
+            new Intl.DisplayNames(["en"], { type: "language" }).of(value.target) ??
+            value.target)
+        : "English captions";
+    }
+    const translationOnly = value && value.mode !== "learn" && !value.enhance;
+    for (const item of Array.from(doc.querySelectorAll<HTMLElement>("#ff-display [data-learning-only]"))) {
+      item.hidden = Boolean(translationOnly);
+    }
   }
   if (storage?.local) {
     storage.onChanged.addListener((changes, area) => {
@@ -194,7 +211,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
       session.cancel();
       live.stop();
       lastMarkedVideoMetadataKey = "";
-      ui.clearResult("Translation settings changed. Click Generate to start.");
+      ui.clearResult("Translation settings updated.");
       apply(changes.translation.newValue);
     });
     void storage.local.get("translation").then(
@@ -238,6 +255,10 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
         acknowledge({ ok: true });
         return true;
       }
+      if ((message as { type?: unknown }).type === "popupLiveState") {
+        acknowledge({ ok: true, active: live.active() });
+        return true;
+      }
       if ((message as { type?: unknown }).type !== "popupGenerate") {
         return;
       }
@@ -248,7 +269,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
         return true;
       }
       generate(videoId);
-      acknowledge({ ok: true });
+      acknowledge(selection?.engine === "chrome" ? { ok: true, active: live.active() } : { ok: true });
       return true;
     });
   }

@@ -52,10 +52,9 @@ describe("createPopupLibrary", () => {
     await library.refresh();
 
     expect(document.getElementById("subtitle-library-summary")?.textContent).toBe("2 videos with subtitles");
-    expect(Array.from(document.querySelectorAll<HTMLElement>(".subtitle-library-title")).map((item) => item.textContent)).toEqual([
-      "newvideo123",
-      "oldvideo123",
-    ]);
+    expect(
+      Array.from(document.querySelectorAll<HTMLElement>(".subtitle-library-title")).map((item) => item.textContent),
+    ).toEqual(["newvideo123", "oldvideo123"]);
     expect(document.querySelector<HTMLElement>(".subtitle-library-detail")?.textContent).toContain("watched 5m ago");
     expect(document.querySelector<HTMLElement>(".subtitle-library-detail")?.textContent).toContain("3 subtitles");
     document.querySelector<HTMLButtonElement>(".subtitle-library-item button")?.click();
@@ -70,10 +69,12 @@ describe("createPopupLibrary", () => {
       openTab: vi.fn(),
       setStatus: vi.fn(),
     });
-    const videos = Array.from({ length: 21 }, (_, index) => video({
-      videoId: `video${String(index).padStart(6, "0")}`,
-      sortAt: `2026-07-21T00:${String(index).padStart(2, "0")}:00.000Z`,
-    }));
+    const videos = Array.from({ length: 21 }, (_, index) =>
+      video({
+        videoId: `video${String(index).padStart(6, "0")}`,
+        sortAt: `2026-07-21T00:${String(index).padStart(2, "0")}:00.000Z`,
+      }),
+    );
 
     library.render(videos);
 
@@ -95,6 +96,30 @@ describe("createPopupLibrary", () => {
       }),
     ]);
 
-    expect(document.querySelector<HTMLElement>(".subtitle-library-title")?.textContent).toBe("Gary Lineker: All FIFA World Cup Goals");
+    expect(document.querySelector<HTMLElement>(".subtitle-library-title")?.textContent).toBe(
+      "Gary Lineker: All FIFA World Cup Goals",
+    );
   });
+});
+
+it("searches the whole library while rendering only one page at a time", () => {
+  document.body.innerHTML =
+    '<input id="library-search"><div id="subtitle-library-summary"></div><div id="subtitle-library-list"></div><button id="library-more"></button>';
+  const library = createPopupLibrary({
+    doc: document,
+    runtime: { sendMessage: vi.fn() },
+    openTab: vi.fn(),
+    setStatus: vi.fn(),
+  });
+  library.render(Array.from({ length: 30 }, (_, i) => video({ videoId: "video" + i, title: "Title " + i })));
+  expect(document.querySelectorAll(".subtitle-library-item")).toHaveLength(24);
+  const query = document.querySelector<HTMLInputElement>("#library-search")!;
+  query.value = "VIDEO29";
+  query.dispatchEvent(new Event("input"));
+  expect(document.querySelector(".subtitle-library-title")?.textContent).toBe("Title 29");
+  query.value = "";
+  query.dispatchEvent(new Event("input"));
+  document.getElementById("library-more")!.click();
+  expect(document.querySelectorAll(".subtitle-library-item")).toHaveLength(30);
+  expect(document.getElementById("library-more")!.hidden).toBe(true);
 });

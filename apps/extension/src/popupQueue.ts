@@ -67,18 +67,21 @@ function latestJobsFirst(jobs: QueueJob[]): QueueJob[] {
 }
 
 export function createPopupQueue(deps: PopupQueueDeps) {
+  let refreshId = 0;
   async function refresh(options: { preserveStatusOnFailure?: boolean } = {}): Promise<void> {
+    const id = ++refreshId;
     try {
       const response = (await deps.runtime.sendMessage({ type: "getQueue" })) as HostResponse;
+      if (id !== refreshId) return;
       if (response?.ok && response.type === "queue") {
         render(response.queue);
         return;
       }
-      if (!options.preserveStatusOnFailure) {
+      if (id === refreshId && !options.preserveStatusOnFailure) {
         deps.setStatus(response && !response.ok ? response.message : "Queue refresh failed.");
       }
     } catch (error) {
-      if (!options.preserveStatusOnFailure) {
+      if (id === refreshId && !options.preserveStatusOnFailure) {
         deps.setStatus(error instanceof Error ? error.message : "Queue refresh failed.");
       }
     }
@@ -104,7 +107,35 @@ export function createPopupQueue(deps: PopupQueueDeps) {
     await refresh({ preserveStatusOnFailure: preserveStatusOnRefreshFailure });
   }
 
+  const filter = deps.doc.querySelector<HTMLSelectElement>("#queue-filter");
+  const more = deps.doc.getElementById("queue-more");
+  let current: QueueState | undefined;
+  let limit = 8;
+  filter?.addEventListener("change", () => {
+    limit = 8;
+    const list = deps.doc.getElementById("queue-list");
+    if (list) list.scrollTop = 0;
+    if (current) render(current);
+  });
+  more?.addEventListener("click", () => {
+    limit += 8;
+    if (current) render(current);
+  });
   function render(queue: QueueState): void {
+    current = queue;
+    const jobs = latestJobsFirst(queue.jobs).filter((job) => {
+      switch (filter?.value) {
+        case "active":
+          return job.status === "running" || job.status === "queued";
+        case "failed":
+          return job.status === "failed";
+        case "ready":
+          return canOpenJob(job);
+        default:
+          return true;
+      }
+    });
+    if (more) more.hidden = jobs.length <= limit;
     const summary = deps.doc.getElementById("queue-summary");
     const running = deps.doc.getElementById("queue-running");
     const list = deps.doc.getElementById("queue-list");
@@ -115,8 +146,13 @@ export function createPopupQueue(deps: PopupQueueDeps) {
     summary.textContent = `Queued ${counts.queued} · Running ${counts.running} · Ready ${counts.done} · Failed ${counts.failed}`;
     const runningJob = queue.jobs.find((job) => job.status === "running");
     running.textContent = runningJob ? runningJobText(runningJob) : "No active generation";
+    if (filter) {
+      if (!jobs.length)
+        running.textContent = queue.jobs.length ? "No jobs match this filter." : "Add a video to get started.";
+      else if (!runningJob || !jobs.includes(runningJob)) running.textContent = "";
+    }
     list.replaceChildren(
-      ...latestJobsFirst(queue.jobs).slice(0, 8).map((job) => {
+      ...jobs.slice(0, limit).map((job) => {
         const item = deps.doc.createElement("article");
         const text = deps.doc.createElement("div");
         const title = deps.doc.createElement("div");
@@ -127,8 +163,16 @@ export function createPopupQueue(deps: PopupQueueDeps) {
         text.className = "queue-job-text";
         title.className = "queue-job-title";
         title.textContent = jobLabel(job);
+        title.title = title.textContent;
         detail.className = "queue-job-detail";
-        detail.textContent = `${job.status} - ${jobDetail(job)}`;
+        if (canOpenJob(job)) {
+          detail.textContent = `Ready · ${formatPopupRelativeTime(job.updatedAt)}`;
+          detail.title = jobDetail(job);
+        } else if (job.status === "queued") {
+          detail.textContent = `Queued · ${formatPopupRelativeTime(job.createdAt)}`;
+        } else {
+          detail.textContent = job.status === "failed" ? "Failed · " + (job.error || "Try again") : jobDetail(job);
+        }
         text.append(title, detail);
         actions.className = "queue-job-actions";
         if (job.status === "failed") {
@@ -144,6 +188,7 @@ export function createPopupQueue(deps: PopupQueueDeps) {
           const open = deps.doc.createElement("button");
           open.type = "button";
           open.textContent = "Open";
+          open.title = jobDetail(job);
           open.addEventListener("click", () => {
             void deps.openTab(jobDetail(job));
           });

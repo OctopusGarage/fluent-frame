@@ -3,6 +3,7 @@ import { extractYoutubeVideoIdFromUrl } from "./youtubeUrl.js";
 export type PopupTabsDeps = {
   tabs: typeof chrome.tabs;
   setStatus(message: string): void;
+  onLiveState?(active: boolean): void;
 };
 
 function tabMessageErrorMessage(error: unknown): string {
@@ -40,13 +41,28 @@ export function createPopupTabs(deps: PopupTabsDeps) {
         deps.setStatus(failureMessage);
         return;
       }
-      deps.setStatus(successMessage);
+      if (typeof response?.active === "boolean") {
+        deps.onLiveState?.(response.active);
+        deps.setStatus(
+          response.active ? "Check the YouTube panel for translation status." : "Live translation stopped.",
+        );
+      } else deps.setStatus(successMessage);
     } catch (error) {
       deps.setStatus(tabMessageErrorMessage(error));
     }
   }
 
   return {
+    async readLiveState() {
+      try {
+        const tab = await activeTab();
+        if (!tab?.id || !extractYoutubeVideoIdFromUrl(tab.url)) return;
+        const response = await deps.tabs.sendMessage(tab.id, { type: "popupLiveState" });
+        if (typeof response?.active === "boolean") deps.onLiveState?.(response.active);
+      } catch {
+        // A tab opened before installation may have no content script yet.
+      }
+    },
     generate() {
       return sendActiveTabMessage(
         { type: "popupGenerate" },

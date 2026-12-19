@@ -8,7 +8,7 @@ const get = (id: string) => document.getElementById(id) as HTMLInputElement;
 function change(id: string, value: string) {
   const element = get(id);
   element.value = value;
-  element.dispatchEvent(new Event("change"));
+  element.dispatchEvent(new Event("change", { bubbles: true }));
 }
 function mockStorage(translation: unknown) {
   const set = vi.fn().mockRejectedValue(Error("Storage unavailable"));
@@ -84,4 +84,19 @@ it("uses the package default before any install event and honors explicit CLI se
   mockStorage(null);
   expect(await bindProviders(vi.fn())).toBe(true);
   expect(get("engine").value).toBe("");
+});
+
+it("keeps saved actions separate from unapplied settings", async () => {
+  mockStorage({ ...selection, engine: "apple" });
+  await bindProviders(vi.fn());
+  expect(get("apply-provider").hidden).toBe(true);
+  expect(get("generate").hidden).toBe(false);
+  expect(get("mode").parentElement!.hidden).toBe(true);
+  change("target", "fr");
+  expect(get("generate").hidden).toBe(true);
+  expect(get("apply-provider").hidden).toBe(false);
+  expect(get("views").hidden).toBe(true);
+  change("target", "ja");
+  expect(get("generate").hidden).toBe(false);
+  expect(get("views").hidden).toBe(false);
 });

@@ -1,3 +1,4 @@
+import { evaluateSurface } from "./uiEval.js";
 import { expect, test } from "@playwright/test";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -53,7 +54,17 @@ process.stdin.on("data", (chunk) => {
     updatedAt: "2026-07-21T00:00:00.000Z",
     error: "yt-dlp did not produce an SRT caption file"
   };
-  const response = request.type === "getPersonalNotes" ? {
+  const response = request.type === "healthCheck" ? {
+    id: request.id, ok:true, type:"health", health:{
+      agent:"codex",version:"test",workflowVersion:"e2e",cacheDir:"cache",notesFile:"notes.json",
+      remoteCache:{enabled:false},ytDlpPath:"yt-dlp",codexPath:"codex",checks:{ytDlp:true,codex:true,claude:false}
+    }
+  } : request.type === "listCachedVideos" ? {
+    id:request.id,ok:true,type:"cachedVideos",videos:[{
+      videoId:queueJob.videoId,title:"Fixture learning video",captionLanguage:"en",workflowVersion:"e2e",
+      generatedAt:queueJob.createdAt,sortAt:queueJob.createdAt,subtitleCount:3,phraseCount:3
+    }]
+  } : request.type === "getPersonalNotes" ? {
     id: request.id,
     ok: true,
     type: "personalNotes",
@@ -154,12 +165,7 @@ process.stdin.on("data", (chunk) => {
   );
   await chmod(hostPath, 0o755);
 
-  return writeNativeHostManifests(
-    extensionId,
-    hostPath,
-    "FluentFrame Playwright mock native host",
-    extraManifestDirs,
-  );
+  return writeNativeHostManifests(extensionId, hostPath, "FluentFrame Playwright mock native host", extraManifestDirs);
 }
 
 test("loads on YouTube SPA navigation and renders subtitles through native messaging", async () => {
@@ -212,6 +218,7 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await page.goto("https://www.youtube.com/");
     await expect(page.locator("#ff-panel")).toBeVisible();
     await expect(page.locator("#ff-status")).toHaveText("Ready");
+    await evaluateSurface(page, "idle", "#ff-panel");
     await expect(page.getByRole("button", { name: "Close FluentFrame pane" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Reset FluentFrame layout" })).toBeVisible();
     await page.getByRole("button", { name: "Close FluentFrame pane" }).click();
@@ -254,10 +261,33 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await expect(page.locator(".html5-video-player > #ff-video-now")).toContainText("愿强者胜");
     await expect(page.locator(".html5-video-player > #ff-video-now .ff-video-now-item")).toHaveCount(3);
     await expect(page.locator(".html5-video-player > #ff-video-now .ff-video-now-line")).toHaveCount(6);
-    await expect(page.locator(".html5-video-player > #ff-video-now")).not.toContainText("Tonight we're in for an all-action affair,");
+    await expect(page.locator(".html5-video-player > #ff-video-now")).not.toContainText(
+      "Tonight we're in for an all-action affair,",
+    );
     await expect(page.locator(".html5-video-player > #ff-video-now")).not.toContainText("今晚必将是一场激烈大战，");
     await expect(page.locator(".html5-video-player > #ff-video-now")).not.toContainText("A match with lots of action.");
     await expect(page.locator(".html5-video-player > #ff-video-now")).not.toContainText("Why use affair here?");
+    await evaluateSurface(page, "study", "#ff-panel");
+    await expect(page.locator("#ff-english")).toHaveCSS("color", "rgb(255, 255, 255)");
+    await evaluateSurface(page, "captions", ".ff-caption-card");
+    await evaluateSurface(page, "video-now", "#ff-video-now");
+    const panel = await page.locator("#ff-panel").boundingBox();
+    const now = await page.locator("#ff-video-now").boundingBox();
+    expect(now!.x + now!.width).toBeLessThanOrEqual(panel!.x);
+    await page.locator('[aria-controls="ff-phrase-list"]').click();
+    await expect(page.locator("#ff-phrase-list")).toBeVisible();
+    await evaluateSurface(page, "history", "#ff-panel");
+    await page.locator('[aria-controls="ff-notes-list"]').click();
+    await expect(page.locator("#ff-notes-list")).toBeVisible();
+    await page.locator('[aria-controls="ff-current-phrase"]').click();
+    await page.locator("#ff-current-phrase [data-action=note]").first().click();
+    await page.locator('[aria-controls="ff-notes-list"]').click();
+    await expect(page.locator("#ff-notes-list")).toContainText("all-action affair");
+    await evaluateSurface(page, "notes", "#ff-panel");
+    await page.locator('[aria-controls="ff-current-phrase"]').click();
+    await page.locator("#ff-display summary").press("Enter");
+    await expect(page.locator("#ff-toggle-now")).toBeVisible();
+    await evaluateSurface(page, "display", "#ff-panel");
     await page.locator("#ff-toggle-now").click();
     await expect(page.locator(".html5-video-player > #ff-video-now")).toBeHidden();
     await page.locator("#ff-toggle-now").click();
@@ -265,8 +295,10 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await page.locator('#ff-root [data-now-size="large"]').click();
     await expect(page.locator(".html5-video-player > #ff-video-now")).toHaveAttribute("data-now-size", "large");
     await page.locator('#ff-root [data-layout-option="toolbar"]').click();
+    await page.locator("#ff-display summary").press("Enter");
+    await evaluateSurface(page, "toolbar", "#ff-panel");
     await expect(page.locator("#ff-status")).toBeVisible();
-    await expect(page.locator("#ff-status")).toContainText("Learning subtitles ready in");
+    await expect(page.locator("#ff-status")).toHaveText("Added to personal notes");
 
     await page.evaluate(() => {
       const video = document.querySelector("video");
@@ -291,15 +323,41 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await expect(page.locator("#ff-chinese")).toHaveText("无论是西班牙还是法国。");
     await expect(page.locator("#ff-current-phrase")).toContainText("be it Spain or France");
 
+    if (process.env.FF_UI_EVAL) {
+      await page.setViewportSize({ width: 320, height: 560 });
+      await page.locator("#ff-display summary").press("Enter");
+      await page.locator('[data-layout-option="panel"]').click();
+      await page.locator("#ff-display summary").press("Enter");
+      await evaluateSurface(page, "narrow", "#ff-panel");
+    }
     await page.goto(`chrome-extension://${extensionId}/popup.html`);
     await expect(page.getByRole("button", { name: "Generate learning subtitles" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Hide/show page pane" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Reset page pane layout" })).toBeVisible();
+    if (process.env.FF_UI_EVAL) await page.setViewportSize({ width: 380, height: 600 });
+    await expect(page.locator("#status")).toContainText("ready");
+    await evaluateSurface(page, "popup-native", "body");
+    await page.locator('[aria-controls="library"]').click();
+    await expect(page.locator("#subtitle-library-list")).toContainText("Fixture learning video");
+    await evaluateSurface(page, "popup-library", "body");
+    await page.locator("#library-search").fill("other topic");
+    await expect(page.locator("#subtitle-library-summary")).toContainText("No matching videos");
+    await page.locator("#library-search").fill("LEARNING");
+    await expect(page.locator(".subtitle-library-item")).toHaveCount(1);
+    await page.locator('[aria-controls="queue"]').click();
     await expect(page.locator("#queue-summary")).toContainText("Ready 1");
     await expect(page.locator("#queue-summary")).toContainText("Failed 1");
     await expect(page.locator("#queue-list")).toContainText("Fixture learning video");
-    await expect(page.locator("#queue-list")).toContainText("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    await expect(page.locator(".queue-job[data-status=done] .queue-job-detail")).toHaveAttribute(
+      "title",
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    );
     await expect(page.locator("#queue-list")).toContainText("yt-dlp did not produce an SRT caption file");
+    await evaluateSurface(page, "popup-queue", "body");
+    await page.locator("#queue-filter").selectOption("failed");
+    await expect(page.locator(".queue-job")).toHaveCount(1);
+    await expect(page.locator(".queue-job")).toHaveAttribute("data-status", "failed");
+    await page.locator("#queue-filter").selectOption("ready");
     const newTabPromise = context.waitForEvent("page");
     await page.getByRole("button", { name: "Open" }).click();
     const newTab = await newTabPromise;
@@ -313,40 +371,60 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
 });
 
 test("Chrome-only captions work without a host and release the translator on navigation", async () => {
- const {context,userDataDir}=await launchExtensionContext(resolve("apps/extension/dist"));
- try{
- const id=await extensionIdFromContext(context);
- const popup=await context.newPage();
- await popup.goto(`chrome-extension://${id}/popup.html`);
- await popup.locator("#engine").selectOption("chrome");
- await popup.locator("#apply-provider").click();
- await expect(popup.locator("#generate")).toHaveText("Start / stop live translation");
- await expect(popup.locator("#queue-card")).toBeHidden();
- const page=await context.newPage();
- const client=await context.newCDPSession(page);
- let isolated:number|undefined;
- client.on("Runtime.executionContextCreated",({context:world})=>{
- if(world.origin.startsWith("chrome-extension://"+id))isolated=world.id;
- });
- await client.send("Runtime.enable");
- await page.route("https://www.youtube.com/**",route=>route.fulfill({contentType:"text/html",body:
- '<div id="movie_player" class="html5-video-player" style="position:relative;width:960px;height:540px"><video></video><span class="ytp-caption-segment">Hello</span></div>'}));
- await page.goto("https://www.youtube.com/watch?v=o3RPPjzciqo");
- await expect(page.locator("#ff-generate")).toBeAttached();
- await expect.poll(()=>isolated).toBeTruthy();
- await client.send("Runtime.evaluate",{contextId:isolated,expression:`
+  const { context, userDataDir } = await launchExtensionContext(resolve("apps/extension/dist"));
+  try {
+    const id = await extensionIdFromContext(context);
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${id}/popup.html`);
+    await expect(popup.locator("#engine")).toBeEnabled();
+    if (process.env.FF_UI_EVAL) await popup.setViewportSize({ width: 380, height: 600 });
+    await popup.locator("#engine").selectOption("api");
+    await expect(popup.locator("#generate")).toBeHidden();
+    await evaluateSurface(popup, "popup-model", "body");
+    await popup.locator("#discard").click();
+    await expect(popup.locator("#engine")).toHaveValue("");
+    await expect(popup.locator("#generate")).toBeEnabled();
+    await popup.locator("#engine").selectOption("chrome");
+    await popup.locator("#apply-provider").click();
+    await expect(popup.locator("#generate")).toHaveText("Start live translation");
+    await expect(popup.locator("#queue-card")).toBeHidden();
+    if (process.env.FF_UI_EVAL) await popup.setViewportSize({ width: 380, height: 600 });
+    await evaluateSurface(popup, "popup-live", "body");
+    const page = await context.newPage();
+    const client = await context.newCDPSession(page);
+    let isolated: number | undefined;
+    client.on("Runtime.executionContextCreated", ({ context: world }) => {
+      if (world.origin.startsWith("chrome-extension://" + id)) isolated = world.id;
+    });
+    await client.send("Runtime.enable");
+    await page.route("https://www.youtube.com/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: '<div id="movie_player" class="html5-video-player" style="position:relative;width:960px;height:540px"><video></video><span class="ytp-caption-segment">Hello</span></div>',
+      }),
+    );
+    await page.goto("https://www.youtube.com/watch?v=o3RPPjzciqo");
+    await expect(page.locator("#ff-generate")).toBeAttached();
+    await expect.poll(() => isolated).toBeTruthy();
+    await client.send("Runtime.evaluate", {
+      contextId: isolated,
+      expression: `
  globalThis.Translator={availability:async()=>"available",create:async({targetLanguage})=>({
  translate:async text=>targetLanguage+" "+text,destroy(){document.body.dataset.released="yes"}
- })}`});
- await page.locator("#ff-generate").evaluate((button:HTMLElement)=>button.click());
- await expect(page.locator("#ff-live")).toHaveText("zh-Hans Hello");
- await page.locator(".ytp-caption-segment").evaluate(node=>node.textContent="World");
- await expect(page.locator("#ff-live")).toHaveText("zh-Hans World");
- await page.evaluate(()=>history.pushState({},"","/watch?v=12345678901"));
- await expect(page.locator("#ff-live")).toHaveCount(0);
- await expect(page.locator("body")).toHaveAttribute("data-released","yes");
- }finally{
- await context.close();
- await rm(userDataDir,{recursive:true,force:true});
- }
+ })}`,
+    });
+    await page.locator("#ff-generate").evaluate((button: HTMLElement) => button.click());
+    await expect(page.locator("#ff-live")).toHaveText("zh-Hans Hello");
+    await expect(page.locator("#ff-generate")).toHaveAccessibleName("Stop live translation");
+    await evaluateSurface(page, "live-panel", "#ff-panel");
+    await page.locator(".ytp-caption-segment").evaluate((node) => (node.textContent = "World"));
+    await expect(page.locator("#ff-live")).toHaveText("zh-Hans World");
+    await page.evaluate(() => history.pushState({}, "", "/watch?v=12345678901"));
+    await expect(page.locator("#ff-live")).toHaveCount(0);
+    await expect(page.locator("body")).toHaveAttribute("data-released", "yes");
+    await expect(page.locator("#ff-generate")).toHaveAccessibleName("Start live translation");
+  } finally {
+    await context.close();
+    await rm(userDataDir, { recursive: true, force: true });
+  }
 });

@@ -93,7 +93,7 @@ export function createDragController({ doc, root, byId, onChange }: DragControll
   return {
     bind() {
       byId("ff-panel").querySelector(".ff-header")?.addEventListener("mousedown", (event) => {
-        if (event instanceof MouseEvent) {
+        if (event instanceof MouseEvent && !(event.target instanceof Element && event.target.closest("button"))) {
           startDrag(event, "panel");
         }
       });

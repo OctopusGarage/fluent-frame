@@ -78,7 +78,7 @@ export function createCoachUi(doc: Document, options: CoachUiOptions = {}): Coac
     const progress = byId("ff-progress");
     const nextMessage = compactProgressMessage(message);
     progress.textContent = nextMessage ?? "";
-    progress.hidden = !nextMessage;
+    progress.hidden = !nextMessage || nextMessage.startsWith("Ready in ");
   }
 
   function applySubtitleLanguageMode(): void {
@@ -163,6 +163,16 @@ export function createCoachUi(doc: Document, options: CoachUiOptions = {}): Coac
     persistSubtitleLanguageMode();
   });
 
+  const studyViews = Array.from(root.querySelectorAll<HTMLButtonElement>("#ff-study button[aria-controls]"));
+  for (const tab of studyViews) {
+    tab.addEventListener("click", () => {
+      for (const item of studyViews) {
+        item.setAttribute("aria-pressed", String(item === tab));
+        byId(item.getAttribute("aria-controls")!).hidden = item !== tab;
+      }
+    });
+  }
+
   panelToggle.addEventListener("click", () => {
     layoutController.togglePanel();
   });
@@ -241,7 +251,7 @@ export function createCoachUi(doc: Document, options: CoachUiOptions = {}): Coac
     },
     setProgress(message) {
       const progress = byId("ff-progress");
-      progress.textContent = message ?? "";
+      if (progress.textContent !== (message ?? "")) progress.textContent = message ?? "";
       progress.hidden = !message;
     },
     setError(message) {

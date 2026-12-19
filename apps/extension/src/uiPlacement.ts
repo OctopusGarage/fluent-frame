@@ -99,9 +99,9 @@ export function createUiPlacementController(deps: UiPlacementDeps): UiPlacementC
         deps.videoNow.classList.add("ff-video-now-in-player");
         deps.videoNow.hidden = false;
         if (deps.root.dataset.videoNowDragged !== "true") {
-          setStyle(deps.videoNow, "left", "");
+          setStyle(deps.videoNow, "left", "14px");
           setStyle(deps.videoNow, "top", "96px");
-          setStyle(deps.videoNow, "right", "14px");
+          setStyle(deps.videoNow, "right", "auto");
           setStyle(deps.videoNow, "bottom", "auto");
         }
         return;

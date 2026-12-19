@@ -8,12 +8,13 @@ export function createCoachRoot(doc: Document): HTMLElement {
   root.dataset.nowPaneHidden = "false";
   root.dataset.nowSize = "medium";
   root.dataset.subtitleLanguageMode = "bilingual";
+  const mark = `<svg class="ff-brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M6 8h20v14H15l-5 4v-4H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M10 13h12M10 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>`;
   root.innerHTML = `
     <button id="ff-video-badge" type="button" aria-label="Open FluentFrame" title="FluentFrame">
-      <span class="ff-badge-glyph" aria-hidden="true">
-        <span class="ff-badge-spark"></span>
-        <span class="ff-badge-letter">A</span>
-      </span>
+      ${mark}
     </button>
     <div id="ff-overlay" aria-live="polite">
       <div class="ff-caption-card" aria-label="Drag learning subtitles">
@@ -28,80 +29,74 @@ export function createCoachRoot(doc: Document): HTMLElement {
           <span aria-hidden="true"></span>
         </div>
         <div class="ff-brand">
-          <span class="ff-brand-mark" aria-hidden="true">A</span>
+          ${mark}
           <div>
             <div class="ff-title">FluentFrame</div>
-            <div class="ff-subtitle">Bilingual captions and learning notes</div>
+            <div class="ff-subtitle">English captions</div>
           </div>
         </div>
         <div class="ff-header-actions">
-          <div id="ff-status">Ready</div>
+          <button id="ff-reset-layout" class="ff-icon-button" type="button" aria-label="Reset FluentFrame layout" title="Reset layout">↺</button>
           <button id="ff-hide-panel" class="ff-icon-button" type="button" aria-label="Close FluentFrame pane" title="Close pane">
-            <span aria-hidden="true">X</span>
+            <span aria-hidden="true">×</span>
           </button>
         </div>
       </div>
 
-      <button id="ff-generate" class="ff-command ff-primary" type="button" aria-label="Generate learning subtitles">
-        <span class="ff-command-icon" aria-hidden="true">AI</span>
-        <span>
+      <div class="ff-actions">
+        <button id="ff-generate" class="ff-command ff-primary" type="button" aria-label="Generate learning subtitles">
           <span class="ff-command-title">Generate subtitles</span>
-          <span class="ff-command-meta">Translate and explain this video</span>
-        </span>
-      </button>
-      <button id="ff-enqueue" class="ff-command" type="button" aria-label="Add current video to FluentFrame queue">
-        <span class="ff-command-icon" aria-hidden="true">Q</span>
-        <span>
+        </button>
+        <button id="ff-enqueue" class="ff-command" type="button" aria-label="Add current video to FluentFrame queue">
           <span class="ff-command-title">Add to queue</span>
-          <span class="ff-command-meta">Generate before watching later</span>
-        </span>
-      </button>
+        </button>
+      </div>
+      <div id="ff-status" role="status">Ready</div>
       <div id="ff-progress" aria-live="polite" hidden></div>
 
-      <div class="ff-control-row">
-        <button id="ff-toggle-overlay" class="ff-quiet-button" type="button" aria-pressed="false">
-          <span aria-hidden="true">CC</span>
-          <span class="ff-command-title">Subtitles</span>
-          <span class="ff-command-meta">Visible</span>
-        </button>
+      <details id="ff-display">
+        <summary>Display settings</summary>
+        <div class="ff-control-row">
+          <button id="ff-toggle-overlay" class="ff-quiet-button" type="button" aria-pressed="false">
+            <span class="ff-command-title">Subtitles</span>
+            <span class="ff-command-meta">Visible</span>
+          </button>
 
-        <button id="ff-toggle-now" class="ff-quiet-button" type="button" aria-pressed="false">
-          <span aria-hidden="true">N</span>
-          <span class="ff-command-title">Now pane</span>
-          <span class="ff-command-meta">Visible</span>
-        </button>
+          <button id="ff-toggle-now" data-learning-only class="ff-quiet-button" type="button" aria-pressed="false">
+            <span class="ff-command-title">Now pane</span>
+            <span class="ff-command-meta">Visible</span>
+          </button>
 
-        <button id="ff-toggle-subtitle-language" class="ff-quiet-button" type="button" aria-pressed="false">
-          <span aria-hidden="true">EN</span>
-          <span class="ff-command-title">Subtitle text</span>
-          <span class="ff-command-meta">Bilingual</span>
-        </button>
+          <button id="ff-toggle-subtitle-language" class="ff-quiet-button" type="button" aria-pressed="false">
+            <span class="ff-command-title">Subtitle text</span>
+            <span class="ff-command-meta">Bilingual</span>
+          </button>
 
-        <button id="ff-reset-layout" class="ff-quiet-button" type="button" aria-label="Reset FluentFrame layout">
-          <span aria-hidden="true">R</span>
-          <span class="ff-command-title">Reset layout</span>
-          <span class="ff-command-meta">Defaults</span>
-        </button>
+          <span class="ff-setting-label">Panel layout</span>
+          <div class="ff-layout-switch" aria-label="Display style">
+            <button type="button" data-layout-option="panel" aria-pressed="true">Panel</button>
+            <button type="button" data-layout-option="toolbar" aria-pressed="false">Bar</button>
+            <button type="button" data-layout-option="drawer" aria-pressed="false">Study</button>
+          </div>
 
-        <div class="ff-layout-switch" aria-label="Display style">
-          <button type="button" data-layout-option="panel" aria-pressed="true">Panel</button>
-          <button type="button" data-layout-option="toolbar" aria-pressed="false">Bar</button>
-          <button type="button" data-layout-option="drawer" aria-pressed="false">Study</button>
+          <span class="ff-setting-label" data-learning-only>Now pane text size</span>
+          <div class="ff-layout-switch" data-learning-only aria-label="Now pane text size">
+            <button type="button" data-now-size="small" aria-pressed="false">Small</button>
+            <button type="button" data-now-size="medium" aria-pressed="true">Medium</button>
+            <button type="button" data-now-size="large" aria-pressed="false">Large</button>
+          </div>
         </div>
-
-        <div class="ff-layout-switch" aria-label="Now pane text size">
-          <button type="button" data-now-size="small" aria-pressed="false">Small</button>
-          <button type="button" data-now-size="medium" aria-pressed="true">Medium</button>
-          <button type="button" data-now-size="large" aria-pressed="false">Large</button>
-        </div>
-      </div>
-
-      <div class="ff-section-label" data-section-label="now">Now</div>
-      <div id="ff-current-phrase" aria-live="polite"></div>
-      <div class="ff-section-label" data-section-label="history">History</div>
-      <div id="ff-phrase-list"></div>
-      <div class="ff-section-label" data-section-label="notes">Personal Notes</div>
-      <div id="ff-notes-list" aria-live="polite"></div>
+      </details>
+      <section id="ff-study">
+        <nav class="ff-layout-switch" aria-label="Learning">
+          <button type="button" aria-controls="ff-current-phrase" aria-pressed="true">Now</button>
+          <button type="button" aria-controls="ff-phrase-list" aria-pressed="false">History</button>
+          <button type="button" aria-controls="ff-notes-list" aria-pressed="false">Notes</button>
+        </nav>
+        <div id="ff-current-phrase" aria-live="polite"></div>
+        <div id="ff-phrase-list" hidden></div>
+        <div id="ff-notes-list" aria-label="Personal Notes" aria-live="polite" hidden></div>
+      </section>
     </aside>
   `;
   return root;

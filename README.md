@@ -375,6 +375,8 @@ pnpm e2e:live
 
 This opens a real YouTube watch page, downloads real captions with `yt-dlp`, runs the configured local agent through the native host, and verifies that generated subtitles and phrase explanations render in the extension. It defaults to `https://www.youtube.com/watch?v=dQw4w9WgXcQ`; override with `FF_LIVE_YOUTUBE_URL=<url>`.
 
+Run `pnpm eval:all` for the subtitle-quality eval and the interface checks together. Use `pnpm eval:ui` for isolated browser fixtures with simulated translation. The UI checks cover live captions, generation, saving a note, switching views, layout controls, keyboard interaction, queue filters, library search, and narrow screens. Inspect screenshots and layout measurements in `dist/evals/after`. Review caption readability and visual hierarchy alongside the automated checks for clipping, overflow, control count and popup height.
+
 Run the local subtitle-quality eval:
 
 ```bash

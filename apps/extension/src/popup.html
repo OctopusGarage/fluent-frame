@@ -4,6 +4,16 @@
     <meta charset="utf-8" />
     <title>FluentFrame</title>
     <style>
+      :root {
+        color-scheme: dark;
+        --bg: #12161e;
+        --line: #313846;
+        --muted: #b0bbcb;
+        --accent: #86e6ca;
+      }
+      * {
+        box-sizing: border-box;
+      }
       html,
       body {
         width: 100vw;
@@ -13,101 +23,211 @@
         overflow-x: hidden;
       }
       body {
-        box-sizing: border-box;
-        padding: 16px;
-        background: #0f172a;
-        color: #e5eefb;
-        font-family:
-          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        padding: 18px;
+        background: var(--bg);
+        color: #f5f7fb;
+        font:
+          13px/1.45 system-ui,
+          sans-serif;
       }
-      header {
+      [hidden] {
+        display: none !important;
+      }
+      header,
+      nav,
+      footer,
+      form,
+      .row {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 14px;
+        gap: 8px;
+      }
+      header {
+        margin-bottom: 16px;
+        gap: 10px;
       }
       h1 {
+        font-size: 17px;
+        letter-spacing: -0.45px;
         margin: 0;
-        font-size: 16px;
-        font-weight: 700;
       }
-      .subtle {
-        color: #93a4ba;
-        font-size: 12px;
-      }
-      button {
-        box-sizing: border-box;
-        border: 1px solid rgba(148, 163, 184, 0.28);
-        border-radius: 8px;
-        background: rgba(30, 41, 59, 0.86);
-        color: #e5eefb;
-        cursor: pointer;
-        font: inherit;
-      }
-      button:hover {
-        background: rgba(51, 65, 85, 0.9);
-      }
-      #generate {
-        width: 100%;
-        padding: 10px 12px;
-        margin-bottom: 8px;
-        background: #2563eb;
-        border-color: #3b82f6;
-        font-weight: 650;
-      }
-      #enqueue-current {
-        width: 100%;
-        padding: 9px 12px;
-        margin-bottom: 10px;
-        font-weight: 620;
-      }
-      #toggle-page-pane,
-      #reset-page-pane {
-        width: 100%;
-        padding: 9px 12px;
-        margin-bottom: 10px;
-        font-weight: 620;
-      }
-      form {
-        display: flex;
-        gap: 6px;
-        margin-bottom: 12px;
-      }
-      input {
-        box-sizing: border-box;
-        min-width: 0;
-        flex: 1;
-        border: 1px solid rgba(148, 163, 184, 0.28);
-        border-radius: 8px;
-        padding: 8px 9px;
-        background: rgba(15, 23, 42, 0.82);
-        color: #e5eefb;
-        font: inherit;
-      }
-      form button {
-        padding: 8px 10px;
-      }
-      #refresh-health {
+      header svg {
         width: 32px;
         height: 32px;
+        border-radius: 9px;
+        color: var(--accent);
+        background: #223c3b;
       }
-      .status-card {
-        margin-bottom: 12px;
-        border: 1px solid rgba(148, 163, 184, 0.2);
+      header span {
+        margin-left: auto;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      nav {
+        padding: 4px;
+        background: #090d14;
+        border-radius: 11px;
+        gap: 3px;
+        margin-bottom: 18px;
+      }
+      button,
+      select,
+      input {
+        min-width: 0;
+        min-height: 36px;
+        font: inherit;
+        color: inherit;
+        background: #202733;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 7px 10px;
+      }
+      select,
+      button,
+      summary {
+        cursor: pointer;
+      }
+      button {
+        font-weight: 550;
+        transition:
+          background-color 0.14s,
+          border-color 0.14s;
+      }
+      button:hover,
+      select:hover {
+        background: #303948;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+      nav button,
+      footer button {
+        background: none;
+        border: 0;
+        color: var(--muted);
+        flex: 1;
+        font-size: 12px;
+        min-height: 32px;
+      }
+      nav [aria-pressed="true"] {
+        background: #293341;
+        color: white;
         border-radius: 8px;
-        padding: 10px;
-        background: rgba(15, 23, 42, 0.72);
       }
-      .queue-card {
-        margin-bottom: 12px;
+      #providers {
+        padding: 0;
+        border: 0;
+        margin: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px;
+        min-width: 0;
+      }
+      label {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 12px;
+        min-width: 0;
+      }
+      label select,
+      #profile {
+        display: block;
+        width: 100%;
+        margin-top: 5px;
+        font-size: 13px;
+        color: white;
+      }
+      select:disabled {
+        opacity: 1;
+        color: #abb7c8;
+        cursor: default;
+      }
+      input[type="checkbox"] {
+        margin: 0 7px 0 0;
+        vertical-align: middle;
+        min-height: 0;
+        accent-color: var(--accent);
+      }
+      .wide {
+        grid-column: 1/-1;
+      }
+      #notice,
+      #status {
+        font-size: 12px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        color: var(--muted);
+      }
+      #status:empty {
+        display: none;
+      }
+      #notice {
+        padding-left: 10px;
+        border-left: 2px solid #537067;
+      }
+      #prepare {
+        background: none;
+        color: var(--accent);
+      }
+      #generate,
+      #apply-provider,
+      #enqueue-current {
+        width: 100%;
+        min-height: 42px;
+        margin-top: 14px;
+        background: var(--accent);
+        color: #0a3028;
+        border: 0;
+        font-weight: 700;
+      }
+      #generate:hover,
+      #apply-provider:hover,
+      #enqueue-current:hover {
+        background: #a4f3dd;
+      }
+      #enqueue-current {
+        margin: 0 0 10px;
+      }
+      #enqueue-url {
+        flex: 1;
+      }
+      #status {
+        margin-top: 12px;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        margin-top: 14px;
+        padding-top: 10px;
+      }
+      details {
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      summary {
+        padding: 6px 0;
+      }
+      #refresh-health {
+        margin-top: 8px;
       }
       .queue-title,
       .subtitle-library-title-heading {
-        margin-bottom: 7px;
-        color: #dbeafe;
-        font-size: 12px;
-        font-weight: 700;
+        font-weight: 650;
+        margin: 12px 0 6px;
+      }
+      #queue-list {
+        max-height: 200px;
+        overflow: auto;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button {
+          transition: none;
+        }
       }
       #queue-summary,
       #queue-running,
@@ -191,77 +311,182 @@
       .health-line[data-state="missing"] {
         color: #fca5a5;
       }
-      #status {
-        margin-top: 12px;
-        color: #bac8da;
-        font-size: 12px;
+
+      .queue-job-detail,
+      .subtitle-library-detail {
+        font-size: 11px;
         line-height: 1.4;
       }
-      [hidden] { display: none !important; }
-      #providers { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; font-size:12px; }
-      #providers select, #profile { display:block; width:100%; box-sizing:border-box; background:#1e293b; color:white; padding:7px; border:1px solid #475569; border-radius:6px; margin-top:4px; }
-      #providers .wide {grid-column:1/-1}
-      #notice {line-height:1.45;color:#bfdbfe}
+      .queue-job[data-status="failed"] .queue-job-detail {
+        color: #ffb8ae;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .queue-job-actions button,
+      .subtitle-library-item button {
+        min-height: 30px;
+      }
+      .queue-title {
+        justify-content: space-between;
+      }
+      #queue-filter {
+        min-height: 30px;
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      #library-search {
+        width: 100%;
+        margin-bottom: 10px;
+      }
+      .more {
+        width: 100%;
+        margin-top: 6px;
+        min-height: 30px;
+        padding: 4px;
+        color: var(--accent);
+        font-size: 12px;
+      }
+      #queue-running:empty {
+        display: none;
+      }
+      #queue-running {
+        overflow-wrap: anywhere;
+      }
+      .queue-job[data-status="running"] {
+        border-color: #70ceb1;
+      }
+      .queue-job[data-status="failed"] button:first-child {
+        color: #ffb8ae;
+      }
+      #queue-list,
+      #subtitle-library-list {
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+      }
+      #discard {
+        margin-top: 14px;
+        min-height: 42px;
+        flex: none;
+      }
+      #queue-list [data-status="done"] .queue-job-detail {
+        color: #86e6ca;
+      }
     </style>
   </head>
   <body>
     <header>
-      <div>
-        <h1>FluentFrame</h1>
-        <div class="subtle">Local learning subtitles</div>
-      </div>
-      <button id="refresh-health" type="button" title="Refresh setup status">↻</button>
+      <svg class="ff-brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M6 8h20v14H15l-5 4v-4H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        <path d="M10 13h12M10 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+      <h1>FluentFrame</h1>
+      <span>English captions</span>
     </header>
-    <section id="providers" aria-label="Translation settings">
-      <label class="wide">Translate English captions with
-        <select id="engine">
-          <option value="">Configured learning CLI</option>
-          <option value="chrome">Chrome Translator · on device</option>
-          <option value="apple">Apple Translation · on device</option>
-          <option value="google">Google Translate · unofficial</option>
-          <option value="cloud">Google Cloud Translation</option>
-          <option value="api">OpenAI-compatible model</option>
-          <option value="codex">Codex CLI</option><option value="claude">Claude CLI</option>
-        </select>
-      </label>
-      <label>Target language<select id="target">
-        <option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option>
-        <option value="ja">日本語</option><option value="ko">한국어</option>
-        <option value="fr">Français</option><option value="es">Español</option>
-        <option value="de">Deutsch</option><option value="pt">Português</option>
-      </select></label>
-      <label>Mode<select id="mode"><option value="quick">Translate</option><option value="refine">Correct + translate</option><option value="learn">Learning notes</option></select></label>
-      <label class="wide">Model profile<input id="profile" maxlength="48" /></label>
-      <label class="wide"><input id="enhance" type="checkbox" /> Also generate AI learning notes via CLI</label>
-      <div class="wide" id="notice" role="status"></div>
-      <button id="prepare" type="button" class="wide">Prepare Chrome language pack</button>
-      <button id="apply-provider" type="button" class="wide">Apply settings</button>
+    <nav id="views" aria-label="Workspace" hidden>
+      <button aria-controls="translate" aria-pressed="true">Translate</button>
+      <button aria-controls="queue" aria-pressed="false">Queue</button>
+      <button aria-controls="library" aria-pressed="false">Library</button>
+    </nav>
+    <main id="translate">
+      <fieldset id="providers" aria-label="Translation settings" disabled>
+        <label class="wide"
+          >Translation engine
+          <select id="engine">
+            <optgroup label="On device">
+              <option value="chrome">Chrome Translator · live</option>
+              <option value="apple">Apple Translation · full video</option>
+            </optgroup>
+            <optgroup label="Online translation">
+              <option value="google">Google Translate · unofficial</option>
+              <option value="cloud">Google Cloud Translation</option>
+            </optgroup>
+            <optgroup label="AI models &amp; learning">
+              <option value="api">OpenAI-compatible model</option>
+              <option value="">Configured learning CLI</option>
+              <option value="codex">Codex CLI</option>
+              <option value="claude">Claude CLI</option>
+            </optgroup>
+          </select>
+        </label>
+        <label
+          >Translate into<select id="target">
+            <option value="zh-Hans">简体中文</option>
+            <option value="zh-Hant">繁體中文</option>
+            <option value="ja">日本語</option>
+            <option value="ko">한국어</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+            <option value="de">Deutsch</option>
+            <option value="pt">Português</option>
+          </select></label
+        >
+        <label
+          >Mode<select id="mode">
+            <option value="quick">Translate</option>
+            <option value="refine">Correct + translate</option>
+            <option value="learn">Learning notes</option>
+          </select></label
+        >
+        <label class="wide">Model profile<input id="profile" maxlength="48" /></label>
+        <label class="wide"><input id="enhance" type="checkbox" /> Add AI learning notes via CLI</label>
+        <div class="wide" id="notice" role="status"></div>
+        <button id="prepare" type="button" class="wide">Prepare language pack</button>
+      </fieldset>
+      <div class="row">
+        <button id="apply-provider" type="button" hidden>Apply settings</button>
+        <button id="discard" type="button" hidden>Cancel</button>
+      </div>
+      <button id="generate" type="button" disabled>Generate learning subtitles</button>
+    </main>
+    <section id="queue" hidden>
+      <button id="enqueue-current" type="button">Add current video to queue</button>
+      <form id="enqueue-url-form">
+        <input id="enqueue-url" type="url" aria-label="YouTube URL" placeholder="Paste YouTube URL" />
+        <button type="submit">Queue</button>
+      </form>
+      <section id="queue-card" class="status-card queue-card" aria-label="Generation queue">
+        <div class="row queue-title">
+          <span>Generation queue</span>
+          <select id="queue-filter" aria-label="Filter queue">
+            <option value="all">All jobs</option>
+            <option value="active">In progress</option>
+            <option value="failed">Failed</option>
+            <option value="ready">Ready</option>
+          </select>
+        </div>
+        <div id="queue-summary">Loading queue...</div>
+        <div id="queue-running">Checking active job...</div>
+        <div id="queue-list"></div>
+        <button id="queue-more" class="more" hidden>Show more</button>
+      </section>
     </section>
-    <button id="generate" type="button">Generate learning subtitles</button>
-    <button id="toggle-page-pane" type="button">Hide/show page pane</button>
-    <button id="reset-page-pane" type="button">Reset page pane layout</button>
-    <button id="enqueue-current" type="button">Add current video to queue</button>
-    <form id="enqueue-url-form">
-      <input id="enqueue-url" type="url" placeholder="Paste YouTube URL" />
-      <button type="submit">Queue</button>
-    </form>
-    <section id="queue-card" class="status-card queue-card" aria-label="Generation queue">
-      <div class="queue-title">Generation queue</div>
-      <div id="queue-summary">Loading queue...</div>
-      <div id="queue-running">Checking active job...</div>
-      <div id="queue-list"></div>
+    <section id="library" hidden>
+      <section id="subtitle-library-card" class="status-card" aria-label="Subtitle library">
+        <input
+          id="library-search"
+          type="search"
+          placeholder="Search by video title or ID"
+          aria-label="Search subtitle library"
+        />
+        <div id="subtitle-library-summary">Loading subtitle results...</div>
+        <div id="subtitle-library-list"></div>
+        <button id="library-more" class="more" hidden>Show more</button>
+      </section>
     </section>
-    <section id="subtitle-library-card" class="status-card" aria-label="Subtitle library">
-      <div class="subtitle-library-title-heading">Subtitle library</div>
-      <div id="subtitle-library-summary">Loading subtitle results...</div>
-      <div id="subtitle-library-list"></div>
-    </section>
-    <section class="status-card" aria-label="Setup status">
-      <div id="native-host" class="health-line">Checking native host...</div>
-      <div id="yt-dlp" class="health-line">Checking yt-dlp...</div>
-      <div id="agent" class="health-line">Checking local agent...</div>
-    </section>
-    <div id="status">Checking FluentFrame setup...</div>
+    <div id="status" role="status"></div>
+    <footer>
+      <button id="toggle-page-pane" aria-label="Hide/show page pane">Show / hide panel</button>
+      <button id="reset-page-pane" aria-label="Reset page pane layout">Reset layout</button>
+    </footer>
+    <details id="setup" hidden>
+      <summary>Setup &amp; diagnostics</summary>
+      <section aria-label="Setup status">
+        <div id="native-host" class="health-line"></div>
+        <div id="yt-dlp" class="health-line"></div>
+        <div id="agent" class="health-line"></div>
+      </section>
+      <button id="refresh-health" type="button">Refresh status</button>
+    </details>
     <script type="module" src="popup.js"></script>
   </body>
 </html>

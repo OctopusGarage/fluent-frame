@@ -12,6 +12,7 @@ export function liveTranslator(
   win: TranslatorWindow,
   currentId: () => string | undefined,
   status: (text: string) => void,
+  onActive?: (active: boolean) => void,
 ) {
   let generation = 0,
     videoId: string | undefined,
@@ -29,6 +30,7 @@ export function liveTranslator(
     preparation = undefined;
     session?.destroy();
     session = undefined;
+    if (videoId) onActive?.(false);
     videoId = undefined;
     busy = false;
     latest = translated = "";
@@ -38,6 +40,7 @@ export function liveTranslator(
     stop();
     const token = generation;
     videoId = id;
+    onActive?.(true);
     status("Preparing Chrome translation…");
     try {
       if (!win.Translator) throw Error("Chrome Translator API unavailable. Check your desktop Chrome version.");
@@ -45,7 +48,7 @@ export function liveTranslator(
       const availability = await win.Translator.availability(pair);
       if (availability === "unavailable") throw Error("This language pair is unavailable in Chrome.");
       if (token !== generation) return;
-      if (availability !== "available") status("Preparing Chrome language pack. Click Generate again to cancel.");
+      if (availability !== "available") status("Preparing Chrome language pack. Press Stop to cancel.");
       preparation = new AbortController();
       const ready = await win.Translator.create({ ...pair, signal: preparation.signal });
       if (token !== generation || currentId() !== id) {
@@ -54,14 +57,14 @@ export function liveTranslator(
       }
       preparation = undefined;
       session = ready;
-      status("Live translation active. Enable English captions (CC). Click again to stop.");
+      status("Live translation on · Use English CC");
     } catch (e) {
       if (token === generation) {
         stop();
         status(
           e instanceof Error && e.name === "Error"
             ? e.message
-            : "Click Generate on the YouTube page to download the Chrome language pack.",
+            : "Start translation on the YouTube page to download the Chrome language pack.",
         );
       }
     }
@@ -124,7 +127,7 @@ export function liveTranslator(
         () => {
           if (token === generation) {
             stop();
-            status("Chrome translation failed. Click Generate to retry.");
+            status("Chrome translation failed. Start again to retry.");
           }
         },
       )
