@@ -4,6 +4,7 @@ const labels: Record<string, string> = {
   "Fill missing IPA offline": "离线补充难词音标",
   "Offline dictionary unavailable.": "离线词典暂不可用。",
   "US pronunciation (IPA)": "美式音标（IPA）",
+  "Caption wording may differ": "字幕原文与短语可能有出入",
   Level: "难度",
   "Learning level": "学习难度",
   Foundation: "基础",

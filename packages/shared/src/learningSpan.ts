@@ -14,6 +14,8 @@ export const gapLimitMs = 4000;
 function words(text: string) {
   return (
     text
+      .normalize("NFD")
+      .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
       .toLowerCase()
       .replace(/[’‘]/g, "'")
       .match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) ?? []
@@ -22,24 +24,45 @@ function words(text: string) {
 
 // Try the assigned line first. A model can attach a phrase to its final line.
 // In that case accept an earlier start only if the match reaches this line.
-export function learningExample(cues: SubtitleCue[], index: number, phrase: string): SubtitleCue | undefined {
+export function learningExample(cues: SubtitleCue[], index: number, phrase: string): (SubtitleCue & { approximate?: true }) | undefined {
   const target = words(phrase);
   if (!target.length || !cues[index] || localSound(cues[index]!.english)) return;
   for (let start = index; start >= Math.max(0, index - 6); start--) {
     const example = matchFrom(cues, start, index, target);
     if (example) return example;
   }
-  // Rolling captions sometimes assign an expression to the lead-in.
-  // Require an unfinished clause and a verbatim multiword prefix on an overlapping line.
   const anchor = cues[index]!;
   const next = cues[index + 1];
-  if (target.length < 2 || !next || next.id !== anchor.id + 1 || next.startMs >= anchor.endMs ||
-      next.startMs < anchor.startMs || !/\b(?:a|an|the|we['’]re|they['’]re|you['’]re|it['’]s|is|are)\s*$/i.test(anchor.english) ||
+  // ASR may insert a short capitalized fragment inside an infinitive. Keep the
+  // original visible, and distinguish this from a verbatim match in the UI and eval.
+  if (target.length >= 3 && /\bto [A-Z][a-z] (?=[a-z]{4})/.test(anchor.english)) {
+    const tokens = words(anchor.english.replace(/\bto [A-Z][a-z] (?=[a-z]{4})/, "to "));
+    if (tokens.some((_, i) => target.every((w, j) => tokens[i + j] === w))) {
+      return { ...anchor, approximate: true };
+    }
+  }
+  if (!next || next.startMs < anchor.startMs ||
       /^\s*>>/.test(next.english) || localSound(next.english)) return;
-  const prefix = words(next.english);
-  if (target.every((word, i) => prefix[i] === word)) {
-    return { ...anchor, english: anchor.english.trim() + " " + next.english.trim(),
-      chinese: anchor.chinese.trim() + next.chinese.trim() };
+  const left = anchor.english.trim(), right = next.english.trim();
+  // A split contraction has a literal apostrophe at the start of the next line.
+  // Empty SRT entries may leave one ID unused between the stem and suffix.
+  const consecutive = next.id === anchor.id + 1;
+  const narrowGap = next.id === anchor.id + 2 && Math.abs(next.startMs - anchor.endMs) <= 250;
+  if ((consecutive || narrowGap) && next.startMs - anchor.endMs <= 500 && /^['’](m|re|ve|d|ll|s)\b/i.test(right)) {
+    const offset = words(left).length - 1;
+    const joined = words(left + right);
+    if (offset >= 0 && target.every((w, i) => joined[offset + i] === w)) {
+      return { ...anchor, english: left + right, chinese: anchor.chinese.trim() + next.chinese.trim() };
+    }
+  }
+  // An overlapping rolling caption may attach an expression to its lead-in.
+  if (!consecutive || target.length < 2 || next.startMs >= anchor.endMs) return;
+  const lead = /\b(?:a|an|the|we['’]re|they['’]re|you['’]re|it['’]s|is|are)$/i.test(left);
+  const continuation = target.length >= 3 && /^[a-z]/.test(right) &&
+    /\b(?:I|you|we|they|he|she|for|trying to|another [a-z]+)$/.test(left);
+  const prefix = words(right);
+  if ((lead || continuation) && target.every((word, i) => prefix[i] === word)) {
+    return { ...anchor, english: left + " " + right, chinese: anchor.chinese.trim() + next.chinese.trim() };
   }
 }
 

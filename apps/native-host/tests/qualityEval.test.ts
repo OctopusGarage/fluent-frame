@@ -97,3 +97,18 @@ it("accepts translated sound cues with no cards but flags literal sound cards", 
     subtitles: [music], phrases: [{ ...goodOutput.phrases[0]!, phrase: "music", meaningZh: "音乐" }],
   })).toContain("Sound label used as a learning card");
 });
+
+it("rejects missing, reordered and duplicate rows, including crossed ownership", () => {
+  const [one, two] = goodOutput.subtitles;
+  const check = (subtitles: AgentOutput["subtitles"]) =>
+    evaluateAgentOutputQuality(sourceCues, { ...goodOutput, subtitles });
+  expect(check([one!])).toContain("Missing subtitle 2");
+  expect(check([two!,one!])).toContain("Subtitle sequence differs from the source");
+  expect(check([one!,one!])).toContain("Duplicate subtitle IDs");
+  expect(check([{...one!,phraseIds:["p2"]},{...two!,phraseIds:["p1"]}]))
+    .toContain("Subtitle 1 references another cue's phrase p2");
+  expect(check([{...one!,phraseIds:["p1","p1"]},two!])).toContain("Subtitle 1 repeats a phrase ID");
+  expect(evaluateAgentOutputQuality(sourceCues,{
+    ...goodOutput, phrases:[...goodOutput.phrases,goodOutput.phrases[0]!],
+  })).toContain("Duplicate phrase IDs");
+});

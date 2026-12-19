@@ -29,6 +29,7 @@
     "e2e:live": "pnpm build && FF_LIVE_YOUTUBE=1 playwright test e2e/live-youtube.spec.ts",
     "eval:ui": "pnpm build && FF_UI_EVAL=after playwright test e2e/extension.spec.ts",
     "eval:all": "pnpm eval:ai && node scripts/playback-eval.mjs && pnpm eval:ui",
+    "eval:magpie": "pnpm --filter @fluent-frame/native-host... build && node scripts/evals/magpie.mjs",
     "eval:lesson": "pnpm --filter @fluent-frame/native-host... build && node scripts/evals/lesson.mjs",
     "eval:ai": "pnpm --filter @fluent-frame/shared build && pnpm --filter @fluent-frame/native-host build && node scripts/ai-eval.mjs",
     "audit": "pnpm audit --audit-level high",
@@ -49,9 +50,12 @@
       "nanoid": "3.3.18",
       "postcss": "8.5.26",
       "source-map-js": "1.2.2",
-      "test-exclude>glob": "14.0.2",
-      "test-exclude>minimatch": "11.0.1",
-      "glob@14.0.2>minimatch": "11.0.1"
+      "cross-spawn@7": "7.1.1",
+      "ws@8": "8.23.0",
+      "semver@7": "7.8.6",
+      "test-exclude>glob": "14.0.6",
+      "test-exclude>minimatch": "11.0.10",
+      "glob@14.0.6>minimatch": "11.0.10"
     }
   },
   "devDependencies": {

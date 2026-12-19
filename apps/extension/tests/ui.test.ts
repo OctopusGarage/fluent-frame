@@ -1487,3 +1487,21 @@ it("fills legacy cards on demand, remembers the setting and ignores lookups from
     expect(lesson.phrases[0]).not.toHaveProperty("pronunciation");
   } finally { vi.unstubAllGlobals(); }
 });
+
+it("retains keyboard focus after a dictionary check with no visible change", async () => {
+  let finish!: (values: string[]) => void;
+  vi.stubGlobal("chrome", { runtime: { sendMessage: () =>
+    new Promise<string[]>(resolve => { finish = resolve; }) } });
+  try {
+    document.body.replaceChildren();
+    const ui = createCoachUi(document);
+    ui.mount(document.body);
+    const phrase = { ...result.phrases[0]!, phrase: "yacht", pronunciation: { word: "yacht", ipa: "jɑt" } };
+    ui.setResult({ ...result, phrases: [phrase] });
+    const replay = document.querySelector<HTMLButtonElement>("#ff-phrase-list [data-action=jump]")!;
+    replay.focus();
+    finish(["jɑt"]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(replay);
+  } finally { vi.unstubAllGlobals(); }
+});

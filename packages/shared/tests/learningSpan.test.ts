@@ -52,3 +52,19 @@ it("only accepts an adjacent phrase after an unfinished overlapping lead-in", ()
   expect(learningExample([cues[0]!, next], 0, "easy bucket")).toBeUndefined();
   expect(learningExample([{ ...lead, english: "He knows how to win" }], 0, "know how to")).toBeTruthy();
 });
+
+it("keeps original spellings, reassembles contractions and respects speaker boundaries", () => {
+  const pair = (a: string,b: string) => [{ ...cues[0]!, english:a }, { ...cues[1]!, english:b, startMs:900 }];
+  expect(learningExample(pair("Credit to Sane","again"),0,"credit to Sané")?.english).toBe("Credit to Sane");
+  expect(learningExample(pair("Then I","’m going home"),0,"I'm going home")?.english).toBe("Then I’m going home");
+  const split = pair("Then I","’m going home");
+  expect(learningExample([split[0]!, { ...split[1]!, id:3, startMs:1239 }],0,"I'm going home")?.english)
+    .toBe("Then I’m going home");
+  expect(learningExample([split[0]!, { ...split[1]!, id:3, startMs:1400 }],0,"I'm going home")).toBeUndefined();
+  expect(learningExample(pair("Thank you for","making the time"),0,"making the time")?.english).toBe("Thank you for making the time");
+  expect(learningExample(pair("Thank you for",">> making the time"),0,"making the time")).toBeUndefined();
+  expect(learningExample(pair("Then I.","have no idea"),0,"have no idea")).toBeUndefined();
+  expect(learningExample(pair("trying to Fe understand","again"),0,"trying to understand"))
+    .toMatchObject({approximate:true,english:"trying to Fe understand"});
+  expect(learningExample(pair("trying to not understand","again"),0,"trying to understand")).toBeUndefined();
+});

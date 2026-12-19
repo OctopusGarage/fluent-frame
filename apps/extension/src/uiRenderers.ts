@@ -129,6 +129,11 @@ export function renderLearningEventCard(
   if (usageNotes) {
     item.append(usageNotes);
   }
+  if (cue && "approximate" in cue && cue.approximate) {
+    const warning = doc.createElement("small");
+    warning.textContent = "Caption wording may differ";
+    item.append(warning);
+  }
   item.append(context, actions);
   return item;
 }

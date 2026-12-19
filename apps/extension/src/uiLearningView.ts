@@ -41,10 +41,15 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   let activeWindowKey = "";
   let events = indexLearningEvents(undefined);
   const cueIndex = new Map<number, number>();
+  const examples = new Map<string, SubtitleCue>();
   function example(phrase: PhraseExplanation) {
+    const cached = examples.get(phrase.id);
+    if (cached) return cached;
     const index = cueIndex.get(phrase.cueId);
     if (index === undefined) return;
-    return learningExample(sourceCues, index, phrase.phrase) ?? sourceCues[index];
+    const cue = learningExample(sourceCues, index, phrase.phrase) ?? sourceCues[index];
+    if (cue) examples.set(phrase.id, cue);
+    return cue;
   }
   const pageSize = 40;
   let historyLimit = pageSize;
@@ -70,7 +75,19 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       if (!Array.isArray(values) || values.length !== words.length) throw Error();
       words.forEach((word, i) => current.set(word, values[i]));
       busy = false;
-      if (showIpa.checked) refreshHistory();
+      if (showIpa.checked && result) {
+        // A dictionary response may verify everything without changing a single
+        // card. Keep focus, expanded timestamps and scroll position in that case.
+        const previous = result.phrases;
+        filterCards();
+        const changed = result.phrases.some((p, i) =>
+          p.pronunciation?.ipa !== previous[i]?.pronunciation?.ipa ||
+          p.pronunciation?.word !== previous[i]?.pronunciation?.word);
+        if (changed) {
+          renderPhraseList(result);
+          renderCurrentLearningEvents(currentTime);
+        }
+      }
     } catch {
       if (dictionary !== current) return;
       busy = false;
@@ -322,6 +339,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
     clear(message = "Ready") {
       events = [];
       representatives.clear();
+      examples.clear();
       cueIndex.clear();
       historySignature = "";
       historyLimit = pageSize;
@@ -352,6 +370,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       if (result?.videoId !== nextResult.videoId) loadMastery(nextResult.videoId);
       allCards = { ...nextResult, phrases: consistentLevels(nextResult.phrases) };
       filterCards();
+      examples.clear();
       cueIndex.clear();
       nextResult.subtitles.forEach((cue, i) => cueIndex.set(cue.id, i));
       sourceCues = nextResult.subtitles;

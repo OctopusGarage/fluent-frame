@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { writeCachedCaptions } from "../apps/native-host/dist/captionCache.js";
 import { execFile } from "node:child_process";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,7 +11,8 @@ const execFileAsync = promisify(execFile);
 const LIVE_VIDEO_URL = process.env.FF_LIVE_YOUTUBE_URL ?? "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 const LIVE_VIDEO_ID = new URL(LIVE_VIDEO_URL).searchParams.get("v") ?? "dQw4w9WgXcQ";
 
-test.skip(process.env.FF_LIVE_YOUTUBE !== "1", "Set FF_LIVE_YOUTUBE=1 to run the live YouTube/native-host e2e.");
+const isolatedApple = process.env.FF_APPLE_FIXTURE === "1" && process.env.FF_LIVE_YOUTUBE !== "1";
+test.skip(!isolatedApple && process.env.FF_LIVE_YOUTUBE !== "1", "Set FF_LIVE_YOUTUBE=1 to run the live YouTube/native-host e2e.");
 test.setTimeout(360_000);
 
 function shellQuote(value: string): string {
@@ -95,7 +97,9 @@ exec "${process.execPath}" "${hostPath}"
   ]);
 }
 
-test("generates subtitles on a real YouTube watch page through the real native host", async () => {
+test(isolatedApple
+  ? "Apple translates and seeks between cached captions on an isolated player"
+  : "generates subtitles on a real YouTube watch page through the real native host", async () => {
   const extensionPath = resolve("apps/extension/dist");
   const discovery = await launchExtensionContext(extensionPath);
   const extensionId = await extensionIdFromContext(discovery.context);
@@ -110,7 +114,7 @@ test("generates subtitles on a real YouTube watch page through the real native h
   try {
     await expect.poll(async () => extensionIdFromContext(context)).toBe(extensionId);
 
-    const local = process.env.FF_LIVE_APPLE === "1";
+    const local = isolatedApple || process.env.FF_LIVE_APPLE === "1";
     await context.serviceWorkers()[0]!.evaluate(async (apple) => {
       await chrome.storage.local.set({
         translation: apple
@@ -125,10 +129,24 @@ test("generates subtitles on a real YouTube watch page through the real native h
       });
     }, local);
     const page = context.pages()[0] ?? (await context.newPage());
+    if (isolatedApple) {
+      await writeCachedCaptions(join(nativeHostDir, "cache"), LIVE_VIDEO_ID, "en",
+        "1\n00:20:00,000 --> 00:20:03,000\nWelcome to the lesson.\n\n2\n00:30:00,000 --> 00:30:03,000\nThe train leaves at noon.");
+      await page.route("**/*", route => route.fulfill({
+        contentType: "text/html",
+        body: `<div id="movie_player" class="html5-video-player">
+          <video width="960" height="540"></video><div class="ytp-right-controls"></div></div>
+          <script>Object.defineProperty(document.querySelector("video"), "duration", {value: 1810})</script>`,
+      }));
+    }
     await page.goto(LIVE_VIDEO_URL, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await expect(page.locator("#ff-panel")).toBeVisible({ timeout: 30_000 });
     if (local) {
       const player = page.locator("#movie_player video").first();
+      if (!isolatedApple) {
+        const login = page.getByText(/sign in to confirm you.re not a bot/i).first();
+        await expect(login, "YouTube requires login before the player can seek").not.toBeVisible();
+      }
       await expect
         .poll(() => player.evaluate((video: HTMLVideoElement) => video.duration), { timeout: 30000 })
         .toBeGreaterThan(1800);

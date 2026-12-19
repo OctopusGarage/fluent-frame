@@ -14,7 +14,12 @@ for (const path of files) {
   assertLearningSubtitleResult(lesson);
   const { subtitles, phrases } = withoutSoundCards(lesson);
   const indices = new Map(subtitles.map((cue, i) => [cue.id, i]));
-  const unmatched = phrases.filter(p => !learningExample(subtitles, indices.get(p.cueId), p.phrase));
+  const unmatched = [], approximate = [];
+  for (const p of phrases) {
+    const example = learningExample(subtitles, indices.get(p.cueId), p.phrase);
+    if (!example) unmatched.push(p);
+    else if (example.approximate) approximate.push(p.cueId);
+  }
   const groups = groupCards(consistentLevels(phrases));
   const hints = groups.filter(([p]) => pronunciationHint(p.phrase, p.pronunciation));
   console.log(JSON.stringify({
@@ -22,6 +27,7 @@ for (const path of files) {
     cards: phrases.length,
     grouped: phrases.length - groups.length,
     hints: hints.length,
+    approximateCueIds: approximate,
     unmatchedCueIds: unmatched.map(p => p.cueId),
   }));
   if (unmatched.length) process.exitCode = 1;

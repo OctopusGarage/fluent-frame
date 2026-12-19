@@ -79,6 +79,8 @@ try {
   });
   assert.equal(result.mode, "generated", result.fallbackReason);
   assert.equal(arrived.size, cues.length);
+  assert.equal(late.length, 0, "Learning cards fell behind the fixture timeline");
+  assert.ok(wireBytes < bytes, "Incremental updates exceeded full snapshots");
   assert.deepEqual(
     result.result.subtitles.map((s) => s.id),
     cues.map((c) => c.id),

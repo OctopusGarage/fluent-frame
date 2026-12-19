@@ -14,12 +14,18 @@ function wordCount(value: string): number {
 
 export function evaluateAgentOutputQuality(sourceCues: RawSubtitleCue[], output: AgentOutput): string[] {
   const failures: string[] = [];
-  if (sourceCues.length === 0) {
-    return failures;
+  const outputIds = new Set(output.subtitles.map(c => c.id));
+  for (const cue of sourceCues) {
+    if (!outputIds.has(cue.id)) failures.push(`Missing subtitle ${cue.id}`);
+  }
+  if (outputIds.size !== output.subtitles.length) failures.push("Duplicate subtitle IDs");
+  if (output.subtitles.some((cue, i) => cue.id !== sourceCues[i]?.id)) {
+    failures.push("Subtitle sequence differs from the source");
   }
 
   const sourceById = new Map(sourceCues.map((cue) => [cue.id, cue]));
-  const phraseIds = new Set(output.phrases.map((phrase) => phrase.id));
+  const owners = new Map(output.phrases.map(p => [p.id, p.cueId]));
+  if (owners.size !== output.phrases.length) failures.push("Duplicate phrase IDs");
   const referencedPhraseIds = new Set(output.subtitles.flatMap((subtitle) => subtitle.phraseIds));
 
   for (const subtitle of output.subtitles) {
@@ -37,9 +43,14 @@ export function evaluateAgentOutputQuality(sourceCues: RawSubtitleCue[], output:
     if (!hasHanText(subtitle.chinese)) {
       failures.push(`Subtitle ${subtitle.id} is missing Chinese translation`);
     }
+    if (new Set(subtitle.phraseIds).size !== subtitle.phraseIds.length) {
+      failures.push(`Subtitle ${subtitle.id} repeats a phrase ID`);
+    }
     for (const phraseId of subtitle.phraseIds) {
-      if (!phraseIds.has(phraseId)) {
+      if (!owners.has(phraseId)) {
         failures.push(`Subtitle ${subtitle.id} references unknown phrase ${phraseId}`);
+      } else if (owners.get(phraseId) !== subtitle.id) {
+        failures.push(`Subtitle ${subtitle.id} references another cue's phrase ${phraseId}`);
       }
     }
   }

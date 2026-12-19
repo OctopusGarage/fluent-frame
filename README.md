@@ -104,7 +104,7 @@ The offline [CMUdict](https://github.com/cmusphinx/cmudict) subset is distribute
 
 In learning mode, an isolated lowercase consonant caught between nearby sound cues and overlapping the next sound is preserved as source text and marked unclear locally. This prevents an empty model translation from blocking the lesson.
 
-After building, `node scripts/evals/study-cards.mjs lesson.json` replays saved learning result JSON offline, reports grouping and pronunciation coverage, and flags unmatched examples. Matching checks text alignment only.
+After building, `node scripts/evals/study-cards.mjs lesson.json` replays saved learning result JSON offline, reports grouping and pronunciation coverage, and flags unmatched examples. The separate `approximateCueIds` list marks uncertain transcription fragments. The study panel keeps the original wording and labels these cases. Matching checks text alignment only.
 
 `node scripts/evals/levels.mjs` checks classification with six synthetic lines using the configured Magpie profile. Add `--ipa` to test contextual readings, unfamiliar words and simple greetings. This optional check consumes model allowance.
 
@@ -413,6 +413,8 @@ This opens a real YouTube watch page, downloads real captions with `yt-dlp`, run
 
 Run `pnpm eval:all` for the subtitle-quality eval, playback benchmark and interface checks together. Use `pnpm eval:ui` for isolated browser fixtures with simulated translation. The UI checks cover bookmark creation, recovery, navigation and pagination, applied settings for eight engines, live captions, generation, saving a note, switching views, layout controls, keyboard interaction, queue filters, library search, and narrow screens. Inspect screenshots and layout measurements in `dist/evals/after`. Review the latest screenshots for visual hierarchy, readable captions, discoverable actions and actionable error messages. Automated checks cover clipping, viewport bounds, control names, button dimensions, save layout stability and popup height. Provider settings tests exercise the interface without submitting captions to online services.
 
+Run `pnpm eval:magpie` for an opt-in check using the local Magpie profile at `http://127.0.0.1:3425`. It consumes model allowance for synthetic bilingual subtitles, difficulty and IPA checks, audio labels and a 64-line lesson. It also runs the simulated playback benchmark. It exits with a failure if any suite fails, a lesson card arrives after its playback deadline or incremental updates exceed the full snapshot payload. The first card defines the fixture playback start. Real player and network behavior need separate checks.
+
 Run the local subtitle-quality eval:
 
 ```bash
@@ -423,7 +425,9 @@ Run `pnpm eval:playback` to compare one and two workers over 1,200 synthetic cue
 
 Set `FF_EVAL_ENGINE=apple` or `FF_EVAL_ENGINE=codex` before `pnpm eval:ai` to measure first and final delivery through the production scheduler on six English cues. Use `FF_EVAL_ENGINE=api FF_EVAL_PROFILE=studio pnpm eval:ai` to opt into a configured model endpoint. This transmits the synthetic sample and may incur charges. These timings exclude YouTube retrieval, package downloads and rendering.
 
-Optional real-device checks use isolated browser profiles. Set `FF_TRANSLATE_KIT` to the installed Chrome TranslateKit directory and run `pnpm exec playwright test e2e/chrome-translation.spec.ts` to exercise the actual browser model with synthetic captions. Chrome may initialize or download a language pack. For a real YouTube seek check on macOS, run `FF_LIVE_APPLE=1 FF_LIVE_YOUTUBE_URL="https://www.youtube.com/watch?v=rfscVS0vtbw" pnpm e2e:live` with English and Chinese installed. This checks local translation at 20 and 30 minutes without sending the course to an LLM.
+Optional real-device checks use isolated browser profiles. After building, run `FF_APPLE_FIXTURE=1 pnpm exec playwright test e2e/live-youtube.spec.ts` on macOS to check real Apple translation with an isolated player and cached synthetic captions at 20 and 30 minutes. This does not exercise YouTube login, caption retrieval or network playback. `FF_LIVE_YOUTUBE=1` takes precedence over fixture mode. For an installed-host test using the local Magpie subscription and six synthetic cues, run `FF_LIVE_MAGPIE=1 pnpm exec playwright test e2e/magpie.spec.ts`.
+
+Set `FF_TRANSLATE_KIT` to the installed Chrome TranslateKit directory and run `pnpm exec playwright test e2e/chrome-translation.spec.ts` to exercise the actual browser model with synthetic captions. Chrome may initialize or download a language pack. For a real YouTube seek check on macOS, run `FF_LIVE_APPLE=1 FF_LIVE_YOUTUBE_URL="https://www.youtube.com/watch?v=rfscVS0vtbw" pnpm e2e:live` with English and Chinese installed. This checks local translation at 20 and 30 minutes without sending the course to an LLM.
 
 The default AI eval sends a small SRT sample to the same prompt used by the native host, then validates that the local agent returns strict JSON with preserved cue IDs/timing, corrected English, natural Chinese text, phrase references, explanations, and valid difficulty labels.
 
