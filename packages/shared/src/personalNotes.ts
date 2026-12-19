@@ -1,3 +1,4 @@
+import { parsePronunciation } from "./pronunciation.js";
 import type { PersonalNote, UsageNote } from "./protocol.js";
 import { parseYoutubeVideoId } from "./protocolScalars.js";
 
@@ -51,6 +52,8 @@ function parsePersonalNote(value: unknown, parseYoutubeVideoId: (value: unknown)
     throw new Error("Invalid personal notes");
   }
   const usageNotes = parseUsageNotes(raw.usageNotes);
+  const phrase = parseNonEmptyString(raw.phrase);
+  const pronunciation = parsePronunciation(phrase, raw.pronunciation);
   return {
     id,
     videoId: parseYoutubeVideoId(raw.videoId),
@@ -58,7 +61,8 @@ function parsePersonalNote(value: unknown, parseYoutubeVideoId: (value: unknown)
     startMs: parseNonNegativeNumber(raw.startMs),
     sentenceEnglish: parseNonEmptyString(raw.sentenceEnglish),
     sentenceChinese: parseNonEmptyString(raw.sentenceChinese),
-    phrase: parseNonEmptyString(raw.phrase),
+    phrase,
+    ...(pronunciation ? { pronunciation } : {}),
     meaningZh: parseNonEmptyString(raw.meaningZh),
     explanationEn: parseNonEmptyString(raw.explanationEn),
     ...(usageNotes ? { usageNotes } : {}),

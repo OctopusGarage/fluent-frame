@@ -1003,3 +1003,4 @@
 
 .ff-occurrences summary { cursor: pointer; }
 .ff-occurrences button { margin: 6px 6px 0 0; font-variant-numeric: tabular-nums; }
+#ff-panel:has(#ff-ipa:not(:checked)) .ff-pronunciation { display: none; }

@@ -1443,3 +1443,17 @@ it("shows one US pronunciation per study card and keeps repeated playback positi
   expect(list.querySelector("article")!.dataset.active).toBe("true");
   expect(phrases[0]!.difficulty).toBe("basic");
 });
+
+it("keeps a model reading outside the offline list when saving and restoring a note", async () => {
+  document.body.replaceChildren();
+  const save = vi.fn(async (_notes: unknown[]) => {});
+  const ui = createCoachUi(document, { notesStore: { load: async () => [], save } });
+  ui.mount(document.body);
+  const pronunciation = { word: "lead", ipa: "lɛd" };
+  ui.setResult({ ...result, phrases: [{ ...result.phrases[0]!, phrase: "lead poisoning", pronunciation }] });
+  expect(document.querySelector("#ff-current-phrase .ff-pronunciation")?.textContent).toBe("US · lead /lɛd/");
+  document.querySelector<HTMLButtonElement>('[data-action="note"]')!.click();
+  await vi.waitFor(() => expect(save).toHaveBeenCalled());
+  expect(parsePersonalNotes(save.mock.calls[0]![0])[0]?.pronunciation).toEqual(pronunciation);
+  expect(document.querySelector("#ff-notes-list .ff-pronunciation")?.textContent).toBe("US · lead /lɛd/");
+});

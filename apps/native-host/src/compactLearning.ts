@@ -1,3 +1,4 @@
+import { parsePronunciation } from "@fluent-frame/shared/dist/pronunciation.js";
 import {
   type RawSubtitleCue,
   assertAgentOutput,
@@ -6,6 +7,13 @@ import {
   type AgentOutput,
   type PhraseExplanation,
 } from "@fluent-frame/shared";
+
+function cleanHint(card: PhraseExplanation) {
+  if (card.pronunciation === undefined) return card;
+  const { pronunciation, ...base } = card;
+  const hint = parsePronunciation(card.phrase, pronunciation);
+  return hint ? { ...base, pronunciation: hint } : base;
+}
 
 export class IncompleteLearning extends Error {
   constructor(
@@ -21,7 +29,7 @@ export function expandLearning(value: unknown, text: string): AgentOutput {
   const items = (value as { items?: unknown })?.items;
   if (!Array.isArray(items)) {
     assertAgentOutput(value);
-    return value;
+    return { ...value, phrases: value.phrases.map(cleanHint) };
   }
   const { result, missing } = collectLearning(items, parseSrt(text));
   if (missing.length) throw new IncompleteLearning(result, missing);
@@ -56,7 +64,7 @@ export function collectLearning(items: unknown[], source: RawSubtitleCue[]) {
         candidate.meaningZh.trim() &&
         candidate.explanationEn.trim()
       )
-        phrases.push(candidate);
+        phrases.push(cleanHint(candidate));
     }
     if (item.phrases.length && !phrases.length) {
       missing.push(cue.id);

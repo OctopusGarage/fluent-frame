@@ -1,3 +1,4 @@
+import { parsePronunciation } from "@fluent-frame/shared/dist/pronunciation.js";
 // Broad General American IPA. Exact forms only, since spelling alone cannot
 // disambiguate words such as "lead" or predict a suffix's pronunciation.
 const pronunciations = new Map(Object.entries({
@@ -69,8 +70,13 @@ const pronunciations = new Map(Object.entries({
   wholesome: "ˈhoʊlsəm",
 }));
 
-export function pronunciationHint(phrase: string): string | undefined {
+export function pronunciationHint(phrase: string, proposed?: unknown): string | undefined {
   const words = phrase.match(/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}]+)*/gu) ?? [];
+  const hint = parsePronunciation(phrase, proposed);
+  if (hint) {
+    const ipa = pronunciations.get(hint.word.toLowerCase()) ?? hint.ipa;
+    return (words.length > 1 ? hint.word + " " : "") + "/" + ipa + "/";
+  }
   for (const word of words) {
     const ipa = pronunciations.get(word.toLowerCase());
     if (ipa) return (words.length > 1 ? word + " " : "") + "/" + ipa + "/";

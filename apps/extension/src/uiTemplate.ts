@@ -79,6 +79,7 @@ export function createCoachRoot(doc: Document): HTMLElement {
             <span class="ff-command-meta">Bilingual</span>
           </button>
 
+          <label class="ff-language-row" data-learning-only>US pronunciation (IPA)<input type="checkbox" id="ff-ipa" checked></label>
           <label class="ff-language-row">Interface language<select aria-label="Interface language" id="ff-ui-language"><option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option></select></label>
           <span class="ff-setting-label">Panel layout</span>
           <div class="ff-layout-switch" aria-label="Display style">

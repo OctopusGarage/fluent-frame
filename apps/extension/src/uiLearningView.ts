@@ -53,14 +53,16 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   const keyFor = (video: string, phrase: PhraseExplanation) =>
     "mastered:" + video + ":" + senseKey(phrase);
   const level = deps.byId<HTMLSelectElement>("ff-level");
+  const showIpa = deps.byId<HTMLInputElement>("ff-ipa");
   const hideKnown = deps.byId<HTMLInputElement>("ff-hide-known");
   const filters = deps.byId("ff-filters");
   let currentTime = 0;
   let allCards: LearningSubtitleResult | undefined;
   let preferenceVersion = 0;
   function applyPreferences(value: unknown) {
-    const prefs = value as { level?: string; hideKnown?: boolean } | undefined;
+    const prefs = value as { level?: string; hideKnown?: boolean; showIpa?: boolean } | undefined;
     level.value = prefs?.level === "advanced" || prefs?.level === "basic" ? prefs.level : "useful";
+    showIpa.checked = prefs?.showIpa !== false;
     hideKnown.checked = prefs?.hideKnown === true;
     historyLimit = pageSize;
   }
@@ -80,10 +82,10 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
     preferenceVersion++;
     historyLimit = pageSize;
     refreshHistory();
-    if (storage?.local) void storage.local.set({ learningFilters: {level:level.value, hideKnown:hideKnown.checked} })
+    if (storage?.local) void storage.local.set({ learningFilters: {level:level.value, hideKnown:hideKnown.checked, showIpa:showIpa.checked} })
       .catch(() => deps.setStatus("Could not save learning preferences."));
   }
-  level.onchange = hideKnown.onchange = savePreferences;
+  level.onchange = hideKnown.onchange = showIpa.onchange = savePreferences;
   let readVersion = 0;
   function loadMastery(video: string) {
     const version = ++readVersion;

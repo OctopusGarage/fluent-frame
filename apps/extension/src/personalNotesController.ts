@@ -107,6 +107,7 @@ export function createPersonalNotesController(deps: PersonalNotesControllerDeps)
           phrase: phrase?.phrase ?? normalizeText(cue.english),
           meaningZh: phrase?.meaningZh ?? normalizeText(cue.chinese || "Translation pending"),
           explanationEn: phrase?.explanationEn ?? "Subtitle sentence",
+          ...(phrase?.pronunciation ? { pronunciation: phrase.pronunciation } : {}),
           ...(phrase?.usageNotes ? { usageNotes: phrase.usageNotes } : {}),
           savedAt: new Date().toISOString(),
         };

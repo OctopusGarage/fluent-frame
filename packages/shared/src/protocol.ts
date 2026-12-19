@@ -33,6 +33,7 @@ export type PhraseExplanation = {
   phrase: string;
   meaningZh: string;
   explanationEn: string;
+  pronunciation?: import("./pronunciation.js").Pronunciation;
   noteZh?: string;
   usageNotes?: UsageNote[];
   difficulty: Difficulty;
@@ -64,6 +65,7 @@ export type PersonalNote = {
   phrase: string;
   meaningZh: string;
   explanationEn: string;
+  pronunciation?: import("./pronunciation.js").Pronunciation;
   usageNotes?: UsageNote[];
   savedAt: string;
 };

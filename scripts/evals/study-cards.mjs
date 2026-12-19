@@ -16,7 +16,7 @@ for (const path of files) {
   const indices = new Map(subtitles.map((cue, i) => [cue.id, i]));
   const unmatched = phrases.filter(p => !learningExample(subtitles, indices.get(p.cueId), p.phrase));
   const groups = groupCards(consistentLevels(phrases));
-  const hints = groups.filter(([p]) => pronunciationHint(p.phrase));
+  const hints = groups.filter(([p]) => pronunciationHint(p.phrase, p.pronunciation));
   console.log(JSON.stringify({
     video: lesson.videoId,
     cards: phrases.length,

@@ -152,6 +152,7 @@ process.stdin.on("data", (chunk) => {
           id: "phrase-3",
           cueId: 3,
           phrase: "be it Spain or France",
+          pronunciation: { word: "France", ipa: "fræns" },
           meaningZh: "无论西班牙还是法国",
           explanationEn: "Means either option is possible.",
           difficulty: "useful"
@@ -321,6 +322,12 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await page.locator('[aria-controls="ff-current-phrase"]').click();
     await page.locator("#ff-display summary").press("Enter");
     await expect(page.locator("#ff-toggle-now")).toBeVisible();
+    const ipa = page.locator("#ff-current-phrase .ff-pronunciation").last();
+    await expect(ipa).toHaveText("US · France /fræns/");
+    await page.locator("#ff-ipa").uncheck();
+    await expect(ipa).toBeHidden();
+    await page.locator("#ff-ipa").check();
+    await expect(ipa).toBeVisible();
     await evaluateSurface(page, "display", "#ff-panel");
     await page.locator("#ff-toggle-now").click();
     await expect(page.locator(".html5-video-player > #ff-video-now")).toBeHidden();

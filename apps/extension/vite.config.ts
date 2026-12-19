@@ -16,6 +16,11 @@ function copyDirectory(sourceDir: string, targetDir: string): void {
 }
 
 export default defineConfig({
+  // Inline the validator in the classic content script. The background module
+  // also uses it via the shared package's compiled personal note parser.
+  resolve: { alias: {
+    "@fluent-frame/shared/dist/pronunciation.js": resolve(__dirname, "../../packages/shared/src/pronunciation.ts"),
+  } },
   define: {
     __FF_DEFAULT_TRANSLATION__: process.env.FF_BROWSER_DEFAULT === "1"
       ? JSON.stringify({engine:"chrome",mode:"quick",target:"zh-Hans",profile:"default",enhance:false})
