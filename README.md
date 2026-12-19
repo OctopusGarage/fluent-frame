@@ -106,7 +106,7 @@ In learning mode, an isolated lowercase consonant caught between nearby sound cu
 
 After building, `node scripts/evals/study-cards.mjs lesson.json` replays saved learning result JSON offline, reports grouping and pronunciation coverage, and flags unmatched examples. The separate `approximateCueIds` list marks uncertain transcription fragments. The study panel keeps the original wording and labels these cases. Matching checks text alignment only.
 
-`node scripts/evals/levels.mjs` checks classification with six synthetic lines using the configured Magpie profile. Add `--ipa` to test contextual readings, unfamiliar words and simple greetings. This optional check consumes model allowance.
+`node scripts/evals/levels.mjs` checks classification with six synthetic lines using the configured Magpie profile. Add `--ipa` to check both readings of *lead*, the sounds and primary stress of *entrepreneur* and *psychological*, and the absence of IPA on simple greetings. This optional check consumes model allowance.
 
 **Study records** counts distinct phrases across videos, mastered cards, cards due and cards reviewed today. Filter repeated phrases to compare examples. Removing mastery keeps the card and reflection.
 
