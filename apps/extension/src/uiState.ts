@@ -50,23 +50,26 @@ export function selectCaptionWindow(cues: SubtitleCue[], currentMs: number): Cap
   };
 }
 
-export function selectLearningEventWindow(result: LearningSubtitleResult | undefined, currentMs: number): PhraseExplanation[] {
-  if (!result || result.phrases.length === 0) {
-    return [];
-  }
-  const cueById = new Map(result.subtitles.map((subtitle) => [subtitle.id, subtitle]));
-  const events = result.phrases
+export function indexLearningEvents(result: LearningSubtitleResult | undefined) {
+  const cueById = new Map(result?.subtitles.map((subtitle) => [subtitle.id, subtitle]));
+  return (result?.phrases ?? [])
     .map((phrase) => ({ phrase, cue: cueById.get(phrase.cueId) }))
     .filter((event): event is { phrase: PhraseExplanation; cue: SubtitleCue } => Boolean(event.cue))
     .sort((left, right) => left.cue.startMs - right.cue.startMs);
-  if (events.length === 0) {
-    return [];
-  }
+}
+
+export function selectLearningEventWindow(
+  result: LearningSubtitleResult | undefined,
+  currentMs: number,
+  events = indexLearningEvents(result),
+): PhraseExplanation[] {
+  if (!result || !events.length) return [];
   const activeIndex = findActiveCueIndex(result.subtitles, currentMs);
-  const anchorMs = activeIndex >= 0 ? result.subtitles[activeIndex]?.startMs ?? currentMs : currentMs;
-  const upcoming = events.filter((event) => event.cue.endMs > anchorMs);
-  const window = upcoming.length > 0
-    ? upcoming.slice(0, VISIBLE_SENTENCE_COUNT)
-    : events.slice(Math.max(0, events.length - VISIBLE_SENTENCE_COUNT));
-  return window.map((event) => event.phrase);
+  const anchorMs = activeIndex >= 0 ? (result.subtitles[activeIndex]?.startMs ?? currentMs) : currentMs;
+  const visible: PhraseExplanation[] = [];
+  for (const event of events) {
+    if (event.cue.endMs > anchorMs) visible.push(event.phrase);
+    if (visible.length === VISIBLE_SENTENCE_COUNT) break;
+  }
+  return visible.length ? visible : events.slice(-VISIBLE_SENTENCE_COUNT).map((event) => event.phrase);
 }

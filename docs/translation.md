@@ -45,6 +45,22 @@ The host appends `/chat/completions`. HTTPS is required outside loopback. Redire
 
 Set credentials in the native host environment or use macOS Keychain Access to create a generic password with service name `FluentFrame.FF_MODEL_KEY` or `FluentFrame.FF_GOOGLE_API_KEY`. Chrome launched from Finder may have a different environment from your shell. Keep credentials out of the extension, URLs and JSON configuration.
 
+## ChatGPT through Magpie
+
+Run `magpie status --json` and `magpie models` locally. Use the running loopback address and an available `codex/` model from your ChatGPT subscription. For example, add this entry under `models` in the host config when the gateway is listening on port 3425.
+
+```json
+"magpie": {
+  "baseUrl": "http://127.0.0.1:3425/v1",
+  "model": "codex/gpt-6.3-astra",
+  "stream": true
+}
+```
+
+Pick **Magpie · ChatGPT learning** to generate full-video study notes. To keep live translation on device while notes arrive, select **Chrome Translator · live**, check **Add AI learning notes**, enter `magpie` in **Learning model profile** and apply. Leave the correction profile blank to avoid a second pass. Magpie forwards captions to ChatGPT and consumes subscription allowance. Only use a gateway key if the gateway requires one. A ChatGPT subscription route does not need an OpenAI Platform API key.
+
+Run `FF_EVAL_ENGINE=api FF_EVAL_PROFILE=magpie pnpm eval:ai` to measure six synthetic cues. The benchmark measures the first validated cue at the playhead and time to complete all cues. It does not download a video. After installing the host, run `FF_LIVE_MAGPIE=1 pnpm exec playwright test e2e/magpie.spec.ts` to exercise the popup, the installed native helper, ChatGPT delivery and a warm-cache replay with the same sample and a temporary browser profile.
+
 ## AI enhancement and privacy
 
 Enable **Add AI learning notes** to send the full English captions to a separate learning provider. Leave **Learning model profile** blank to use the configured CLI or enter a model alias. Chrome live translation keeps running. In Chrome mode you can also specify an **AI correction profile**. This adds an independent full-video correction request stream, which may incur additional charges. Leaving both options off keeps Chrome captions in the browser.

@@ -12,30 +12,7 @@ import { assertAgentOutput } from "../packages/shared/dist/index.js";
 import { parseSrt } from "../packages/shared/dist/subtitles.js";
 import { evaluateAgentOutputQuality } from "../apps/native-host/dist/qualityEval.js";
 
-const sampleSrt = `1
-00:00:00,000 --> 00:00:02,000
-Today I gonna show you how to pick up the main idea.
-
-2
-00:00:02,000 --> 00:00:04,000
-You don't need catch every single word.
-
-3
-00:00:04,000 --> 00:00:07,000
-Let's get the ball rolling with a quick demo.
-
-4
-00:00:07,000 --> 00:00:10,000
-If the server goes down, fall back to the local cache.
-
-5
-00:00:10,000 --> 00:00:13,000
-That workaround costs an arm and a leg.
-
-6
-00:00:13,000 --> 00:00:16,000
-What a way to sign off!
-`;
+const sampleSrt = await readFile(new URL("../e2e/fixtures/learning.srt", import.meta.url), "utf8");
 
 function run(command, args, options = {}) {
   return new Promise((resolvePromise, reject) => {

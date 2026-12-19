@@ -36,6 +36,7 @@ export function renderLearningEventCard(
   input: {
     phrase: PhraseExplanation;
     variant: "current" | "history";
+    known?: boolean;
     cue: SubtitleCue | undefined;
     onJump(startMs: number): void;
     onSave(cue: SubtitleCue, phrase: PhraseExplanation): void;
@@ -56,7 +57,7 @@ export function renderLearningEventCard(
   if (variant === "history") {
     item.dataset.phraseId = phrase.id;
     item.dataset.cueId = String(phrase.cueId);
-    item.dataset.known = "false";
+    item.dataset.known = String(!!input.known);
   }
   phraseText.className = variant === "current" ? "ff-current-phrase-text" : "ff-phrase-text";
   phraseText.textContent = phrase.phrase;
@@ -95,7 +96,8 @@ export function renderLearningEventCard(
     });
     known.type = "button";
     known.dataset.action = "known";
-    known.textContent = "Mark known";
+    known.textContent = input.known ? "Known" : "Mark known";
+    known.setAttribute("aria-pressed",String(!!input.known));
     known.addEventListener("click", () => {
       const nextKnown = item.dataset.known !== "true";
       item.dataset.known = String(nextKnown);

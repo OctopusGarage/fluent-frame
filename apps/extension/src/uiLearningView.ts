@@ -1,10 +1,13 @@
 import type { LearningSubtitleResult, PhraseExplanation, SubtitleCue } from "@fluent-frame/shared";
 import type { PersonalNotesController } from "./personalNotesController.js";
+import { renderLearningEventCard, renderVideoNowCard } from "./uiRenderers.js";
 import {
-  renderLearningEventCard,
-  renderVideoNowCard,
-} from "./uiRenderers.js";
-import { selectCaptionWindow, selectLearningEventWindow, unique, VISIBLE_SENTENCE_COUNT } from "./uiState.js";
+  indexLearningEvents,
+  selectCaptionWindow,
+  selectLearningEventWindow,
+  unique,
+  VISIBLE_SENTENCE_COUNT,
+} from "./uiState.js";
 
 export type UiLearningView = {
   hasResult(): boolean;
@@ -32,6 +35,11 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   let result: LearningSubtitleResult | undefined;
   let sourceCues: SubtitleCue[] = [];
   let activeWindowKey = "";
+  let events = indexLearningEvents(undefined);
+  const cueById = new Map<number, SubtitleCue>();
+  const pageSize = 40;
+  let historyLimit = pageSize;
+  let historySignature = "";
 
   function markActivePhrases(activeIds: string[]): void {
     const active = new Set(activeIds);
@@ -53,14 +61,15 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   }
 
   function learningEventWindow(currentMs: number): PhraseExplanation[] {
-    return selectLearningEventWindow(result, currentMs);
+    return selectLearningEventWindow(result, currentMs, events);
   }
 
-  function renderLearningEvent(phrase: PhraseExplanation, variant: "current" | "history"): HTMLElement {
-    const cue = result?.subtitles.find((subtitle) => subtitle.id === phrase.cueId);
+  function renderLearningEvent(phrase: PhraseExplanation, variant: "current" | "history", known = false): HTMLElement {
+    const cue = cueById.get(phrase.cueId);
     return renderLearningEventCard(deps.doc, {
       phrase,
       variant,
+      known,
       cue,
       onJump: (startMs) => {
         deps.onJumpToMs?.(startMs);
@@ -98,9 +107,29 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   }
 
   function renderPhraseList(nextResult: LearningSubtitleResult): void {
-    deps.byId("ff-phrase-list").replaceChildren(
-      ...nextResult.phrases.map((phrase) => renderLearningEvent(phrase, "history")),
+    const visible = nextResult.phrases.slice(0, historyLimit);
+    const more = visible.length < nextResult.phrases.length;
+    const signature = JSON.stringify([nextResult.videoId, more, visible.map((p) => [p, cueById.get(p.cueId)])]);
+    if (signature === historySignature) return;
+    historySignature = signature;
+    const list = deps.byId("ff-phrase-list");
+    const known = new Set(
+      Array.from(list.querySelectorAll<HTMLElement>('[data-known="true"]'), (el) => el.dataset.phraseId),
     );
+    list.replaceChildren(...visible.map((phrase) => renderLearningEvent(phrase, "history", known.has(phrase.id))));
+    if (more) {
+      const button = deps.doc.createElement("button");
+      button.type = "button";
+      button.textContent = "Show more phrases";
+      button.onclick = () => {
+        if (!result) return;
+        const start = historyLimit;
+        historyLimit += pageSize;
+        renderPhraseList(result);
+        list.children[start]?.querySelector("button")?.focus();
+      };
+      list.append(button);
+    }
   }
 
   return {
@@ -114,6 +143,10 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       activeWindowKey = value;
     },
     clear(message = "Ready") {
+      events = [];
+      cueById.clear();
+      historySignature = "";
+      historyLimit = pageSize;
       result = undefined;
       sourceCues = [];
       activeWindowKey = "";
@@ -128,7 +161,14 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       deps.setProgress(message);
     },
     setResult(nextResult, message = "Learning subtitles ready") {
+      if (result && result.videoId !== nextResult.videoId) {
+        historyLimit = pageSize;
+        deps.byId("ff-phrase-list").replaceChildren();
+      }
       result = nextResult;
+      events = indexLearningEvents(nextResult);
+      cueById.clear();
+      for (const cue of nextResult.subtitles) cueById.set(cue.id, cue);
       sourceCues = nextResult.subtitles;
       activeWindowKey = "";
       deps.root.dataset.hasResult = "true";
@@ -137,7 +177,9 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       renderPhraseList(nextResult);
       renderCueWindow(initialWindow);
       renderCurrentLearningEvents(initialWindow[0]?.startMs ?? 0);
-      activeWindowKey = `${initialWindow[0]?.id ?? "none"}|${learningEventWindow(initialWindow[0]?.startMs ?? 0).map((phrase) => phrase.id).join("|")}`;
+      activeWindowKey = `${initialWindow[0]?.id ?? "none"}|${learningEventWindow(initialWindow[0]?.startMs ?? 0)
+        .map((phrase) => phrase.id)
+        .join("|")}`;
       deps.setStatus(message);
       deps.setProgress(message);
     },

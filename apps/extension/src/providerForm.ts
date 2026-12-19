@@ -21,7 +21,8 @@ export async function bindProviders(status: (text: string) => void) {
     invalid = true;
     status("Invalid settings. Choose a provider and apply again.");
   }
-  engine.value = saved?.engine ?? "";
+  engine.value =
+    saved?.engine === "api" && saved.profile === "magpie" && saved.mode === "learn" ? "magpie" : (saved?.engine ?? "");
   target.value = saved?.target ?? "zh-Hans";
   mode.value = saved?.mode ?? "quick";
   profile.value = saved?.profile ?? "default";
@@ -30,7 +31,7 @@ export async function bindProviders(status: (text: string) => void) {
   enhance.checked = saved?.enhance ?? false;
   function sync() {
     const api = engine.value === "api",
-      cli = ["", "codex", "claude"].includes(engine.value);
+      cli = ["", "codex", "claude", "magpie"].includes(engine.value);
     mode.disabled = !api;
     mode.parentElement!.hidden = !api;
     target.parentElement!.classList.toggle("wide", !api);
@@ -48,6 +49,7 @@ export async function bindProviders(status: (text: string) => void) {
       apple: "On-device • macOS 15+, Command Line Tools and downloaded languages.",
       google: "Sends captions to Google’s unofficial online endpoint. It may be rate limited.",
       cloud: "Sends captions to Google Cloud Translation. Charges may apply.",
+      magpie: "Sends English captions to ChatGPT through the host’s magpie profile. Uses your ChatGPT allowance.",
       api: "Sends captions to the named model endpoint in the host config. Charges may apply.",
     };
     notice.textContent =
@@ -122,10 +124,10 @@ export async function bindProviders(status: (text: string) => void) {
       else
         await chrome.storage.local.set({
           translation: parseTranslation({
-            engine: engine.value,
+            engine: engine.value === "magpie" ? "api" : engine.value,
             target: target.value,
             mode: mode.value,
-            profile: engine.value === "api" ? profile.value.trim() : "default",
+            profile: engine.value === "magpie" ? "magpie" : engine.value === "api" ? profile.value.trim() : "default",
             enhance: enhance.checked,
             ...(!refinement.parentElement!.hidden && refinement.value.trim()
               ? { refinementProfile: refinement.value.trim() }

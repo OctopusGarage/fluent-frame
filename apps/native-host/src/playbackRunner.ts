@@ -59,10 +59,9 @@ export function scheduleCaptions(
               ? {
                   async onPreview({ output }) {
                     if (playback.cancelled) return;
-                    const previews = output.subtitles.map((cue) => ({ ...cue, phraseIds: [] }));
                     await options.onPreview?.({
-                      output: { translationOnly: true, subtitles: previews, phrases: [] },
-                      completedBatches: previews.length,
+                      output,
+                      completedBatches: output.subtitles.length,
                       totalBatches,
                     });
                   },

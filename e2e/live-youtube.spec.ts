@@ -19,23 +19,30 @@ function shellQuote(value: string): string {
 
 async function seekMainYouTubeVideo(page: import("@playwright/test").Page, seconds: number): Promise<void> {
   await page.evaluate((nextSeconds) => {
-    const video = document.querySelector("#movie_player video")
-      ?? document.querySelector(".html5-video-player video")
-      ?? document.querySelector("video");
+    const video =
+      document.querySelector("#movie_player video") ??
+      document.querySelector(".html5-video-player video") ??
+      document.querySelector("video");
     if (!(video instanceof HTMLVideoElement)) {
       throw new Error("Missing YouTube video element");
     }
     video.currentTime = nextSeconds;
     video.dispatchEvent(new Event("timeupdate", { bubbles: true }));
   }, seconds);
-  await expect.poll(async () => {
-    return page.evaluate(() => {
-      const video = document.querySelector("#movie_player video")
-        ?? document.querySelector(".html5-video-player video")
-        ?? document.querySelector("video");
-      return video instanceof HTMLVideoElement ? video.currentTime : -1;
-    });
-  }, { timeout: 10_000 }).toBeGreaterThanOrEqual(seconds - 0.25);
+  await expect
+    .poll(
+      async () => {
+        return page.evaluate(() => {
+          const video =
+            document.querySelector("#movie_player video") ??
+            document.querySelector(".html5-video-player video") ??
+            document.querySelector("video");
+          return video instanceof HTMLVideoElement ? video.currentTime : -1;
+        });
+      },
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThanOrEqual(seconds - 0.25);
 }
 
 async function resolveCommandPath(command: string, envValue: string | undefined): Promise<string> {
@@ -51,7 +58,11 @@ async function resolveCommandPath(command: string, envValue: string | undefined)
   return resolvedPath;
 }
 
-async function installRealNativeHost(extensionId: string, dir: string, userDataDir: string): Promise<() => Promise<void>> {
+async function installRealNativeHost(
+  extensionId: string,
+  dir: string,
+  userDataDir: string,
+): Promise<() => Promise<void>> {
   const ytDlpPath = await resolveCommandPath("yt-dlp", process.env.FF_YTDLP_PATH);
   const codexPath = await resolveCommandPath("codex", process.env.FF_CODEX_PATH);
   const hostPath = resolve("apps/native-host/dist/index.js");
@@ -99,13 +110,48 @@ test("generates subtitles on a real YouTube watch page through the real native h
   try {
     await expect.poll(async () => extensionIdFromContext(context)).toBe(extensionId);
 
+    const local = process.env.FF_LIVE_APPLE === "1";
+    await context.serviceWorkers()[0]!.evaluate(async (apple) => {
+      await chrome.storage.local.set({
+        translation: apple
+          ? {
+              engine: "apple",
+              target: "zh-Hans",
+              mode: "quick",
+              enhance: false,
+              profile: "default",
+            }
+          : null,
+      });
+    }, local);
     const page = context.pages()[0] ?? (await context.newPage());
     await page.goto(LIVE_VIDEO_URL, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await expect(page.locator("#ff-panel")).toBeVisible({ timeout: 30_000 });
+    if (local) {
+      const player = page.locator("#movie_player video").first();
+      await expect
+        .poll(() => player.evaluate((video: HTMLVideoElement) => video.duration), { timeout: 30000 })
+        .toBeGreaterThan(1800);
+      await player.evaluate((video: HTMLVideoElement) => video.pause());
+      await seekMainYouTubeVideo(page, 1200);
+      const started = Date.now();
+      await page.locator("#ff-generate").click();
+      await expect(page.locator("#ff-chinese")).toHaveText(/\p{Script=Han}/u, { timeout: 90000 });
+      const firstMs = Date.now() - started;
+      const original = await page.locator("#ff-chinese").textContent();
+      await seekMainYouTubeVideo(page, 1800);
+      const seek = Date.now();
+      await expect(page.locator("#ff-chinese")).not.toHaveText(original ?? "");
+      await expect(page.locator("#ff-chinese")).toHaveText(/\p{Script=Han}/u, { timeout: 30000 });
+      console.log({ firstMs, seekMs: Date.now() - seek });
+      return;
+    }
     await expect(page.locator("#ff-status")).toHaveText("Ready");
 
     await page.getByRole("button", { name: "Generate learning subtitles" }).click();
-    await expect(page.locator("#ff-status")).toContainText(/Learning subtitles (streaming|ready)/, { timeout: 300_000 });
+    await expect(page.locator("#ff-status")).toContainText(/Learning subtitles (streaming|ready)/, {
+      timeout: 300_000,
+    });
     await expect(page.locator("#ff-current-phrase")).not.toHaveText("");
     await page.locator("#ff-current-phrase [data-action='current-jump']").first().click();
     await expect(page.locator("#ff-english")).not.toHaveText("", { timeout: 10_000 });

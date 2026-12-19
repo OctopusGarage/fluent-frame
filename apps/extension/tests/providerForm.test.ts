@@ -122,3 +122,15 @@ it("makes cloud correction and learning opt-in alongside local Chrome captions",
     },
   });
 });
+
+it("uses the host's Magpie profile for ChatGPT learning without exposing credentials", async () => {
+  const set = mockStorage(selection);
+  await bindProviders(vi.fn());
+  change("engine", "magpie");
+  expect(get("notice").textContent).toContain("ChatGPT");
+  expect(get("target").disabled).toBe(true);
+  get("apply-provider").click();
+  expect(set).toHaveBeenCalledWith({
+    translation: { engine: "api", mode: "learn", profile: "magpie", target: "zh-Hans", enhance: false },
+  });
+});

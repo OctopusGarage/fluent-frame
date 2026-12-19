@@ -172,21 +172,23 @@ export async function processVideo(
     });
   }
   let preview: LearningSubtitleResult | undefined;
-  function withPreview(result: LearningSubtitleResult) {
+  function withPreview(result: LearningSubtitleResult, preferLearning = false) {
     if (!preview) return result;
     const byId = new Map(preview.subtitles.map((c) => [c.id, c]));
-    return {
-      ...result,
-      subtitles: result.subtitles.map((c) => {
-          const fallback=byId.get(c.id);
-          return c.chinese || !fallback?.chinese ? c : {...c,chinese:fallback.chinese,english:fallback.english};
-        }),
-    };
+    const retained = new Set<number>();
+    const subtitles = result.subtitles.map((cue) => {
+      const old = byId.get(cue.id);
+      if (!old?.chinese || (cue.chinese && !(preferLearning && old.phraseIds.length && !cue.phraseIds.length))) return cue;
+      retained.add(cue.id);
+      return old;
+    });
+    const phrases = [...result.phrases, ...preview.phrases.filter(p=>retained.has(p.cueId))];
+    return {...result,subtitles,phrases:phrases.sort((a,b)=>a.cueId-b.cueId)};
   }
   const runnerOptions: Parameters<AgentRunner>[1] = {
     async onPreview({ output, completedBatches, totalBatches }) {
       const update = buildLearningSubtitleResult(videoId, captionLanguage, captionText, output);
-      preview = withPreview(update);
+      preview = withPreview(update,true);
       await deps.onEvent?.({
         type: "partialResult",
         result: lastSuccessfulAgentOutput

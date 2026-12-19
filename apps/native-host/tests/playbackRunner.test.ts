@@ -112,3 +112,53 @@ it("reconstructs IDs and source timing and rejects missing or reordered items", 
   expect(() => expandLearning({ items: [{ ...item, id: 4 }] }, text)).toThrow();
   expect(() => expandLearning({ items: [] }, text)).toThrow();
 });
+
+it("keeps learning explanations visible across concurrent previews and later quick translations", async () => {
+  const { processVideo } = await import("../src/processor.js");
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "ff-phrases-"));
+  const text = srt.split("\n\n").slice(0, 2).join("\n\n");
+  const seen: number[][] = [];
+  try {
+    const result = await processVideo("o3RPPjzciqo", "en", {
+      cacheDir: dir,
+      downloadCaptions: async () => text,
+      async runAgent(_, opts) {
+        for (const id of [2, 1]) {
+          const output = expandLearning(
+            {
+              items: [
+                {
+                  id,
+                  zh: "早安",
+                  phrases: [
+                    {
+                      phrase: "Good morning",
+                      meaningZh: "早安",
+                      explanationEn: "A morning greeting",
+                      difficulty: "basic",
+                    },
+                  ],
+                },
+              ],
+            },
+            text.split("\n\n")[id - 1]!,
+          );
+          await opts?.onPreview?.({ output, completedBatches: 1, totalBatches: 2 });
+        }
+        await opts?.onPreview?.({ output: await translate(text), completedBatches: 2, totalBatches: 2 });
+        throw Error("Interrupted");
+      },
+      onEvent(event) {
+        if (event.type === "partialResult") seen.push(event.result.phrases.map((p) => p.cueId));
+      },
+    });
+    expect(seen).toEqual([[2], [1, 2], [1, 2]]);
+    expect(result.mode).toBe("partialFallback");
+    expect(result.result.subtitles[0]?.phraseIds).toEqual(["p-1-0"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

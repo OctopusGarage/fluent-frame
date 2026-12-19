@@ -387,6 +387,8 @@ Run `pnpm eval:playback` to compare one and two workers over 1,200 synthetic cue
 
 Set `FF_EVAL_ENGINE=apple` or `FF_EVAL_ENGINE=codex` before `pnpm eval:ai` to measure first and final delivery through the production scheduler on six English cues. Use `FF_EVAL_ENGINE=api FF_EVAL_PROFILE=studio pnpm eval:ai` to opt into a configured model endpoint. This transmits the synthetic sample and may incur charges. These timings exclude YouTube retrieval, package downloads and rendering.
 
+Optional real-device checks use isolated browser profiles. Set `FF_TRANSLATE_KIT` to the installed Chrome TranslateKit directory and run `pnpm exec playwright test e2e/chrome-translation.spec.ts` to exercise the actual browser model with synthetic captions. Chrome may initialize or download a language pack. For a real YouTube seek check on macOS, run `FF_LIVE_APPLE=1 FF_LIVE_YOUTUBE_URL="https://www.youtube.com/watch?v=rfscVS0vtbw" pnpm e2e:live` with English and Chinese installed. This checks local translation at 20 and 30 minutes without sending the course to an LLM.
+
 The default AI eval sends a small SRT sample to the same prompt used by the native host, then validates that the local agent returns strict JSON with preserved cue IDs/timing, corrected English, natural Chinese text, phrase references, explanations, and valid difficulty labels.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>

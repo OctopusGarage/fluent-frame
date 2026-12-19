@@ -1329,3 +1329,20 @@ describe("createCoachUi", () => {
     expect(document.body.querySelector("#ff-phrase-list img")).toBeNull();
   });
 });
+
+it("bounds initial history and retains known phrases while streaming a long lesson",()=>{
+ document.body.replaceChildren();
+ const ui=createCoachUi(document);
+ ui.mount(document.body);
+ const phrases=Array.from({length:2935},(_,i)=>({...result.phrases[0]!,id:"lesson-"+i}));
+ ui.setResult({...result,phrases});
+ const list=document.getElementById("ff-phrase-list")!;
+ const first=list.firstElementChild;
+ expect(list.querySelectorAll(".ff-phrase-item")).toHaveLength(40);
+ list.querySelector<HTMLButtonElement>('[data-action="known"]')!.click();
+ ui.setResult({...result,phrases:[...phrases,{...phrases[0]!,id:"new"}]});
+ expect(list.firstElementChild).toBe(first);
+ list.querySelector<HTMLButtonElement>(":scope > button")!.click();
+ expect(list.querySelectorAll(".ff-phrase-item")).toHaveLength(80);
+ expect(list.querySelector('[data-action="known"]')?.getAttribute("aria-pressed")).toBe("true");
+});
