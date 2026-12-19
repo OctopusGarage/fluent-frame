@@ -483,6 +483,7 @@ test("Chrome-only captions work without a host and release the translator on nav
     await popup.getByText("Undo", { exact: true }).press("Enter");
     await expect(page.getByRole("button", { name: "Open Library" })).toBeVisible();
     await popup.locator("#saved-list button").click();
+    await expect(popup.locator("#save-current")).toBeEnabled();
     await popup.locator("#save-current").press("Enter");
     await expect(popup.locator("#save-current")).toHaveText("✓ Current video saved");
     await popup.locator("#save-url").fill("https://example.org/watch?v=12345678901");
@@ -496,6 +497,20 @@ test("Chrome-only captions work without a host and release the translator on nav
     await popup.locator("#saved-search").fill("match day");
     await expect(popup.locator("#saved-list article")).toHaveCount(1);
     await evaluateSurface(popup, "popup-live-library", "body");
+    const settings = await popup.evaluate(()=>chrome.storage.local.get("translation"));
+    await popup.locator("#ff-ui-language").selectOption("zh-CN");
+    await expect(popup.locator("#saved-list strong")).toHaveText("English for match day");
+    await expect(popup.locator("#saved-list button")).toHaveText("移除");
+    await expect(page.locator("#ff-save-video")).toHaveAccessibleName("打开视频库");
+    await popup.reload();
+    await expect(popup.locator("#ff-ui-language")).toHaveValue("zh-CN");
+    await expect(popup.locator("#generate")).toHaveText("开始实时翻译");
+    await page.locator("#ff-display summary").press("Enter");
+    await page.locator("#ff-ui-language").selectOption("en");
+    await expect(popup.locator("#generate")).toHaveText("Start live translation");
+    await expect(popup.evaluate(()=>chrome.storage.local.get("translation"))).resolves.toEqual(settings);
+    await page.locator("#ff-display summary").press("Enter");
+    await popup.locator('[aria-controls="library"]').click();
     if (process.env.FF_UI_EVAL) {
       await popup.locator("#saved-search").fill("");
       await popup.evaluate(async () => {

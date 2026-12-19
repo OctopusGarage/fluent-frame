@@ -27,6 +27,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         background: resolve(__dirname, "src/background.ts"),
+        language: resolve(__dirname, "src/language.ts"),
         content: resolve(__dirname, "src/content.ts"),
         popup: resolve(__dirname, "src/popup.ts"),
       },
@@ -38,6 +39,16 @@ export default defineConfig({
   plugins: [
     {
       name: "copy-extension-static",
+      generateBundle(_, bundle) {
+        // Manifest scripts share a classic-script global scope after minification.
+        for (const file of ["content.js", "language.js"]) {
+          const chunk = bundle[file];
+          if (!chunk || chunk.type !== "chunk" || chunk.imports.length) {
+            this.error("Expected a self-contained content script: " + file);
+          }
+          chunk.code = "(() => {\n" + chunk.code + "\n})();";
+        }
+      },
       closeBundle() {
         mkdirSync(resolve(__dirname, "dist"), { recursive: true });
         copyFileSync(resolve(__dirname, "manifest.json"), resolve(__dirname, "dist/manifest.json"));

@@ -120,20 +120,23 @@ export function registerQueueContextMenus(chromeApi: QueueContextMenuChromeApi):
       renderMenus(false);
       return;
     }
-    void readTranslationPreference().then(
-      (value) => {
-        if (current === sequence) renderMenus(value?.engine === "chrome");
+    void Promise.all([
+      readTranslationPreference().catch(() => ({ engine: "chrome" })),
+      storage.local.get("uiLanguage"),
+    ]).then(
+      ([value, prefs]) => {
+        if (current === sequence) renderMenus(value?.engine === "chrome", prefs.uiLanguage === "zh-CN");
       },
       () => {
         if (current === sequence) renderMenus(true);
       },
     );
   }
-  function renderMenus(hide: boolean): void {
+  function renderMenus(hide: boolean, chinese = false): void {
     menus.removeAll(() => {
       menus.create({
         id: SAVE_LINK_ID,
-        title: "Save to FluentFrame Library",
+        title: chinese ? "保存到 FluentFrame 视频库" : "Save to FluentFrame Library",
         contexts: ["link"],
         documentUrlPatterns: ["https://www.youtube.com/*"],
         targetUrlPatterns: ["https://www.youtube.com/watch*", "https://www.youtube.com/shorts/*", "https://youtu.be/*"],
@@ -141,14 +144,14 @@ export function registerQueueContextMenus(chromeApi: QueueContextMenuChromeApi):
       if (hide) return;
       menus.create({
         id: ENQUEUE_LINK_CONTEXT_MENU_ID,
-        title: "Add video to FluentFrame queue",
+        title: chinese ? "将视频加入 FluentFrame 生成队列" : "Add video to FluentFrame queue",
         contexts: ["link"],
         documentUrlPatterns: ["https://www.youtube.com/*"],
         targetUrlPatterns: ["https://www.youtube.com/watch*", "https://www.youtube.com/shorts/*", "https://youtu.be/*"],
       });
       menus.create({
         id: ENQUEUE_PAGE_CONTEXT_MENU_ID,
-        title: "Add current video to FluentFrame queue",
+        title: chinese ? "将当前视频加入 FluentFrame 生成队列" : "Add current video to FluentFrame queue",
         contexts: ["page", "video"],
         documentUrlPatterns: ["https://www.youtube.com/watch*", "https://www.youtube.com/shorts/*"],
       });
@@ -156,7 +159,7 @@ export function registerQueueContextMenus(chromeApi: QueueContextMenuChromeApi):
   }
 
   storage?.onChanged?.addListener((changes, area) => {
-    if (area === "local" && changes.translation) createMenus();
+    if (area === "local" && (changes.translation || changes.uiLanguage)) createMenus();
   });
   createMenus();
   chromeApi.runtime.onInstalled?.addListener(createMenus);

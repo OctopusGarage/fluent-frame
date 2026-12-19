@@ -413,6 +413,8 @@
       #saved-list button:hover {color:#ffb8ae}
       #subtitle-library-list {max-height:215px}
       @media (min-width:801px) {html,body{margin:auto} #saved-list,#subtitle-library-list {max-height:55vh}}
+      #ff-ui-language {font-size:12px;padding:4px 6px;min-height:30px}
+      html[lang="zh-CN"] body {line-height:1.4}
     </style>
   </head>
   <body>
@@ -423,6 +425,7 @@
       </svg>
       <h1>FluentFrame</h1>
       <span>English captions</span>
+      <select aria-label="Interface language" id="ff-ui-language"><option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option></select>
     </header>
     <nav id="views" aria-label="Workspace" hidden>
       <button aria-controls="translate" aria-pressed="true">Translate</button>
@@ -487,7 +490,7 @@
       <button id="enqueue-current" type="button">Add current video to queue</button>
       <form id="enqueue-url-form">
         <input id="enqueue-url" type="url" aria-label="YouTube URL" placeholder="Paste YouTube URL" />
-        <button type="submit">Queue</button>
+        <button type="submit">Add</button>
       </form>
       <section id="queue-card" class="status-card queue-card" aria-label="Generation queue">
         <div class="row queue-title">
@@ -550,6 +553,7 @@
       </section>
       <button id="refresh-health" type="button">Refresh status</button>
     </details>
+    <script src="language.js"></script>
     <script type="module" src="popup.js"></script>
   </body>
 </html>

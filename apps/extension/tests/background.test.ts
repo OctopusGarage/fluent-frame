@@ -351,10 +351,10 @@ describe("background helpers", () => {
     const {runtime}=createRuntimeMock(undefined);
     const menu=createContextMenusMock();
     const set=vi.fn(async()=>{});
-    vi.stubGlobal("chrome",{storage:{local:{get:async()=>({translation:{engine:"chrome"}}),set}}});
+    vi.stubGlobal("chrome",{storage:{local:{get:async()=>({translation:{engine:"chrome"},uiLanguage:"zh-CN"}),set}}});
     try{
       registerQueueContextMenus({runtime,contextMenus:menu.contextMenus});
-      await vi.waitFor(()=>expect(menu.contextMenus.create).toHaveBeenCalledWith(expect.objectContaining({id:"fluent-frame-save-link"})));
+      await vi.waitFor(()=>expect(menu.contextMenus.create).toHaveBeenCalledWith(expect.objectContaining({id:"fluent-frame-save-link",title:"保存到 FluentFrame 视频库"})));
       menu.click({menuItemId:"fluent-frame-save-link",linkUrl:"https://youtu.be/dQw4w9WgXcQ"} as chrome.contextMenus.OnClickData);
       await vi.waitFor(()=>expect(set).toHaveBeenCalledWith({"savedVideo:dQw4w9WgXcQ":expect.objectContaining({videoId:"dQw4w9WgXcQ"})}));
     }finally{vi.unstubAllGlobals()}

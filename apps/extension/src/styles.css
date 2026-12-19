@@ -481,6 +481,25 @@
 #ff-display[open] summary::after {
   transform: rotate(225deg);
 }
+.ff-language-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font: 600 12px/1.4 system-ui, sans-serif;
+}
+#ff-panel #ff-ui-language {
+  font:inherit;
+  border:1px solid var(--ff-border);
+  border-radius:8px;
+  background:var(--ff-raised);
+  color:var(--ff-text);
+  padding:6px 8px;
+  color-scheme:dark;
+}
+#ff-panel #ff-ui-language:focus-visible {outline:2px solid #86e6ca}
+#ff-panel[lang="zh-CN"] #ff-current-phrase:empty::before {content:"当前时段暂无短语。"}
+#ff-panel[lang="zh-CN"] #ff-phrase-list:empty::before {content:"本视频暂无短语。"}
+#ff-panel[lang="zh-CN"] #ff-notes-list:empty::before {content:"点击短语下方的「添加笔记」即可收藏到这里。"}
 .ff-control-row {
   display: grid;
   gap: 6px;

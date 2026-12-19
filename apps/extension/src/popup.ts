@@ -113,7 +113,7 @@ void bindProviders(setStatus)
       document.querySelector<HTMLButtonElement>('[aria-controls="library"]')!.click();
       document.getElementById("views")!.hidden = true;
       document.querySelector("header span")!.textContent = "Video library";
-      document.title = "Library · FluentFrame";
+      document.title = document.documentElement.lang === "zh-CN" ? "视频库 · FluentFrame" : "Library · FluentFrame";
     }
   })
   .catch(() => setStatus("Cannot read translation settings."));

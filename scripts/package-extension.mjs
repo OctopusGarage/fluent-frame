@@ -27,6 +27,7 @@ execFileSync(
     "popup.html",
     "popup.js",
     "content.js",
+    "language.js",
     "styles.css",
     "assets",
     "icons",

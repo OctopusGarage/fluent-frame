@@ -80,6 +80,10 @@ Detailed operation and verification docs:
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
+## Interface language
+
+Choose **English** or **简体中文** in the popup header or under **Display settings → Interface language** on YouTube. The selection is saved in this Chrome profile and updates open panels without restarting translation. English is the default. This setting leaves subtitle languages, video titles, study material and notes unchanged. External service errors may appear in their original language.
+
 ## Save a video for later
 
 Choose **Save to Library** in the YouTube panel, or right-click a YouTube recommendation and select **Save to FluentFrame Library**. Click **Library ↗** on a saved video to open the collection. The extension popup also accepts the current video or a pasted link with an optional title.

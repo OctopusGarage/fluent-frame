@@ -5,6 +5,29 @@ import { mkdir, writeFile } from "node:fs/promises";
 export async function evaluateSurface(page: Page, name: string, selector: string) {
   const run = process.env.FF_UI_EVAL;
   if (!run) return;
+  if (run === "after") {
+    const root = page.locator(page.url().startsWith("chrome-extension:") ? "html" : "#ff-panel");
+    const picker = page.locator("#ff-ui-language");
+    await expect(root).toHaveAttribute("lang", "en");
+    await capture(page, name, selector, run);
+    // The panel language field may be inside closed display settings.
+    await picker.evaluate((el: HTMLSelectElement) => {
+      el.value = "zh-CN";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await expect(root).toHaveAttribute("lang", "zh-CN");
+    await capture(page, name + "-zh", selector, run);
+    await picker.evaluate((el: HTMLSelectElement) => {
+      el.value = "en";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await expect(root).toHaveAttribute("lang", "en");
+    return;
+  }
+  await capture(page, name, selector, run);
+}
+
+async function capture(page: Page, name: string, selector: string, run: string) {
   const dir = run === "before" ? "dist/evals/before" : "dist/evals/after";
   await mkdir(dir, { recursive: true });
   const surface = page.locator(selector);
@@ -48,7 +71,7 @@ export async function evaluateSurface(page: Page, name: string, selector: string
     expect(metrics.unnamed, name).toEqual([]);
     expect(metrics.smallButtons, name).toEqual([]);
     expect(metrics.clipped).toEqual([]);
-    if (name === "idle") {
+    if (name === "idle" || name === "idle-zh") {
       expect(metrics.visibleControls).toBeLessThanOrEqual(5);
       expect(metrics.height).toBeLessThanOrEqual(240);
     }
