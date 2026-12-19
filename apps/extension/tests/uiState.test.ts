@@ -37,3 +37,11 @@ describe("ui state selectors", () => {
     expect(selectLearningEventWindow(result, 2500).map((phrase) => phrase.id)).toEqual(["p3", "p4", "p5", "p6"]);
   });
 });
+
+it("limits focused cards to three nearby expressions without replaying stale ones", () => {
+  expect(selectLearningEventWindow(result, 0, undefined, true)).toHaveLength(3);
+  const distant = {...result, subtitles:result.subtitles.map(cue=>({...cue,startMs:cue.startMs+60000,endMs:cue.endMs+60000}))};
+  expect(selectLearningEventWindow(distant, 0, undefined, true)).toEqual([]);
+  expect(selectLearningEventWindow(distant, 30000, undefined, true)).toHaveLength(1);
+  expect(selectLearningEventWindow(distant, 67000, undefined, true)).toEqual([]);
+});

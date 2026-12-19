@@ -96,6 +96,14 @@ export function createCoachRoot(doc: Document): HTMLElement {
         </div>
       </details>
       <section id="ff-study">
+        <section id="ff-filters" hidden>
+          <label>Level<select id="ff-level" aria-label="Learning level">
+            <option value="basic">Foundation</option>
+            <option value="useful" selected>Standard</option>
+            <option value="advanced">Advanced</option>
+          </select></label>
+          <label><input id="ff-hide-known" type="checkbox" />Hide known</label>
+        </section>
         <nav class="ff-layout-switch" aria-label="Learning">
           <button type="button" aria-controls="ff-current-phrase" aria-pressed="true">Now</button>
           <button type="button" aria-controls="ff-phrase-list" aria-pressed="false">Phrases</button>

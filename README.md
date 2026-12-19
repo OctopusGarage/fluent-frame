@@ -94,6 +94,10 @@ Saved videos stay in this Chrome profile by default. Open **Library → Saved �
 
 Open **Library → Open full library ↗** to rename videos or paste one video link per line under **Import links**. Pausing a bookmarked video saves its position locally. The full library opens that video at the saved time. Finishing the video clears its position. Use **Phrases → Mark known** while watching, then open **Study records** in the full library to search phrases and sentences, save reflections, reveal answers or schedule another review in 24 hours. Markdown, CSV and Anki-compatible TSV exports include the current filtered selection.
 
+In the YouTube study panel, **Level** filters the current phrases, the in-video pane and the phrase list. **Foundation** includes every level. **Standard** (default) skips basic cards. **Advanced** shows only advanced cards and previews up to three within 30 seconds. **Hide known** optionally excludes mastered cards for this video. Both settings are stored in the Chrome profile. Switching levels uses existing tags without generating subtitles or changing saved notes. Old caches keep their original labels.
+
+After building, `node scripts/evals/levels.mjs` checks classification with six synthetic lines using the configured Magpie profile. This optional check consumes model allowance.
+
 **Study records** counts distinct phrases across videos, mastered cards, cards due and cards reviewed today. Filter repeated phrases to compare examples. Removing mastery keeps the card and reflection.
 
 Under **Saved → Backup & transfer**, download a plain JSON file or explicitly save a snapshot to Chrome Sync. Import on another device with the same extension ID and sync account, or use the file. This is manual. Imports skip existing videos and study cards. Chrome Sync snapshots are limited to 69,000 UTF-8 bytes. Use a file for larger collections (12 MiB import limit). Keep backup files private. Native-only notes, generated subtitles and model settings are excluded.

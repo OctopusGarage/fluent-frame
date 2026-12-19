@@ -8,7 +8,7 @@ const result: LearningSubtitleResult = {
   workflowVersion: "test",
   generatedAt: "2026-07-18T00:00:00.000Z",
   subtitles: [{ id: 1, startMs: 0, endMs: 1000, english: "Nice pass.", chinese: "传得漂亮。", phraseIds: ["p1"] }],
-  phrases: [{ id: "p1", cueId: 1, phrase: "nice pass", meaningZh: "传得漂亮", explanationEn: "A good pass.", difficulty: "basic" }],
+  phrases: [{ id: "p1", cueId: 1, phrase: "nice pass", meaningZh: "传得漂亮", explanationEn: "A good pass.", difficulty: "useful" }],
 };
 
 const usageNoteResult: LearningSubtitleResult = {
@@ -42,10 +42,10 @@ const rollingResult: LearningSubtitleResult = {
     { id: 4, startMs: 18000, endMs: 18800, english: "Spain resets.", chinese: "西班牙重新组织。", phraseIds: ["p4"] },
   ],
   phrases: [
-    { id: "p1", cueId: 1, phrase: "look at this", meaningZh: "看看这个", explanationEn: "Used to draw attention.", difficulty: "basic" },
+    { id: "p1", cueId: 1, phrase: "look at this", meaningZh: "看看这个", explanationEn: "Used to draw attention.", difficulty: "useful" },
     { id: "p2", cueId: 2, phrase: "lovely ball", meaningZh: "漂亮传球", explanationEn: "A well-placed pass.", difficulty: "useful" },
-    { id: "p3", cueId: 3, phrase: "keeps moving", meaningZh: "继续移动", explanationEn: "Continues without stopping.", difficulty: "basic" },
-    { id: "p4", cueId: 4, phrase: "resets", meaningZh: "重新组织", explanationEn: "Starts the attack again.", difficulty: "basic" },
+    { id: "p3", cueId: 3, phrase: "keeps moving", meaningZh: "继续移动", explanationEn: "Continues without stopping.", difficulty: "useful" },
+    { id: "p4", cueId: 4, phrase: "resets", meaningZh: "重新组织", explanationEn: "Starts the attack again.", difficulty: "useful" },
   ],
 };
 
@@ -95,7 +95,7 @@ const overlappingResult: LearningSubtitleResult = {
   ],
   phrases: [
     { id: "p1", cueId: 1, phrase: "all-action affair", meaningZh: "激烈比赛", explanationEn: "A match with lots of action.", difficulty: "useful" },
-    { id: "p2", cueId: 2, phrase: "may the best team win", meaningZh: "愿强者胜", explanationEn: "A polite contest phrase.", difficulty: "basic" },
+    { id: "p2", cueId: 2, phrase: "may the best team win", meaningZh: "愿强者胜", explanationEn: "A polite contest phrase.", difficulty: "useful" },
     { id: "p3", cueId: 3, phrase: "be it Spain or France", meaningZh: "无论西班牙还是法国", explanationEn: "Means either option is possible.", difficulty: "useful" },
     { id: "p4", cueId: 4, phrase: "right behind them", meaningZh: "全力支持他们", explanationEn: "Strongly supporting a team.", difficulty: "useful" },
     { id: "p5", cueId: 5, phrase: "every touch matters", meaningZh: "每次触球都关键", explanationEn: "Small actions are important.", difficulty: "advanced" },
@@ -114,7 +114,7 @@ const sparsePhraseResult: LearningSubtitleResult = {
     { id: 7, startMs: 6000, endMs: 7000, english: "Third useful phrase.", chinese: "第三个有用短语。", phraseIds: ["p4"] },
   ],
   phrases: [
-    { id: "p1", cueId: 1, phrase: "opening line", meaningZh: "开场白", explanationEn: "The first sentence.", difficulty: "basic" },
+    { id: "p1", cueId: 1, phrase: "opening line", meaningZh: "开场白", explanationEn: "The first sentence.", difficulty: "useful" },
     { id: "p2", cueId: 5, phrase: "useful phrase", meaningZh: "有用短语", explanationEn: "A phrase worth learning.", difficulty: "useful" },
     { id: "p3", cueId: 6, phrase: "second useful phrase", meaningZh: "第二个有用短语", explanationEn: "Another phrase to study.", difficulty: "useful" },
     { id: "p4", cueId: 7, phrase: "third useful phrase", meaningZh: "第三个有用短语", explanationEn: "A later phrase to study.", difficulty: "advanced" },
@@ -1314,7 +1314,7 @@ describe("createCoachUi", () => {
           phrase: "<strong>owned</strong>",
           meaningZh: "<img src=x>",
           explanationEn: "<script>alert(1)</script>",
-          difficulty: "basic",
+          difficulty: "useful",
         },
       ],
     });
@@ -1373,4 +1373,42 @@ it("refreshes a study example when its continuation arrives and keeps the origin
   ui.setResult({...result, subtitles:[first, {...first, id:2, startMs:1000, endMs:2000, phraseIds:[], english:"the drill.", chinese:"该怎么做。"}], phrases});
   expect(document.getElementById("ff-phrase-list")!.textContent).toContain("They know the drill.");
   expect(first.english).toBe("They know");
+});
+
+it("filters cached cards locally, remembers preferences and leaves captions intact", async () => {
+  const data: Record<string,unknown> = {};
+  const set = vi.fn(async (values:object) => { Object.assign(data,values); });
+  vi.stubGlobal("chrome",{ storage:{local:{get:async()=>({...data}),set}} });
+  const lesson = {...overlappingResult, phrases:overlappingResult.phrases.map((p,i) =>
+    i === 1 ? {...p, difficulty:"basic" as const} : p)};
+  function mount() {
+    document.body.replaceChildren();
+    const ui = createCoachUi(document);
+    ui.mount(document.body);
+    ui.setResult(lesson);
+    return document.querySelector<HTMLSelectElement>("#ff-level")!;
+  }
+  try {
+    const level = mount();
+    const count = () => document.querySelectorAll("#ff-phrase-list article").length;
+    const caption = document.querySelector("#ff-english")!.textContent;
+    expect(level.value).toBe("useful");
+    expect(count()).toBe(4);
+    for(const [value,n] of [["basic",5],["advanced",1]] as const) {
+      level.value=value;
+      level.dispatchEvent(new Event("change"));
+      expect(count()).toBe(n);
+      expect(document.querySelector("#ff-english")!.textContent).toBe(caption);
+      expect(document.querySelectorAll("#ff-video-now .ff-video-now-item")).toHaveLength(n);
+    }
+    document.querySelector<HTMLInputElement>("#ff-hide-known")!.click();
+    document.querySelector<HTMLButtonElement>("#ff-phrase-list [data-action=known]")!.click();
+    expect(count()).toBe(0);
+    const restored = mount();
+    await vi.waitFor(()=>expect(restored.value).toBe("advanced"));
+    expect(count()).toBe(0);
+    document.querySelector<HTMLInputElement>("#ff-hide-known")!.click();
+    expect(count()).toBe(1);
+    expect(lesson.phrases).toHaveLength(5);
+  } finally { vi.unstubAllGlobals(); }
 });

@@ -192,6 +192,7 @@
   font-family: system-ui, sans-serif;
 }
 
+#ff-video-now:empty,
 #ff-video-now[hidden] {
   display: none !important;
 }
@@ -538,7 +539,22 @@
   flex: none;
   margin-bottom: 10px;
 }
-#ff-study:not(:has(article)) {
+#ff-filters:not([hidden]) {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:6px; margin:0 0 9px; flex:none;
+}
+#ff-filters label {
+  display:flex; align-items:center; gap:6px; color:var(--ff-muted);
+  min-height:28px; font:500 12px/1.4 system-ui,sans-serif;
+}
+#ff-filters select {
+  color:var(--ff-text); font:inherit; background:var(--ff-raised);
+  border:1px solid var(--ff-border); border-radius:7px; padding:5px; color-scheme:dark;
+}
+#ff-filters input { margin:0; width:15px; height:15px; accent-color:#86e6ca }
+#ff-filters :is(select,input):focus-visible {outline:2px solid #86e6ca;outline-offset:2px}
+#ff-study:has(#ff-notes-list:not([hidden])) #ff-filters {display:none}
+#ff-study:not(:has(article)):not(:has(#ff-filters:not([hidden]))) {
   display: none;
 }
 #ff-study > div:empty:not([hidden]) {
@@ -554,6 +570,12 @@
 }
 #ff-phrase-list:empty::before {
   content: "No phrases in this video.";
+}
+#ff-panel #ff-study[data-filtered="true"] :is(#ff-current-phrase,#ff-phrase-list):empty::before {
+  content:"No matches. Change the level or show known phrases.";
+}
+#ff-panel[lang="zh-CN"] #ff-study[data-filtered="true"] :is(#ff-current-phrase,#ff-phrase-list):empty::before {
+  content:"没有匹配的短语。试试切换难度或显示已掌握短语。";
 }
 #ff-notes-list:empty::before {
   content: "Choose Add note on a phrase to save it here.";

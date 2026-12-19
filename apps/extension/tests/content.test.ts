@@ -8,13 +8,13 @@ const result: LearningSubtitleResult = {
   workflowVersion: "test",
   generatedAt: "2026-07-18T00:00:00.000Z",
   subtitles: [{ id: 1, startMs: 0, endMs: 1000, english: "Nice pass.", chinese: "传得漂亮。", phraseIds: ["p1"] }],
-  phrases: [{ id: "p1", cueId: 1, phrase: "nice pass", meaningZh: "传得漂亮", explanationEn: "A good pass.", difficulty: "basic" }],
+  phrases: [{ id: "p1", cueId: 1, phrase: "nice pass", meaningZh: "传得漂亮", explanationEn: "A good pass.", difficulty: "useful" }],
 };
 
 const newerResult: LearningSubtitleResult = {
   ...result,
   subtitles: [{ id: 1, startMs: 0, endMs: 1000, english: "New line.", chinese: "新字幕。", phraseIds: ["p2"] }],
-  phrases: [{ id: "p2", cueId: 1, phrase: "new line", meaningZh: "新字幕", explanationEn: "The newer result.", difficulty: "basic" }],
+  phrases: [{ id: "p2", cueId: 1, phrase: "new line", meaningZh: "新字幕", explanationEn: "The newer result.", difficulty: "useful" }],
 };
 
 const twoCueResult: LearningSubtitleResult = {
@@ -24,8 +24,8 @@ const twoCueResult: LearningSubtitleResult = {
     { id: 2, startMs: 10_000, endMs: 11_000, english: "Main cue.", chinese: "主字幕。", phraseIds: ["p2"] },
   ],
   phrases: [
-    { id: "p1", cueId: 1, phrase: "old cue", meaningZh: "旧字幕", explanationEn: "The first cue.", difficulty: "basic" },
-    { id: "p2", cueId: 2, phrase: "main cue", meaningZh: "主字幕", explanationEn: "The active main player cue.", difficulty: "basic" },
+    { id: "p1", cueId: 1, phrase: "old cue", meaningZh: "旧字幕", explanationEn: "The first cue.", difficulty: "useful" },
+    { id: "p2", cueId: 2, phrase: "main cue", meaningZh: "主字幕", explanationEn: "The active main player cue.", difficulty: "useful" },
   ],
 };
 

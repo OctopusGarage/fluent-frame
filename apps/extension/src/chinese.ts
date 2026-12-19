@@ -1,5 +1,12 @@
 // Only FluentFrame interface copy belongs here. Subtitle and saved content stay in their original language.
 const labels: Record<string, string> = {
+  Level: "难度",
+  "Learning level": "学习难度",
+  Foundation: "基础",
+  Standard: "标准",
+  Advanced: "进阶",
+  "Hide known": "隐藏已掌握",
+  "Could not save learning preferences.": "无法保存学习偏好。",
   "Unique phrases":"不同短语",
   "Mastered cards":"已掌握卡片",
   "Due now":"当前待复习",

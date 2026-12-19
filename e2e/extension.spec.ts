@@ -260,6 +260,16 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
 
     await page.getByRole("button", { name: "Generate learning subtitles" }).click();
     await expect(page.locator("#ff-status")).toContainText("Learning subtitles ready in");
+    const level = page.locator("#ff-level");
+    await expect(level).toHaveValue("useful");
+    await expect(page.locator("#ff-phrase-list article")).toHaveCount(2);
+    await evaluateSurface(page, "level-standard", "#ff-panel");
+    await level.selectOption("advanced");
+    await expect(page.locator("#ff-phrase-list article")).toHaveCount(0);
+    await expect(page.locator("#ff-video-now")).toBeHidden();
+    await expect(page.locator("#ff-english")).toHaveText("Tonight we're in for an all-action affair,");
+    await evaluateSurface(page, "level-empty", "#ff-panel");
+    await level.selectOption("basic");
     await expect(page.locator("#ff-phrase-list")).toContainText("all-action affair");
     await expect(page.locator("#ff-phrase-list")).toContainText("激烈比赛");
     await expect(page.locator("#ff-phrase-list")).toContainText("Why use affair here?");
@@ -293,6 +303,11 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     const known = page.locator('#ff-phrase-list [data-action="known"]').first();
     await known.click();
     await expect(known).toHaveAttribute("aria-pressed","true");
+    await page.locator("#ff-hide-known").check();
+    await expect(page.locator("#ff-phrase-list")).not.toContainText("all-action affair");
+    await expect(page.locator("#ff-video-now")).not.toContainText("all-action affair");
+    await page.locator("#ff-hide-known").uncheck();
+    await expect(page.locator("#ff-phrase-list")).toContainText("all-action affair");
     await page.locator('[aria-controls="ff-notes-list"]').click();
     await expect(page.locator("#ff-notes-list")).toBeVisible();
     await evaluateSurface(page, "notes-empty", "#ff-panel");

@@ -62,14 +62,17 @@ export function selectLearningEventWindow(
   result: LearningSubtitleResult | undefined,
   currentMs: number,
   events = indexLearningEvents(result),
+  focused = false,
 ): PhraseExplanation[] {
   if (!result || !events.length) return [];
   const activeIndex = findActiveCueIndex(result.subtitles, currentMs);
   const anchorMs = activeIndex >= 0 ? (result.subtitles[activeIndex]?.startMs ?? currentMs) : currentMs;
   const visible: PhraseExplanation[] = [];
   for (const event of events) {
+    if (focused && event.cue.startMs > currentMs + 30000) break;
     if (event.cue.endMs > anchorMs) visible.push(event.phrase);
-    if (visible.length === VISIBLE_SENTENCE_COUNT) break;
+    if (visible.length === (focused ? 3 : VISIBLE_SENTENCE_COUNT)) break;
   }
+  if (focused) return visible;
   return visible.length ? visible : events.slice(-VISIBLE_SENTENCE_COUNT).map((event) => event.phrase);
 }

@@ -51,16 +51,50 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   const mastered = new Set<string>();
   const keyFor = (video: string, phrase: PhraseExplanation) =>
     "mastered:" + video + ":" + JSON.stringify([phrase.phrase.trim().toLowerCase(), phrase.meaningZh.trim()]);
+  const level = deps.byId<HTMLSelectElement>("ff-level");
+  const hideKnown = deps.byId<HTMLInputElement>("ff-hide-known");
+  const filters = deps.byId("ff-filters");
+  let currentTime = 0;
+  let allCards: LearningSubtitleResult | undefined;
+  let preferenceVersion = 0;
+  function applyPreferences(value: unknown) {
+    const prefs = value as { level?: string; hideKnown?: boolean } | undefined;
+    level.value = prefs?.level === "advanced" || prefs?.level === "basic" ? prefs.level : "useful";
+    hideKnown.checked = prefs?.hideKnown === true;
+    historyLimit = pageSize;
+  }
+  function filterCards() {
+    if (!allCards) return;
+    const { videoId, phrases } = allCards;
+    const visible = phrases.filter(p =>
+      (level.value === "basic" || p.difficulty === "advanced" ||
+        (level.value === "useful" && p.difficulty !== "basic")) &&
+      !(hideKnown.checked && mastered.has(keyFor(videoId,p))));
+    result = { ...allCards, phrases: visible };
+    events = indexLearningEvents(result);
+    filters.hidden = !phrases.length;
+    deps.byId("ff-study").dataset.filtered = String(phrases.length > 0 && !visible.length);
+  }
+  function savePreferences() {
+    preferenceVersion++;
+    historyLimit = pageSize;
+    refreshHistory();
+    if (storage?.local) void storage.local.set({ learningFilters: {level:level.value, hideKnown:hideKnown.checked} })
+      .catch(() => deps.setStatus("Could not save learning preferences."));
+  }
+  level.onchange = hideKnown.onchange = savePreferences;
   let readVersion = 0;
   function loadMastery(video: string) {
     const version = ++readVersion;
+    const prefsVersion = preferenceVersion;
     mastered.clear();
     if (!storage?.local) return;
     void storage.local.get(null).then(
       (data) => {
         if (version !== readVersion || result?.videoId !== video) return;
         for (const key in data) if (key.startsWith("mastered:" + video + ":")) mastered.add(key);
-        if (mastered.size) refreshHistory();
+        if (prefsVersion === preferenceVersion && data.learningFilters) applyPreferences(data.learningFilters);
+        if (mastered.size || data.learningFilters) refreshHistory();
       },
       () => {
         if (version === readVersion) deps.setStatus("Could not load study records.");
@@ -69,11 +103,21 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   }
   function refreshHistory() {
     historySignature = "";
-    if (result) renderPhraseList(result);
+    filterCards();
+    if (result) {
+      renderPhraseList(result);
+      renderCurrentLearningEvents(currentTime);
+      activeWindowKey = "";
+    }
   }
   storage?.onChanged?.addListener((changes, area) => {
     if (area !== "local" || !result) return;
     let changed = false;
+    if (changes.learningFilters) {
+      preferenceVersion++;
+      applyPreferences(changes.learningFilters.newValue);
+      changed = true;
+    }
     for (const [key, change] of Object.entries(changes)) {
       if (!key.startsWith("mastered:" + result.videoId + ":")) continue;
       if (change.newValue) mastered.add(key);
@@ -103,7 +147,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   }
 
   function learningEventWindow(currentMs: number): PhraseExplanation[] {
-    return selectLearningEventWindow(result, currentMs, events);
+    return selectLearningEventWindow(result, currentMs, events, level.value === "advanced");
   }
 
   function renderLearningEvent(phrase: PhraseExplanation, variant: "current" | "history", known = false): HTMLElement {
@@ -135,6 +179,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
         const done = message === "Known";
         if (done) mastered.add(key);
         else mastered.delete(key);
+        if (hideKnown.checked) refreshHistory();
         if (!storage?.local) return;
         const entry = {
           videoId, phrase:phrase.phrase,meaningZh:phrase.meaningZh,startMs:cue?.startMs ?? 0,
@@ -168,6 +213,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       videoNow.hidden = true;
       return;
     }
+    videoNow.hidden = deps.root.dataset.nowPaneHidden === "true" || deps.root.dataset.panelCollapsed === "true";
     videoNow.replaceChildren(...phrases.map((phrase) => renderVideoNowCard(deps.doc, phrase)));
     deps.applySubtitleLanguageMode();
   }
@@ -221,7 +267,10 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       cueIndex.clear();
       historySignature = "";
       historyLimit = pageSize;
-      result = undefined;
+      readVersion++;
+      allCards = result = undefined;
+      filters.hidden = true;
+      deps.byId("ff-study").dataset.filtered = "false";
       sourceCues = [];
       activeWindowKey = "";
       deps.root.dataset.hasResult = "false";
@@ -241,8 +290,8 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
         deps.byId("ff-phrase-list").replaceChildren();
       }
       if (result?.videoId !== nextResult.videoId) loadMastery(nextResult.videoId);
-      result = nextResult;
-      events = indexLearningEvents(nextResult);
+      allCards = nextResult;
+      filterCards();
       cueIndex.clear();
       nextResult.subtitles.forEach((cue, i) => cueIndex.set(cue.id, i));
       sourceCues = nextResult.subtitles;
@@ -250,7 +299,8 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       deps.root.dataset.hasResult = "true";
       deps.byId("ff-panel").dataset.hasResult = "true";
       const initialWindow = sourceCues.slice(0, VISIBLE_SENTENCE_COUNT);
-      renderPhraseList(nextResult);
+      currentTime = initialWindow[0]?.startMs ?? 0;
+      renderPhraseList(result!);
       renderCueWindow(initialWindow);
       renderCurrentLearningEvents(initialWindow[0]?.startMs ?? 0);
       activeWindowKey = `${initialWindow[0]?.id ?? "none"}|${learningEventWindow(initialWindow[0]?.startMs ?? 0)
@@ -260,6 +310,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       deps.setProgress(message);
     },
     sync(currentMs) {
+      currentTime = currentMs;
       if (!result) {
         return;
       }
