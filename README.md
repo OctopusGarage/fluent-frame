@@ -80,6 +80,12 @@ Detailed operation and verification docs:
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
+## Save a video for later
+
+Choose **Save to Library** in the YouTube panel, or right-click a YouTube recommendation and select **Save to FluentFrame Library**. Click **Library ↗** on a saved video to open the collection. The extension popup also accepts the current video or a pasted link with an optional title.
+
+Saved videos stay in this Chrome profile. Saving does not download a video, generate subtitles or call an AI service. Removing a bookmark leaves generated subtitles intact. **Subtitle history** lists processed videos for native engines. **Queue** schedules subtitle generation.
+
 ## Features
 
 - **Real YouTube caption pipeline** - downloads available English captions with `yt-dlp`.
@@ -375,7 +381,7 @@ pnpm e2e:live
 
 This opens a real YouTube watch page, downloads real captions with `yt-dlp`, runs the configured local agent through the native host, and verifies that generated subtitles and phrase explanations render in the extension. It defaults to `https://www.youtube.com/watch?v=dQw4w9WgXcQ`; override with `FF_LIVE_YOUTUBE_URL=<url>`.
 
-Run `pnpm eval:all` for the subtitle-quality eval, playback benchmark and interface checks together. Use `pnpm eval:ui` for isolated browser fixtures with simulated translation. The UI checks cover live captions, generation, saving a note, switching views, layout controls, keyboard interaction, queue filters, library search, and narrow screens. Inspect screenshots and layout measurements in `dist/evals/after`. Review caption readability and visual hierarchy alongside the automated checks for clipping, overflow, control count and popup height.
+Run `pnpm eval:all` for the subtitle-quality eval, playback benchmark and interface checks together. Use `pnpm eval:ui` for isolated browser fixtures with simulated translation. The UI checks cover bookmark creation, recovery, navigation and pagination, applied settings for eight engines, live captions, generation, saving a note, switching views, layout controls, keyboard interaction, queue filters, library search, and narrow screens. Inspect screenshots and layout measurements in `dist/evals/after`. Review the latest screenshots for visual hierarchy, readable captions, discoverable actions and actionable error messages. Automated checks cover clipping, viewport bounds, control names, button dimensions, save layout stability and popup height. Provider settings tests exercise the interface without submitting captions to online services.
 
 Run the local subtitle-quality eval:
 

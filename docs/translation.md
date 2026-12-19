@@ -16,7 +16,7 @@ Load `apps/extension/dist` in Chrome's extension developer mode. For native mode
 
 ## On-device translation
 
-**Chrome Translator** works without the native host. Select a target, click **Prepare Chrome language pack** and keep the popup open until ready. Enable English CC in the player. Click Generate on the page if Chrome requires a user gesture. Click again to stop. The extension reads visible caption segments or active English text cues, keeps one translation in flight, displays the latest line in the player and releases the translator on navigation. Live mode has no full-video queue, disk library or offline video download. Language support and first-use downloads depend on [Chrome's Translator API](https://developer.chrome.com/docs/ai/translator-api).
+**Chrome Translator** works without the native host. Select a target, click **Prepare Chrome language pack** and keep the popup open until ready. Enable English CC in the player. Click Generate on the page if Chrome requires a user gesture. Click again to stop. The extension reads visible caption segments or active English text cues, keeps one translation in flight, displays the latest line in the player and releases the translator on navigation. The Library saves bookmarks locally in all modes. Live mode has no full-video queue, generated subtitle history or offline video download. Language support and first-use downloads depend on [Chrome's Translator API](https://developer.chrome.com/docs/ai/translator-api).
 
 **Apple Translation** uses macOS 15 or newer, Xcode Command Line Tools and both languages downloaded in macOS Translation Languages. The native host retrieves captions with yt-dlp and runs the bundled Swift helper locally. Apple mode fails explicitly if a language pack is missing. No Mesh Talk installation is needed.
 
@@ -77,7 +77,7 @@ Learning mode translates recognized standalone sound labels such as `[music]` an
 
 Set `"stream": true` inside a compatible model profile to enable SSE previews for interactive learning. The host accepts only complete items for preview and validates the full response before checkpointing. If the provider ignores streaming and returns JSON, the normal window path still works. Update both the host and extension before using combined profiles.
 
-Chrome local storage holds the selection and profile name. Pure Chrome mode processes current captions in the tab. Native modes use yt-dlp, store captions, results and queue data under the configured host paths, and share personal notes. A configured GitHub remote cache can read or publish generated content, including on-device translations. Leave it disabled for local-only storage. The unofficial Google endpoint places text in the query string. Online services may retain requests and charge for usage.
+Chrome local storage holds the selection, profile name and saved video IDs, titles and bookmark dates. Pure Chrome mode processes current captions in the tab. Native modes use yt-dlp, store captions, results and queue data under the configured host paths, and share personal notes. A configured GitHub remote cache can read or publish generated content, including on-device translations. Leave it disabled for local-only storage. The unofficial Google endpoint places text in the query string. Online services may retain requests and charge for usage.
 
 ## Distribution and verification
 

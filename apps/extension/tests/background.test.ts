@@ -236,7 +236,11 @@ describe("background helpers", () => {
 
     await import("../src/background.js");
 
-    expect(runtime.onMessage.addListener).toHaveBeenCalledOnce();
+    expect(runtime.onMessage.addListener).toHaveBeenCalledTimes(2);
+    const library = runtime.onMessage.addListener.mock.calls[1]![0];
+    expect(library({type:"openVideoLibrary"},{id:"untrusted"},vi.fn())).toBe(false);
+    expect(library({type:"getQueue"},{},vi.fn())).toBe(false);
+    expect(runtime.sendNativeMessage).not.toHaveBeenCalled();
   });
 
   it("sends valid processCurrentVideo messages to the native host and forwards a valid response", async () => {
@@ -343,6 +347,19 @@ describe("background helpers", () => {
     expect(request.title).toHaveLength(500);
   });
 
+  it("saves a recommendation locally even without the native queue", async () => {
+    const {runtime}=createRuntimeMock(undefined);
+    const menu=createContextMenusMock();
+    const set=vi.fn(async()=>{});
+    vi.stubGlobal("chrome",{storage:{local:{get:async()=>({translation:{engine:"chrome"}}),set}}});
+    try{
+      registerQueueContextMenus({runtime,contextMenus:menu.contextMenus});
+      await vi.waitFor(()=>expect(menu.contextMenus.create).toHaveBeenCalledWith(expect.objectContaining({id:"fluent-frame-save-link"})));
+      menu.click({menuItemId:"fluent-frame-save-link",linkUrl:"https://youtu.be/dQw4w9WgXcQ"} as chrome.contextMenus.OnClickData);
+      await vi.waitFor(()=>expect(set).toHaveBeenCalledWith({"savedVideo:dQw4w9WgXcQ":expect.objectContaining({videoId:"dQw4w9WgXcQ"})}));
+    }finally{vi.unstubAllGlobals()}
+  });
+
   it("registers Chrome context menus for queueing links and current pages", () => {
     const { runtime } = createRuntimeMock(undefined);
     const contextMenuMock = createContextMenusMock();
@@ -358,7 +375,7 @@ describe("background helpers", () => {
     registerQueueContextMenus(chromeApi);
 
     expect(contextMenuMock.contextMenus.removeAll).toHaveBeenCalledOnce();
-    expect(contextMenuMock.contextMenus.create).toHaveBeenCalledTimes(2);
+    expect(contextMenuMock.contextMenus.create).toHaveBeenCalledTimes(3);
     expect(contextMenuMock.contextMenus.create).toHaveBeenCalledWith(expect.objectContaining({
       id: "fluent-frame-enqueue-link-video",
       title: "Add video to FluentFrame queue",

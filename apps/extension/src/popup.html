@@ -135,7 +135,7 @@
         min-width: 0;
       }
       label select,
-      #profile {
+      #profile, #refinement-profile, #learning-profile {
         display: block;
         width: 100%;
         margin-top: 5px;
@@ -371,6 +371,48 @@
       #queue-list [data-status="done"] .queue-job-detail {
         color: #86e6ca;
       }
+      body:has(#apply-provider:not([hidden])) footer {display:none}
+      #providers:has(#enhance:checked) {gap:8px}
+      #providers:has(#enhance:checked) #notice {font-size:12px;line-height:1.35}
+      #providers:has(#enhance:checked):has(label:not([hidden]) #profile) label:is(:has(#profile),:has(#learning-profile)),
+      #providers:has(#enhance:checked) label:has(#refinement-profile),
+      #providers:has(label:not([hidden]) #refinement-profile) label:has(#learning-profile) {grid-column:auto}
+      #library-views {gap:16px;border-bottom:1px solid var(--line);margin-bottom:14px}
+      #library-views button {color:var(--muted);border:0;border-bottom:2px solid transparent;background:transparent;border-radius:0;padding:4px 0 9px}
+      #library-views [aria-pressed="true"] {color:var(--accent);border-color:currentColor}
+      #save-current,#saved-search {width:100%}
+      #save-current {margin-bottom:10px;color:var(--accent);background:#193532;border-color:#336155}
+      #save-current:disabled {opacity:1;cursor:default}
+      #save-form {flex-wrap:wrap}
+      #save-url[aria-invalid="true"] {flex-basis:100%;border-color:#ee998f}
+      #save-form:has([aria-invalid="true"]) button {display:none}
+      #save-form:has([aria-invalid="true"]) + #save-status {color:#ffb8ae}
+      body:has(#enhance:checked) header {margin-bottom:10px}
+      body:has(#enhance:checked) nav {margin-bottom:10px}
+      body:has(#enhance:checked) footer {margin-top:8px;padding-top:6px}
+      body:has(#enhance:checked) #generate {margin-top:8px}
+      body:has(#setup[open]) #providers {display:none}
+      #save-title {width:100%}
+      #save-url {flex:1}
+      #saved-card:has(#save-title:not([hidden])) #saved-list {max-height:125px}
+      #saved-card:has(#save-status:not(:empty)) #saved-list {max-height:140px}
+      #save-form button {background:var(--accent);color:#12332c;padding-inline:16px}
+      #saved-summary:not(:empty),#save-status:not(:empty),#saved-search {margin-top:12px}
+      #saved-summary,#save-status, #saved-list small {color:var(--muted);font-size:12px}
+      #save-status button {min-height:26px;padding:2px 8px;color:var(--accent)}
+      #saved-list {max-height:208px;overflow:auto;scrollbar-width:thin}
+      #saved-list article {background:transparent;border:0;border-bottom:1px solid var(--line);padding:12px 2px;border-radius:0}
+      #saved-list a {display:grid;gap:4px;min-width:0;text-decoration:none;color:inherit}
+      #saved-list strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+      #saved-list a:focus-visible strong {-webkit-line-clamp:unset}
+      #saved-list a:focus-visible {outline-offset:-1px}
+      #setup-guide {font-size:12px;overflow-wrap:anywhere}
+      #native-host:not([data-state="missing"]) ~ #setup-guide {display:none}
+      #saved-list a:hover {color:var(--accent)}
+      #saved-list button {background:none;color:var(--muted);padding:4px 8px;font-size:12px}
+      #saved-list button:hover {color:#ffb8ae}
+      #subtitle-library-list {max-height:215px}
+      @media (min-width:801px) {html,body{margin:auto} #saved-list,#subtitle-library-list {max-height:55vh}}
     </style>
   </head>
   <body>
@@ -384,8 +426,8 @@
     </header>
     <nav id="views" aria-label="Workspace" hidden>
       <button aria-controls="translate" aria-pressed="true">Translate</button>
-      <button aria-controls="queue" aria-pressed="false">Queue</button>
       <button aria-controls="library" aria-pressed="false">Library</button>
+      <button aria-controls="queue" aria-pressed="false">Queue</button>
     </nav>
     <main id="translate">
       <fieldset id="providers" aria-label="Translation settings" disabled>
@@ -424,14 +466,14 @@
         <label
           >Mode<select id="mode">
             <option value="quick">Translate</option>
-            <option value="refine">AI correction + translation</option>
-            <option value="learn">Deep learning notes</option>
+            <option value="refine">Fix &amp; translate</option>
+            <option value="learn">Study notes</option>
           </select></label
         >
-        <label class="wide">Model profile<input id="profile" maxlength="48" /></label>
         <label class="wide"><input id="enhance" type="checkbox" /> Add AI learning notes</label>
-        <label class="wide" hidden>AI correction profile<input id="refinement-profile" maxlength="48" placeholder="Optional model before learning notes" /></label>
-        <label class="wide" hidden>Learning model profile<input id="learning-profile" maxlength="48" placeholder="Leave blank for configured CLI" /></label>
+        <label class="wide">Model profile<input id="profile" maxlength="48" /></label>
+        <label class="wide" hidden>AI correction profile<input id="refinement-profile" maxlength="48" placeholder="Optional" /></label>
+        <label class="wide" hidden>Learning model profile<input id="learning-profile" maxlength="48" placeholder="Default CLI" /></label>
         <div class="wide" id="notice" role="status"></div>
         <button id="prepare" type="button" class="wide">Prepare language pack</button>
       </fieldset>
@@ -464,7 +506,24 @@
       </section>
     </section>
     <section id="library" hidden>
-      <section id="subtitle-library-card" class="status-card" aria-label="Subtitle library">
+      <div id="library-views" class="row">
+        <button id="saved-view" aria-pressed="true">Saved</button>
+        <button id="history-view" aria-pressed="false">Subtitle history</button>
+      </div>
+      <section id="saved-card" aria-label="Saved videos">
+        <button id="save-current" hidden>Save current video</button>
+        <form id="save-form">
+          <input id="save-url" aria-label="YouTube link" placeholder="Paste a YouTube link" autocomplete="off" />
+          <button type="submit">Save</button>
+          <input id="save-title" aria-label="Video title" maxlength="300" placeholder="Video title (optional)" hidden />
+        </form>
+        <div id="save-status" role="status"></div>
+        <input id="saved-search" type="search" aria-label="Search saved videos" placeholder="Search saved videos" hidden />
+        <div id="saved-summary"></div>
+        <div id="saved-list"></div>
+        <button id="saved-more" class="more" hidden>Show more</button>
+      </section>
+      <section hidden id="subtitle-library-card" class="status-card" aria-label="Subtitle library">
         <input
           id="library-search"
           type="search"
@@ -487,6 +546,7 @@
         <div id="native-host" class="health-line"></div>
         <div id="yt-dlp" class="health-line"></div>
         <div id="agent" class="health-line"></div>
+        <p id="setup-guide">Run <code>pnpm setup</code> and <code>pnpm link:chrome &lt;extension-id&gt;</code> in the FluentFrame folder, then refresh status.</p>
       </section>
       <button id="refresh-health" type="button">Refresh status</button>
     </details>

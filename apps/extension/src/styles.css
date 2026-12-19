@@ -420,7 +420,26 @@
 #ff-generate:hover {
   background: #abf5e0;
 }
+#ff-save-video:not([hidden]), #ff-enqueue:not([hidden]) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  padding: 8px;
+}
+#ff-save-video {font-size:12px;flex:0 0 127px}
+#ff-panel .ff-actions #ff-generate {padding-inline:6px}
+#ff-panel .ff-actions:has(#ff-save-video:not([hidden])) #ff-generate {font-size:12px}
+@media (max-width:350px) {
+  #ff-panel .ff-actions #ff-save-video {flex-basis:122px;padding-inline:3px}
+}
+#ff-save-video svg {flex:none}
+#ff-save-video[hidden] { display:none; }
+#ff-save-video svg {fill:none}
+#ff-save-video[data-saved="true"] {color:#86e6ca;background:#203939}
+#ff-save-video[data-saved="true"] svg {fill:currentColor}
 #ff-enqueue {
+  width: 40px;
   white-space: nowrap;
 }
 #ff-panel .ff-icon-button {

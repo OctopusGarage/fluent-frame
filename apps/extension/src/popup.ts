@@ -1,3 +1,4 @@
+import { bindSavedVideos } from "./savedVideos.js";
 import { bindProviders } from "./providerForm.js";
 import { createPopupHealth } from "./popupHealth.js";
 import { createPopupLibrary } from "./popupLibrary.js";
@@ -75,11 +76,12 @@ document.getElementById("refresh-health")?.addEventListener("click", () => {
 
 void bindProviders(setStatus)
   .then((native) => {
-    if (!native) {
+    const openLibrary = bindSavedVideos(native, () => void library.refresh());
+    if (native) void health.refresh();
+    else {
       void tabs.readLiveState();
-      return;
+      document.querySelector<HTMLButtonElement>('[aria-controls="queue"]')!.hidden = true;
     }
-    void health.refresh();
 
     const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("#views button"));
     let timer: number | undefined;
@@ -88,8 +90,9 @@ void bindProviders(setStatus)
         const view = button.getAttribute("aria-controls")!;
         if (button.getAttribute("aria-pressed") === "true") return;
         setStatus("");
+        (document.getElementById("setup") as HTMLDetailsElement).open = false;
         document.querySelector("footer")!.hidden = view !== "translate";
-        document.getElementById("setup")!.hidden = view !== "translate";
+        document.getElementById("setup")!.hidden = !native || view !== "translate";
         for (const item of buttons) {
           item.setAttribute("aria-pressed", String(item === button));
           document.getElementById(item.getAttribute("aria-controls")!)!.hidden = item !== button;
@@ -103,8 +106,14 @@ void bindProviders(setStatus)
             }
           }, QUEUE_REFRESH_INTERVAL_MS);
         }
-        if (view === "library") void library.refresh();
+        if (view === "library") void openLibrary();
       });
+    }
+    if (location.hash === "#library") {
+      document.querySelector<HTMLButtonElement>('[aria-controls="library"]')!.click();
+      document.getElementById("views")!.hidden = true;
+      document.querySelector("header span")!.textContent = "Video library";
+      document.title = "Library · FluentFrame";
     }
   })
   .catch(() => setStatus("Cannot read translation settings."));

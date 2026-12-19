@@ -27,6 +27,7 @@ export type QueueContextMenuChromeApi = {
   contextMenus?: ContextMenusApi;
 };
 
+const SAVE_LINK_ID = "fluent-frame-save-link";
 const ENQUEUE_LINK_CONTEXT_MENU_ID = "fluent-frame-enqueue-link-video";
 const ENQUEUE_PAGE_CONTEXT_MENU_ID = "fluent-frame-enqueue-page-video";
 const ENQUEUE_CONTEXT_MENU_IDS = new Set([ENQUEUE_LINK_CONTEXT_MENU_ID, ENQUEUE_PAGE_CONTEXT_MENU_ID]);
@@ -130,6 +131,13 @@ export function registerQueueContextMenus(chromeApi: QueueContextMenuChromeApi):
   }
   function renderMenus(hide: boolean): void {
     menus.removeAll(() => {
+      menus.create({
+        id: SAVE_LINK_ID,
+        title: "Save to FluentFrame Library",
+        contexts: ["link"],
+        documentUrlPatterns: ["https://www.youtube.com/*"],
+        targetUrlPatterns: ["https://www.youtube.com/watch*", "https://www.youtube.com/shorts/*", "https://youtu.be/*"],
+      });
       if (hide) return;
       menus.create({
         id: ENQUEUE_LINK_CONTEXT_MENU_ID,
@@ -156,6 +164,22 @@ export function registerQueueContextMenus(chromeApi: QueueContextMenuChromeApi):
   registerRememberedContextMenuLinkListener(chromeApi.runtime);
   menus.onClicked.addListener((info, tab) => {
     const menuItemId = String(info.menuItemId);
+    if (menuItemId === SAVE_LINK_ID && storage?.local) {
+      const remembered = rememberedLinkForTab(tab?.id);
+      const url = info.linkUrl ?? remembered?.url;
+      const videoId = extractYoutubeVideoIdFromUrl(url);
+      if (!videoId) return;
+      const key = "savedVideo:" + videoId;
+      const title = (sameYoutubeVideo(remembered?.url, url) && remembered?.title) || videoId;
+      void storage.local
+        .get(key)
+        .then(async (data) => {
+          if (!data[key])
+            await storage.local.set({ [key]: { videoId, title: title.slice(0, 300), savedAt: Date.now() } });
+        })
+        .catch(() => chrome.tabs.create({ url: chrome.runtime.getURL("popup.html#library") }));
+      return;
+    }
     if (!ENQUEUE_CONTEXT_MENU_IDS.has(menuItemId)) {
       return;
     }

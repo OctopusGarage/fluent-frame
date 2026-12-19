@@ -47,8 +47,11 @@ export function createCoachRoot(doc: Document): HTMLElement {
         <button id="ff-generate" class="ff-command ff-primary" type="button" aria-label="Generate learning subtitles">
           <span class="ff-command-title">Generate subtitles</span>
         </button>
-        <button id="ff-enqueue" class="ff-command" type="button" aria-label="Add current video to FluentFrame queue">
-          <span class="ff-command-title">Add to queue</span>
+        <button id="ff-save-video" hidden class="ff-command" type="button" aria-label="Save to Library">
+          <svg width="15" height="17" viewBox="0 0 16 18" aria-hidden="true"><path d="M3 2h10v14l-5-3.5L3 16z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Save to Library</span>
+        </button>
+        <button id="ff-enqueue" title="Queue subtitle generation" class="ff-command" type="button" aria-label="Add current video to FluentFrame queue">
+          <svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 5h13M3 10h6M3 15h5M15 10v7m-3.5-3.5h7"/></svg>
         </button>
       </div>
       <div id="ff-status" role="status">Ready</div>

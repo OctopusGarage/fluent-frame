@@ -52,6 +52,15 @@ export async function bindProviders(status: (text: string) => void) {
       magpie: "Sends English captions to ChatGPT through the host’s magpie profile. Uses your ChatGPT allowance.",
       api: "Sends captions to the named model endpoint in the host config. Charges may apply.",
     };
+    if (api && enhance.checked && learning.value.trim()) {
+      notice.textContent = "Full video captions go to the translation and learning APIs. Charges may apply.";
+      return;
+    }
+    if (enhance.checked && learning.value.trim() && !refinement.parentElement!.hidden && refinement.value.trim()) {
+      notice.textContent =
+        "Enable English CC for live translation. Full video captions go to both the correction API and the learning API. Charges may apply.";
+      return;
+    }
     notice.textContent =
       (descriptions[engine.value] ?? "Sends captions to the selected learning CLI.") +
       (!refinement.parentElement!.hidden && refinement.value.trim()
@@ -90,7 +99,7 @@ export async function bindProviders(status: (text: string) => void) {
     apply.hidden = !dirty;
     document.getElementById("discard")!.hidden = !dirty || invalid;
     generate.hidden = dirty;
-    document.getElementById("views")!.hidden = dirty || saved?.engine === "chrome";
+    document.getElementById("views")!.hidden = dirty;
     document.getElementById("setup")!.hidden = dirty || saved?.engine === "chrome";
     document.getElementById("status")!.hidden = dirty && !invalid;
   }
@@ -143,7 +152,7 @@ export async function bindProviders(status: (text: string) => void) {
   };
   if (invalid) return false;
   if (saved?.engine === "chrome") {
-    for (const id of ["refresh-health", "enqueue-current", "enqueue-url-form", "queue-card", "subtitle-library-card"])
+    for (const id of ["refresh-health", "enqueue-current", "enqueue-url-form", "queue-card"])
       document.getElementById(id)!.hidden = true;
     document.getElementById("native-host")!.parentElement!.hidden = true;
     document.getElementById("generate")!.textContent = "Start live translation";

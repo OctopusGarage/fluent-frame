@@ -235,14 +235,22 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
 
     await page.getByRole("button", { name: "Generate learning subtitles" }).click();
     await expect(page.locator("#ff-status")).toHaveText("Open a YouTube video first.");
+    await evaluateSurface(page, "page-error", "#ff-panel");
 
     await page.evaluate(() => {
       window.history.pushState({}, "", "/watch?v=dQw4w9WgXcQ&t=42s");
     });
     await expect(page.locator("#ff-status")).toHaveText("Ready");
 
+    const beforeSave = await page.locator("#ff-generate").boundingBox();
+    await evaluateSurface(page, "video-save", "#ff-panel");
+    await page.getByRole("button", { name: "Save to Library" }).click();
+    await expect(page.getByRole("button", { name: "Open Library" })).toBeVisible();
+    await evaluateSurface(page, "video-saved", "#ff-panel");
+    expect(await page.locator("#ff-generate").boundingBox()).toEqual(beforeSave);
     await page.getByRole("button", { name: "Add current video to FluentFrame queue" }).click();
     await expect(page.locator("#ff-status")).toHaveText("Queued");
+    await evaluateSurface(page, "queued", "#ff-panel");
     await expect(page.locator("#related .ff-recommendation-queue-button")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Generate learning subtitles" }).click();
@@ -279,6 +287,7 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await evaluateSurface(page, "history", "#ff-panel");
     await page.locator('[aria-controls="ff-notes-list"]').click();
     await expect(page.locator("#ff-notes-list")).toBeVisible();
+    await evaluateSurface(page, "notes-empty", "#ff-panel");
     await page.locator('[aria-controls="ff-current-phrase"]').click();
     await page.locator("#ff-current-phrase [data-action=note]").first().click();
     await page.locator('[aria-controls="ff-notes-list"]').click();
@@ -294,6 +303,10 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await expect(page.locator(".html5-video-player > #ff-video-now")).toBeVisible();
     await page.locator('#ff-root [data-now-size="large"]').click();
     await expect(page.locator(".html5-video-player > #ff-video-now")).toHaveAttribute("data-now-size", "large");
+    await page.locator('[data-layout-option="drawer"]').press("Enter");
+    await page.locator("#ff-display summary").press("Enter");
+    await evaluateSurface(page, "drawer", "#ff-panel");
+    await page.locator("#ff-display summary").press("Enter");
     await page.locator('#ff-root [data-layout-option="toolbar"]').click();
     await page.locator("#ff-display summary").press("Enter");
     await evaluateSurface(page, "toolbar", "#ff-panel");
@@ -337,13 +350,24 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     if (process.env.FF_UI_EVAL) await page.setViewportSize({ width: 380, height: 600 });
     await expect(page.locator("#status")).toContainText("ready");
     await evaluateSurface(page, "popup-native", "body");
+    await page.locator("#setup summary").press("Enter");
+    await evaluateSurface(page, "popup-diagnostics", "body");
+    await page.locator("#setup summary").press("Enter");
     await page.locator('[aria-controls="library"]').click();
+    await expect(page.locator("#saved-list a")).toHaveAttribute("href", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    await page.locator("#save-url").fill("https://youtu.be/dQw4w9WgXcQ");
+    await page.locator("#save-url").press("Enter");
+    await expect(page.locator("#save-status")).toContainText("Already");
+    await expect(page.locator("#saved-list article")).toHaveCount(1);
+    await evaluateSurface(page, "popup-saved", "body");
+    await page.locator("#history-view").click();
     await expect(page.locator("#subtitle-library-list")).toContainText("Fixture learning video");
     await evaluateSurface(page, "popup-library", "body");
     await page.locator("#library-search").fill("other topic");
     await expect(page.locator("#subtitle-library-summary")).toContainText("No matching videos");
+    await evaluateSurface(page, "popup-history-empty", "body");
     await page.locator("#library-search").fill("LEARNING");
-    await expect(page.locator(".subtitle-library-item")).toHaveCount(1);
+    await expect(page.locator("#subtitle-library-list .subtitle-library-item")).toHaveCount(1);
     await page.locator('[aria-controls="queue"]').click();
     await expect(page.locator("#queue-summary")).toContainText("Ready 1");
     await expect(page.locator("#queue-summary")).toContainText("Failed 1");
@@ -357,7 +381,12 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await page.locator("#queue-filter").selectOption("failed");
     await expect(page.locator(".queue-job")).toHaveCount(1);
     await expect(page.locator(".queue-job")).toHaveAttribute("data-status", "failed");
+    await evaluateSurface(page, "popup-queue-failed", "body");
+    await page.locator("#queue-filter").selectOption("active");
+    await expect(page.locator("#queue-running")).toContainText("No jobs match");
+    await evaluateSurface(page, "popup-queue-empty", "body");
     await page.locator("#queue-filter").selectOption("ready");
+    await evaluateSurface(page, "popup-queue-ready", "body");
     const newTabPromise = context.waitForEvent("page");
     await page.getByRole("button", { name: "Open" }).click();
     const newTab = await newTabPromise;
@@ -384,12 +413,38 @@ test("Chrome-only captions work without a host and release the translator on nav
     await popup.locator("#discard").click();
     await expect(popup.locator("#engine")).toHaveValue("");
     await expect(popup.locator("#generate")).toBeEnabled();
+    if (process.env.FF_UI_EVAL) {
+      await popup.setViewportSize({ width: 372, height: 600 });
+      for (const engine of ["apple", "cloud", "google", "magpie", "codex", "claude", "api", "chrome"]) {
+        await popup.locator("#engine").selectOption(engine);
+        await expect(popup.locator("#notice")).not.toBeEmpty();
+        await evaluateSurface(popup, "popup-provider-" + engine, "body");
+        if (engine === "api") {
+          for (const mode of ["learn", "refine"]) {
+            await popup.locator("#mode").selectOption(mode);
+            await evaluateSurface(popup, "popup-api-" + mode, "body");
+          }
+        }
+        if (engine === "api" || engine === "chrome") {
+          await popup.locator("#enhance").check();
+          await popup.locator("#learning-profile").fill("magpie");
+          if (engine === "chrome") await popup.locator("#refinement-profile").fill("magpie");
+          await evaluateSurface(popup, "popup-layered-" + engine, "body");
+        }
+      }
+      await popup.locator("#discard").click();
+      await expect(popup.locator("#engine")).toHaveValue("");
+    }
     await popup.locator("#engine").selectOption("chrome");
     await popup.locator("#apply-provider").click();
     await expect(popup.locator("#generate")).toHaveText("Start live translation");
     await expect(popup.locator("#queue-card")).toBeHidden();
     if (process.env.FF_UI_EVAL) await popup.setViewportSize({ width: 380, height: 600 });
     await evaluateSurface(popup, "popup-live", "body");
+    await popup.locator('[aria-controls="library"]').press("Enter");
+    await expect(popup.locator("#saved-summary")).toContainText("No subtitles required");
+    await evaluateSurface(popup, "popup-empty-library", "body");
+    await popup.locator('[aria-controls="translate"]').press("Enter");
     const page = await context.newPage();
     const client = await context.newCDPSession(page);
     let isolated: number | undefined;
@@ -413,6 +468,61 @@ test("Chrome-only captions work without a host and release the translator on nav
  translate:async text=>targetLanguage+" "+text,destroy(){document.body.dataset.released="yes"}
  })}`,
     });
+    await page.getByRole("button", { name: "Save to Library" }).click();
+    const opened = context.waitForEvent("page");
+    await page.getByRole("button", { name: "Open Library" }).click();
+    const savedPage = await opened;
+    await expect(savedPage.locator("#saved-list article")).toHaveCount(1);
+    await evaluateSurface(savedPage, "library-tab", "body");
+    await savedPage.close();
+    await popup.locator('[aria-controls="library"]').click();
+    await expect(popup.locator("#saved-list article")).toHaveCount(1);
+    await popup.locator("#saved-list button").click();
+    await expect(page.getByRole("button", { name: "Save to Library" })).toBeVisible();
+    await evaluateSurface(popup, "popup-undo", "body");
+    await popup.getByText("Undo", { exact: true }).press("Enter");
+    await expect(page.getByRole("button", { name: "Open Library" })).toBeVisible();
+    await popup.locator("#saved-list button").click();
+    await popup.locator("#save-current").press("Enter");
+    await expect(popup.locator("#save-current")).toHaveText("✓ Current video saved");
+    await popup.locator("#save-url").fill("https://example.org/watch?v=12345678901");
+    await popup.locator("#save-url").press("Enter");
+    await expect(popup.locator("#save-status")).toContainText("Paste a YouTube");
+    await evaluateSurface(popup, "popup-invalid-link", "body");
+    await popup.locator("#save-url").fill("https://youtube.com/shorts/abcdef12345");
+    await popup.locator("#save-title").fill("English for match day");
+    await popup.locator("#save-url").press("Enter");
+    await expect(popup.locator("#saved-list article")).toHaveCount(2);
+    await popup.locator("#saved-search").fill("match day");
+    await expect(popup.locator("#saved-list article")).toHaveCount(1);
+    await evaluateSurface(popup, "popup-live-library", "body");
+    if (process.env.FF_UI_EVAL) {
+      await popup.locator("#saved-search").fill("");
+      await popup.evaluate(async () => {
+        await chrome.storage.local.set(
+          Object.fromEntries(
+            Array.from({ length: 25 }, (_, i) => {
+              const videoId = "record" + String(i).padStart(5, "0");
+              return [
+                "savedVideo:" + videoId,
+                {
+                  videoId,
+                  title: "An unusually long video title for checking keyboard navigation and search " + i,
+                  savedAt: Date.now() + i,
+                },
+              ];
+            }),
+          ),
+        );
+      });
+      await expect(popup.locator("#saved-list article")).toHaveCount(20);
+      await evaluateSurface(popup, "popup-library-page", "body");
+      await popup.locator("#saved-more").press("Enter");
+      await expect(popup.locator("#saved-list article")).toHaveCount(27);
+      await popup.locator("#saved-search").fill("missing-123");
+      await expect(popup.locator("#saved-summary")).toContainText("No matching");
+      await evaluateSurface(popup, "popup-saved-empty", "body");
+    }
     await page.locator("#ff-generate").evaluate((button: HTMLElement) => button.click());
     await expect(page.locator("#ff-live")).toHaveText("zh-Hans Hello");
     await expect(page.locator("#ff-generate")).toHaveAccessibleName("Stop live translation");
@@ -421,10 +531,54 @@ test("Chrome-only captions work without a host and release the translator on nav
     await expect(page.locator("#ff-live")).toHaveText("zh-Hans World");
     await page.evaluate(() => history.pushState({}, "", "/watch?v=12345678901"));
     await expect(page.locator("#ff-live")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save to Library" })).toBeVisible();
     await expect(page.locator("body")).toHaveAttribute("data-released", "yes");
     await expect(page.locator("#ff-generate")).toHaveAccessibleName("Start live translation");
   } finally {
     await context.close();
     await rm(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test.describe("Applied translation settings", () => {
+  test.skip(!process.env.FF_UI_EVAL, "Synthetic UI review only");
+  let instance: Awaited<ReturnType<typeof launchExtensionContext>> | undefined;
+  test.beforeAll(async () => {
+    instance = await launchExtensionContext(resolve("apps/extension/dist"));
+  });
+  test.afterAll(async () => {
+    if (!instance) return;
+    await instance.context.close();
+    await rm(instance.userDataDir, { recursive: true, force: true });
+  });
+  for (const engine of ["chrome", "api", "magpie", "apple", "cloud", "google", "codex", "claude"]) {
+    test(engine + " keeps the main action accessible", async () => {
+      const context = instance!.context;
+      const id = await extensionIdFromContext(context);
+      await context.serviceWorkers()[0]!.evaluate(() => chrome.storage.local.set({ translation: null }));
+      const popup = await context.newPage();
+      try {
+        await popup.setViewportSize({ width: 372, height: 600 });
+        await popup.goto(`chrome-extension://${id}/popup.html`);
+        await expect(popup.locator("#engine")).toBeEnabled();
+        await popup.locator("#engine").selectOption(engine);
+        if (engine === "chrome" || engine === "api") {
+          await popup.locator("#enhance").check();
+          await popup.locator("#learning-profile").fill("magpie");
+          if (engine === "chrome") await popup.locator("#refinement-profile").fill("magpie");
+        }
+        await Promise.all([popup.waitForEvent("load"), popup.locator("#apply-provider").click()]);
+        await expect(popup.locator("#engine")).toHaveValue(engine);
+        await expect(popup.locator("#generate")).toBeEnabled();
+        if (engine !== "chrome") await expect(popup.locator("#status")).not.toBeEmpty();
+        await evaluateSurface(popup, "popup-active-" + engine, "body");
+        if (engine === "magpie") {
+          await popup.locator("#setup summary").press("Enter");
+          await evaluateSurface(popup, "popup-setup-missing", "body");
+        }
+      } finally {
+        await popup.close();
+      }
+    });
   }
 });

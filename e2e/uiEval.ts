@@ -19,6 +19,19 @@ export async function evaluateSurface(page: Page, name: string, selector: string
       scrollHeight: node.scrollHeight,
       overflow: node.scrollWidth - node.clientWidth,
       visibleControls: controls.length,
+      unnamed: controls
+        .filter(
+          (el) =>
+            !(el.getAttribute("aria-label") || el.textContent?.trim() || el.closest("label")?.textContent?.trim()),
+        )
+        .map((el) => el.id),
+      smallButtons: controls
+        .filter(
+          (el) =>
+            el.tagName === "BUTTON" &&
+            Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height) < 24,
+        )
+        .map((el) => el.id || el.textContent?.trim()),
       clipped: controls
         .filter((el) => el.scrollWidth > el.clientWidth + 1 && el.tagName !== "SELECT")
         .map((el) => el.id || el.textContent?.trim()),
@@ -31,12 +44,14 @@ export async function evaluateSurface(page: Page, name: string, selector: string
   await surface.screenshot({ path: `${dir}/${name}.png`, animations: "disabled" });
   if (run !== "before") {
     expect(metrics.overflow).toBeLessThanOrEqual(1);
-    expect(metrics.outside).toEqual([]);
+    expect(metrics.outside, name).toEqual([]);
+    expect(metrics.unnamed, name).toEqual([]);
+    expect(metrics.smallButtons, name).toEqual([]);
     expect(metrics.clipped).toEqual([]);
     if (name === "idle") {
       expect(metrics.visibleControls).toBeLessThanOrEqual(5);
       expect(metrics.height).toBeLessThanOrEqual(240);
     }
-    if (name.startsWith("popup")) expect(metrics.height).toBeLessThanOrEqual(600);
+    if (name.startsWith("popup")) expect(metrics.height, name).toBeLessThanOrEqual(600);
   }
 }

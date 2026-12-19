@@ -1,3 +1,4 @@
+import { bindVideoBookmark } from "./videoBookmark.js";
 import type { Translation } from "@fluent-frame/shared";
 import { liveTranslator } from "./browserTranslator.js";
 import { cleanVideoTitle, createContentVideoActions } from "./contentVideoActions.js";
@@ -122,6 +123,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
     },
   });
   ui.mount(doc.body);
+  const syncBookmark = storage?.local ? bindVideoBookmark(doc, page.currentVideoId, storage) : undefined;
 
   function updateAction(active: boolean) {
     const button = doc.getElementById("ff-generate");
@@ -130,6 +132,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
     const local = selection?.engine === "chrome";
     title.textContent = local ? (active ? "Stop live translation" : "Start live translation") : "Generate subtitles";
     button.setAttribute("aria-label", local ? title.textContent : "Generate learning subtitles");
+    if (!local) title.textContent = "Generate";
   }
   const live = liveTranslator(doc, win, page.currentVideoId, (message) => ui.setStatus(message), updateAction);
   function reconcilePlayerUi(): void {
@@ -326,6 +329,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
   function startNavigationLoop(): void {
     win.setInterval(() => {
       session.handleNavigation(page.currentVideoId());
+      syncBookmark?.();
       markCurrentVideoMetadata();
     }, 500);
   }
