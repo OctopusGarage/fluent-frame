@@ -31,3 +31,24 @@ it("refuses to join missing lines, long pauses, or partial words", () => {
   expect(learningExample(cues, 0, "step")).toBeUndefined();
   expect(learningExample(cues, 0, "STEPS UP")).toBe(cues[0]);
 });
+
+it("handles caption artifacts without changing the source cues", () => {
+  const lines = (...texts: string[]) => texts.map((english, i) => ({ ...cues[i]!, english }));
+  expect(learningExample(lines("he cuts in", "field"), 0, "cuts infield")?.english).toBe("he cuts infield");
+  expect(learningExample(lines("an essential uh", "service"), 0, "an essential service")?.english)
+    .toBe("an essential uh service");
+  expect(learningExample(lines("album cover’s online"), 0, "album cover")).toBeTruthy();
+  expect(learningExample(lines("face off", ">> [music]", ">> against them"), 0, "face off against")?.english)
+    .toBe("face off against them");
+  expect(learningExample(lines("we", "[Music]", "will"), 0, "we will")).toBeTruthy();
+  expect(learningExample(lines("we", "never", "will"), 0, "we will")).toBeUndefined();
+});
+
+it("only accepts an adjacent phrase after an unfinished overlapping lead-in", () => {
+  const lead = { ...cues[0]!, english: "That should have been an" };
+  const next = { ...cues[1]!, english: "easy bucket.", startMs: 900 };
+  expect(learningExample([lead, next], 0, "easy bucket")?.english).toBe("That should have been an easy bucket.");
+  expect(learningExample([lead, { ...next, startMs: 1000 }], 0, "easy bucket")).toBeUndefined();
+  expect(learningExample([cues[0]!, next], 0, "easy bucket")).toBeUndefined();
+  expect(learningExample([{ ...lead, english: "He knows how to win" }], 0, "know how to")).toBeTruthy();
+});

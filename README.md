@@ -94,9 +94,13 @@ Saved videos stay in this Chrome profile by default. Open **Library → Saved �
 
 Open **Library → Open full library ↗** to rename videos or paste one video link per line under **Import links**. Pausing a bookmarked video saves its position locally. The full library opens that video at the saved time. Finishing the video clears its position. Use **Phrases → Mark known** while watching, then open **Study records** in the full library to search phrases and sentences, save reflections, reveal answers or schedule another review in 24 hours. Markdown, CSV and Anki-compatible TSV exports include the current filtered selection.
 
-In the YouTube study panel, **Level** filters the current phrases, the in-video pane and the phrase list. **Foundation** includes every level. **Standard** (default) skips basic cards. **Advanced** shows only advanced cards and previews up to three within 30 seconds. **Hide known** optionally excludes mastered cards for this video. Both settings are stored in the Chrome profile. Switching levels uses existing tags without generating subtitles or changing saved notes. Old caches keep their original labels.
+In the YouTube study panel, **Level** filters the current phrases, the in-video pane and the phrase list. **Foundation** includes every level. **Standard** (default) skips basic cards. **Advanced** shows only advanced cards and previews up to three within 30 seconds. **Hide known** optionally excludes mastered cards for this video. Both settings are stored in the Chrome profile. Switching levels uses existing tags without generating subtitles or changing saved notes. Cached labels remain intact. For repeated expressions with the same Chinese gloss, the panel uses a majority level (Standard on a tie) and groups history entries with links to each occurrence. Different meanings stay separate.
 
-After building, `node scripts/evals/levels.mjs` checks classification with six synthetic lines using the configured Magpie profile. This optional check consumes model allowance.
+Study cards and panel notes show a US IPA hint for at most one difficult word from a small offline list. Only exact word forms qualify. Playback subtitles, the floating preview and copied phrases stay unchanged. This works on existing lessons without a model request.
+
+After building, `node scripts/evals/study-cards.mjs lesson.json` replays saved learning result JSON offline, reports grouping and pronunciation coverage, and flags unmatched examples. Matching checks text alignment only.
+
+`node scripts/evals/levels.mjs` checks classification with six synthetic lines using the configured Magpie profile. This optional check consumes model allowance.
 
 **Study records** counts distinct phrases across videos, mastered cards, cards due and cards reviewed today. Filter repeated phrases to compare examples. Removing mastery keeps the card and reflection.
 

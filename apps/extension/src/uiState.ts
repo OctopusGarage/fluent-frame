@@ -1,3 +1,4 @@
+import { groupCards, senseKey } from "./learningGroups.js";
 import type { LearningSubtitleResult, PhraseExplanation, SubtitleCue } from "@fluent-frame/shared";
 
 export const VISIBLE_SENTENCE_COUNT = 5;
@@ -68,11 +69,16 @@ export function selectLearningEventWindow(
   const activeIndex = findActiveCueIndex(result.subtitles, currentMs);
   const anchorMs = activeIndex >= 0 ? (result.subtitles[activeIndex]?.startMs ?? currentMs) : currentMs;
   const visible: PhraseExplanation[] = [];
+  const seen = new Set<string>();
   for (const event of events) {
     if (focused && event.cue.startMs > currentMs + 30000) break;
-    if (event.cue.endMs > anchorMs) visible.push(event.phrase);
+    if (event.cue.endMs <= anchorMs) continue;
+    const key = senseKey(event.phrase);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    visible.push(event.phrase);
     if (visible.length === (focused ? 3 : VISIBLE_SENTENCE_COUNT)) break;
   }
   if (focused) return visible;
-  return visible.length ? visible : events.slice(-VISIBLE_SENTENCE_COUNT).map((event) => event.phrase);
+  return visible.length ? visible : groupCards(events.slice(-VISIBLE_SENTENCE_COUNT).map(event => event.phrase)).map(group => group[0]!);
 }

@@ -1,5 +1,6 @@
 // Only FluentFrame interface copy belongs here. Subtitle and saved content stay in their original language.
 const labels: Record<string, string> = {
+  "Jump to occurrences": "跳转到出现位置",
   Level: "难度",
   "Learning level": "学习难度",
   Foundation: "基础",
@@ -415,6 +416,8 @@ export function chinese(text: string): string {
     .replace(/^(\d+) subtitles?$/, "$1 条字幕")
     .replace(/^(\d+) phrases?$/, "$1 个短语")
 
+    .replace("YouTube requires sign-in. Try the captions in the YouTube player.", "YouTube 要求登录，请尝试使用播放器中的字幕。")
+    .replace("YouTube rejected the request. Check for a yt-dlp update and retry.", "YouTube 拒绝了请求，请检查 yt-dlp 更新后重试。")
     .replace("yt-dlp did not produce an SRT caption file", "yt-dlp 未能获取 SRT 字幕文件")
     .replace(/^Try again$/, "请重试");
 }

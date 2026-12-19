@@ -1334,13 +1334,13 @@ it("bounds initial history and retains known phrases while streaming a long less
  document.body.replaceChildren();
  const ui=createCoachUi(document);
  ui.mount(document.body);
- const phrases=Array.from({length:2935},(_,i)=>({...result.phrases[0]!,id:"lesson-"+i}));
+ const phrases=Array.from({length:2935},(_,i)=>({...result.phrases[0]!,phrase:"lesson "+i,id:"lesson-"+i}));
  ui.setResult({...result,phrases});
  const list=document.getElementById("ff-phrase-list")!;
  const first=list.firstElementChild;
  expect(list.querySelectorAll(".ff-phrase-item")).toHaveLength(40);
  list.querySelector<HTMLButtonElement>('[data-action="known"]')!.click();
- ui.setResult({...result,phrases:[...phrases,{...phrases[0]!,id:"new"}]});
+ ui.setResult({...result,phrases:[...phrases,{...phrases[0]!,phrase:"another phrase",id:"new"}]});
  expect(list.firstElementChild).toBe(first);
  list.querySelector<HTMLButtonElement>(":scope > button")!.click();
  expect(list.querySelectorAll(".ff-phrase-item")).toHaveLength(80);
@@ -1411,4 +1411,35 @@ it("filters cached cards locally, remembers preferences and leaves captions inta
     expect(count()).toBe(1);
     expect(lesson.phrases).toHaveLength(5);
   } finally { vi.unstubAllGlobals(); }
+});
+
+it("shows one US pronunciation per study card and keeps repeated playback positions", () => {
+  document.body.replaceChildren();
+  const onJumpToMs = vi.fn();
+  const ui = createCoachUi(document, { onJumpToMs });
+  ui.mount(document.body);
+  const phrases = ["clinical finishing", "Clinical finishing", "clinical finishing", "lead", "music to my ears"].map(
+    (phrase, i) => ({
+      ...result.phrases[0]!, id: "card" + i, cueId: i + 1, phrase,
+      meaningZh: i === 2 ? "另一种含义" : "精准射门",
+      difficulty: i === 0 ? "basic" as const : "useful" as const,
+    }),
+  );
+  const subtitles = phrases.map((p, i) => ({
+    ...result.subtitles[0]!, id: i + 1, english: p.phrase, phraseIds: [p.id],
+    startMs: 2000 * i, endMs: 2000 * i + 1000,
+  }));
+  ui.setResult({ ...result, subtitles, phrases });
+  const list = document.getElementById("ff-phrase-list")!;
+  expect(list.querySelectorAll("article")).toHaveLength(4);
+  expect(list.querySelectorAll(".ff-pronunciation")).toHaveLength(2);
+  expect(list.querySelector(".ff-pronunciation")?.textContent).toBe("US · clinical /ˈklɪnɪkəl/");
+  expect(document.querySelector("#ff-current-phrase .ff-pronunciation")).toBeTruthy();
+  expect(document.querySelector("#ff-video-now .ff-pronunciation")).toBeNull();
+  expect(document.querySelector("#ff-english")!.textContent).toBe("clinical finishing");
+  list.querySelectorAll<HTMLButtonElement>("details button")[1]!.click();
+  expect(onJumpToMs).toHaveBeenCalledWith(2000);
+  ui.sync(2100);
+  expect(list.querySelector("article")!.dataset.active).toBe("true");
+  expect(phrases[0]!.difficulty).toBe("basic");
 });

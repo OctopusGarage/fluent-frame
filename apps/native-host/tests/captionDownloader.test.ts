@@ -87,3 +87,14 @@ process.exit(1);
     );
   });
 });
+
+it("requests English variants and picks a regional track before generic captions", async () => {
+  const path = await writeExecutable("tracks.mjs", `#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+const tracks = process.argv[process.argv.indexOf("--sub-lang") + 1].split(",");
+for (const tag of ["en", "en-GB", "en-orig"]) {
+  if (!tracks.includes(tag)) process.exit(2);
+  writeFileSync("video." + tag + ".srt", tag);
+}`);
+  await expect(downloadCaptions("dQw4w9WgXcQ", "en", path)).resolves.toBe("en-GB");
+});

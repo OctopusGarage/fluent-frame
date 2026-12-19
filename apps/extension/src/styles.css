@@ -986,3 +986,20 @@
 #ff-bookmark-inline:hover {background:#295248}
 #ff-bookmark-inline:focus-visible {outline:2px solid currentColor;outline-offset:2px}
 #ff-bookmark-inline:disabled {opacity:.65;cursor:default}
+
+.ff-pronunciation {
+  margin-top: 4px;
+  color: #afc7dc;
+  font: 400 13px/1.4 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.ff-occurrences {
+  margin-top: 8px;
+  color: var(--ff-muted);
+  font-size: 12px;
+}
+
+.ff-occurrences summary { cursor: pointer; }
+.ff-occurrences button { margin: 6px 6px 0 0; font-variant-numeric: tabular-nums; }

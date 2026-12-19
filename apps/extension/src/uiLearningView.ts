@@ -1,3 +1,4 @@
+import { consistentLevels, groupCards, senseKey } from "./learningGroups.js";
 import { learningExample } from "@fluent-frame/shared/dist/learningSpan.js";
 import { withoutSoundCards } from "@fluent-frame/shared/dist/soundLabels.js";
 import type { LearningSubtitleResult, PhraseExplanation, SubtitleCue } from "@fluent-frame/shared";
@@ -50,7 +51,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   const storage = typeof chrome !== "undefined" ? chrome.storage : undefined;
   const mastered = new Set<string>();
   const keyFor = (video: string, phrase: PhraseExplanation) =>
-    "mastered:" + video + ":" + JSON.stringify([phrase.phrase.trim().toLowerCase(), phrase.meaningZh.trim()]);
+    "mastered:" + video + ":" + senseKey(phrase);
   const level = deps.byId<HTMLSelectElement>("ff-level");
   const hideKnown = deps.byId<HTMLInputElement>("ff-hide-known");
   const filters = deps.byId("ff-filters");
@@ -127,8 +128,9 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
     if (changed) refreshHistory();
   });
 
+  const representatives = new Map<string, string>();
   function markActivePhrases(activeIds: string[]): void {
-    const active = new Set(activeIds);
+    const active = new Set(activeIds.map(id => representatives.get(id) ?? id));
     deps.root.querySelectorAll<HTMLElement>(".ff-phrase-item").forEach((item) => {
       const isActive = Boolean(item.dataset.phraseId && active.has(item.dataset.phraseId));
       item.dataset.active = String(isActive);
@@ -226,16 +228,40 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   }
 
   function renderPhraseList(nextResult: LearningSubtitleResult): void {
-    const visible = nextResult.phrases.slice(0, historyLimit);
-    const more = visible.length < nextResult.phrases.length;
-    const signature = JSON.stringify([nextResult.videoId, more, visible.map((p) => [p, example(p)])]);
+    const groups = groupCards(nextResult.phrases);
+    const visible = groups.slice(0, historyLimit);
+    representatives.clear();
+    for (const group of visible) {
+      for (const p of group) representatives.set(p.id, group[0]!.id);
+    }
+    const more = visible.length < groups.length;
+    const signature = JSON.stringify([nextResult.videoId, more, visible.map(group => group.map(p => [p, example(p)]))]);
     if (signature === historySignature) return;
     historySignature = signature;
     const list = deps.byId("ff-phrase-list");
     list.replaceChildren(
-      ...visible.map((phrase) =>
-        renderLearningEvent(phrase, "history", mastered.has(keyFor(nextResult.videoId, phrase))),
-      ),
+      ...visible.map(group => {
+        const phrase = group[0]!;
+        const item = renderLearningEvent(phrase, "history", mastered.has(keyFor(nextResult.videoId, phrase)));
+        if (group.length < 2) return item;
+        const times = new Set(group.map(p => example(p)?.startMs));
+        if (times.size < 2) return item;
+        const details = deps.doc.createElement("details");
+        details.className = "ff-occurrences";
+        const summary = deps.doc.createElement("summary");
+        summary.textContent = "Jump to occurrences";
+        details.append(summary);
+        for (const ms of times) {
+          if (ms === undefined) continue;
+          const button = deps.doc.createElement("button");
+          button.type = "button";
+          button.textContent = Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
+          button.onclick = () => deps.onJumpToMs?.(ms);
+          details.append(button);
+        }
+        item.append(details);
+        return item;
+      }),
     );
     if (more) {
       const button = deps.doc.createElement("button");
@@ -264,6 +290,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
     },
     clear(message = "Ready") {
       events = [];
+      representatives.clear();
       cueIndex.clear();
       historySignature = "";
       historyLimit = pageSize;
@@ -290,7 +317,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
         deps.byId("ff-phrase-list").replaceChildren();
       }
       if (result?.videoId !== nextResult.videoId) loadMastery(nextResult.videoId);
-      allCards = nextResult;
+      allCards = { ...nextResult, phrases: consistentLevels(nextResult.phrases) };
       filterCards();
       cueIndex.clear();
       nextResult.subtitles.forEach((cue, i) => cueIndex.set(cue.id, i));

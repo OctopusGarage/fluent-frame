@@ -2,6 +2,7 @@ import type { SubtitleCue } from "./protocol.js";
 import { soundLabel } from "./soundLabels.js";
 
 export function localSound(text: string) {
+  text = text.replace(/^\s*>>\s*/, "");
   if (/^music$/i.test(text.trim())) return "音乐";
   const label = soundLabel(text);
   return label && "[" + label + "]";
@@ -28,37 +29,73 @@ export function learningExample(cues: SubtitleCue[], index: number, phrase: stri
     const example = matchFrom(cues, start, index, target);
     if (example) return example;
   }
+  // Rolling captions sometimes assign an expression to the lead-in.
+  // Require an unfinished clause and a verbatim multiword prefix on an overlapping line.
+  const anchor = cues[index]!;
+  const next = cues[index + 1];
+  if (target.length < 2 || !next || next.id !== anchor.id + 1 || next.startMs >= anchor.endMs ||
+      next.startMs < anchor.startMs || !/\b(?:a|an|the|we['’]re|they['’]re|you['’]re|it['’]s|is|are)\s*$/i.test(anchor.english) ||
+      /^\s*>>/.test(next.english) || localSound(next.english)) return;
+  const prefix = words(next.english);
+  if (target.every((word, i) => prefix[i] === word)) {
+    return { ...anchor, english: anchor.english.trim() + " " + next.english.trim(),
+      chinese: anchor.chinese.trim() + next.chinese.trim() };
+  }
 }
 
 function matchFrom(cues: SubtitleCue[], index: number, assigned: number, target: string[]) {
   const anchor = cues[index]!;
   if (localSound(anchor.english)) return;
-  const first = words(anchor.english);
-  const starts = first.flatMap((word, i) => (word === target[0] ? [i] : []));
+  const speech = (text: string) => words(text).filter(w => !/^(uh|um)$/.test(w) || target.includes(w));
+  const first = speech(anchor.english);
+  function matches(word: string | undefined, offset: number) {
+    if (word === target[offset]) return true;
+    if (offset === target.length - 1 && word === target[offset] + "'s") return true;
+    // Allow a regular third-person verb before "how to", never arbitrary stemming.
+    return offset === 0 && target[1] === "how" && target[2] === "to" && word === target[0] + "s";
+  }
+  const starts = first.flatMap((word, i) => matches(word, 0) ? [i] : []);
   if (!starts.length) return;
   const parts = [anchor];
   const tokens = [...first];
+  const joinedParts = new Set<SubtitleCue>();
   let last = anchor;
   for (let i = index; i < cues.length && i <= index + 6; i++) {
     const cue = cues[i]!;
     if (i !== index) {
       if (cue.startMs - last.endMs > gapLimitMs || cue.id !== cues[i - 1]!.id + 1) return;
-      if (localSound(cue.english)) continue;
+      if (cue.startMs - parts[parts.length - 1]!.endMs > 8000) return;
+      if (localSound(cue.english)) {
+        // Only bridge continuous audio, never a long break between scenes.
+        if (cue.endMs - parts[parts.length - 1]!.endMs > 8000) return;
+        last = cue;
+        continue;
+      }
       if (parts.length > neighbourLimit) return;
       parts.push(cue);
-      tokens.push(...words(cue.english));
+      const next = speech(cue.english);
+      const joined = tokens.at(-1)! + (next[0] ?? "");
+      if (next.length && joined.length >= 6 && target.includes(joined) && !target.includes(tokens.at(-1)!)) {
+        tokens[tokens.length - 1] = joined;
+        joinedParts.add(cue);
+        next.shift();
+      }
+      tokens.push(...next);
       last = cue;
     }
-    if (starts.some((start) => target.every((word, offset) => word === tokens[start + offset]))) {
+    if (starts.some(start => target.every((_, offset) => matches(tokens[start + offset], offset)))) {
       if (i < assigned) return;
       if (parts.length === 1) return anchor;
       return {
         ...cues[assigned]!,
         startMs: anchor.startMs,
-        english: parts.map((part) => part.english.trim()).join(" "),
+        english: parts.map((part, i) => {
+          const separator = i && !joinedParts.has(part) ? " " : "";
+          return separator + part.english.trim().replace(/^>>\s*/, "");
+        }).join(""),
         chinese: parts.map((part) => part.chinese.trim()).join(""),
       };
     }
-    if (starts.every((start) => start + target.length <= tokens.length)) return;
+    if (starts.every((start) => start + target.length < tokens.length)) return;
   }
 }

@@ -275,6 +275,8 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await expect(page.locator("#ff-phrase-list")).toContainText("Why use affair here?");
     await expect(page.locator("#ff-english")).toHaveText("Tonight we're in for an all-action affair,");
     await expect(page.locator("#ff-current-phrase")).toContainText("all-action affair");
+    await expect(page.locator("#ff-current-phrase .ff-pronunciation").first()).toHaveText("US · affair /əˈfɛr/");
+    await expect(page.locator("#ff-video-now .ff-pronunciation")).toHaveCount(0);
     await expect(page.locator("#ff-root > #ff-panel")).toBeVisible();
     await expect(page.locator(".html5-video-player > #ff-panel")).toHaveCount(0);
     await expect(page.locator(".html5-video-player > #ff-video-now")).toBeVisible();

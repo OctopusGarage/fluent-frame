@@ -1,4 +1,15 @@
+import { pronunciationHint } from "./pronunciation.js";
 import type { PersonalNote, PhraseExplanation, SubtitleCue, UsageNote } from "@fluent-frame/shared";
+
+function appendPronunciation(item: HTMLElement, phrase: string) {
+  const hint = pronunciationHint(phrase);
+  if (!hint) return;
+  const line = item.ownerDocument.createElement("div");
+  line.className = "ff-pronunciation";
+  line.lang = "en-US";
+  line.textContent = "US · " + hint;
+  item.append(line);
+}
 
 export function renderUsageNotes(doc: Document, notes: UsageNote[] | undefined): HTMLElement | undefined {
   if (!notes || notes.length === 0) {
@@ -112,7 +123,9 @@ export function renderLearningEventCard(
     actions.append(jump, save);
   }
   const usageNotes = renderUsageNotes(doc, phrase.usageNotes);
-  item.append(phraseText, meaning, explanation);
+  item.append(phraseText);
+  appendPronunciation(item, phrase.phrase);
+  item.append(meaning, explanation);
   if (usageNotes) {
     item.append(usageNotes);
   }
@@ -162,7 +175,9 @@ export function renderPersonalNoteCard(
   });
   actions.append(jump, remove);
   const usageNotes = renderUsageNotes(doc, note.usageNotes);
-  item.append(sentence, chinese, phrase, explanation);
+  item.append(sentence, chinese, phrase);
+  appendPronunciation(item, note.phrase);
+  item.append(explanation);
   if (usageNotes) {
     item.append(usageNotes);
   }
