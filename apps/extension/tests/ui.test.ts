@@ -1362,3 +1362,15 @@ it("hides cached sound labels from the player and history without removing short
   }
   expect(phrases).toHaveLength(7);
 });
+
+it("refreshes a study example when its continuation arrives and keeps the original caption intact", () => {
+  document.body.replaceChildren();
+  const ui = createCoachUi(document);
+  ui.mount(document.body);
+  const first = {...result.subtitles[0]!, english:"They know", chinese:"他们知道"};
+  const phrases = [{...result.phrases[0]!, phrase:"know the drill", meaningZh:"熟悉流程"}];
+  ui.setResult({...result, subtitles:[first], phrases});
+  ui.setResult({...result, subtitles:[first, {...first, id:2, startMs:1000, endMs:2000, phraseIds:[], english:"the drill.", chinese:"该怎么做。"}], phrases});
+  expect(document.getElementById("ff-phrase-list")!.textContent).toContain("They know the drill.");
+  expect(first.english).toBe("They know");
+});

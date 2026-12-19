@@ -1,5 +1,7 @@
 import { IncompleteLearning } from "./compactLearning.js";
-import { soundLabel, withoutSoundCards } from "@fluent-frame/shared/dist/soundLabels.js";
+import { localSound } from "@fluent-frame/shared/dist/learningSpan.js";
+import { learningContext } from "./learningContext.js";
+import { withoutSoundCards } from "@fluent-frame/shared/dist/soundLabels.js";
 import { assertBatchOutput, parseSrt, type AgentOutput } from "@fluent-frame/shared";
 import { formatCue, mergeAgentOutputs } from "./agentBatcher.js";
 import type { AgentRunner } from "./agentTypes.js";
@@ -14,6 +16,7 @@ export function scheduleCaptions(
   return async (text, options = {}) => {
     const cues = parseSrt(text);
     if (!cues.length) throw Error("No captions");
+    const contextFor = plain ? undefined : learningContext(cues);
     const previous = options.resumeFrom?.output;
     const outputs: AgentOutput[] = previous && !!previous.translationOnly === plain ? [withoutSoundCards(previous)] : [];
     const done = new Set(outputs.flatMap((o) => o.subtitles.map((s) => s.id)));
@@ -21,10 +24,9 @@ export function scheduleCaptions(
     const local: AgentOutput = { subtitles: [], phrases: [] };
     const pending = cues.filter(({ text, ...cue }) => {
       if (done.has(cue.id)) return false;
-      const bareMusic = /^music$/i.test(text.trim());
-      const label = !plain && (bareMusic ? "音乐" : soundLabel(text));
+      const label = !plain && localSound(text);
       if (!label) return true;
-      local.subtitles.push({ ...cue, english: text, chinese: bareMusic ? label : "[" + label + "]", phraseIds: [] });
+      local.subtitles.push({ ...cue, english: text, chinese: label, phraseIds: [] });
       return false;
     });
     if (pending.length + local.subtitles.length + done.size !== cues.length) throw Error("Invalid checkpoint");
@@ -85,6 +87,7 @@ export function scheduleCaptions(
             batch.map(formatCue).join("\n\n"),
             playback && options.onPreview
               ? {
+                  ...(contextFor ? { contextFor } : {}),
                   async onPreview({ output }) {
                     if (playback.cancelled) return;
                     await options.onPreview?.({
@@ -94,7 +97,7 @@ export function scheduleCaptions(
                     });
                   },
                 }
-              : {},
+              : contextFor ? { contextFor } : {},
           ).catch((error: unknown) => {
             if (plain || !(error instanceof IncompleteLearning)) throw error;
             expected = batch.filter((c) => !error.missing.includes(c.id));

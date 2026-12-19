@@ -1,3 +1,4 @@
+import { learningContext } from "./learningContext.js";
 import { IncompleteLearning } from "./compactLearning.js";
 import {
   assertAgentOutput,
@@ -167,6 +168,7 @@ export function createBatchedAgentRunner(
   instruction = "",
 ): AgentRunner {
   return async (captionText: string, options?: AgentRunnerOptions) => {
+    const contextFor = options?.contextFor ?? learningContext(parseSrt(captionText));
     return runAgentOverCaptionBatches(
       captionText,
       async (preparedCaptionText) => {
@@ -177,7 +179,11 @@ export function createBatchedAgentRunner(
             try {
               const part = await adapter.runPreparedBatch({
                 captionText: remaining,
-                prompt: buildPrompt(promptTemplate, remaining, instruction),
+                prompt: buildPrompt(
+                  promptTemplate,
+                  remaining,
+                  [instruction, contextFor(parseSrt(remaining))].filter(Boolean).join("\n"),
+                ),
                 workingDirectoryPrefix: `ff-${adapter.name}-`,
               });
               return mergeAgentOutputs([...accepted, part]);

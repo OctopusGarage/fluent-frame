@@ -1,3 +1,4 @@
+import { learningExample } from "@fluent-frame/shared/dist/learningSpan.js";
 import { withoutSoundCards } from "@fluent-frame/shared/dist/soundLabels.js";
 import type { LearningSubtitleResult, PhraseExplanation, SubtitleCue } from "@fluent-frame/shared";
 import type { PersonalNotesController } from "./personalNotesController.js";
@@ -37,7 +38,12 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   let sourceCues: SubtitleCue[] = [];
   let activeWindowKey = "";
   let events = indexLearningEvents(undefined);
-  const cueById = new Map<number, SubtitleCue>();
+  const cueIndex = new Map<number, number>();
+  function example(phrase: PhraseExplanation) {
+    const index = cueIndex.get(phrase.cueId);
+    if (index === undefined) return;
+    return learningExample(sourceCues, index, phrase.phrase) ?? sourceCues[index];
+  }
   const pageSize = 40;
   let historyLimit = pageSize;
   let historySignature = "";
@@ -101,7 +107,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   }
 
   function renderLearningEvent(phrase: PhraseExplanation, variant: "current" | "history", known = false): HTMLElement {
-    const cue = cueById.get(phrase.cueId);
+    const cue = example(phrase);
     const videoId = result!.videoId;
     const key = keyFor(videoId, phrase);
     return renderLearningEventCard(deps.doc, {
@@ -176,7 +182,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   function renderPhraseList(nextResult: LearningSubtitleResult): void {
     const visible = nextResult.phrases.slice(0, historyLimit);
     const more = visible.length < nextResult.phrases.length;
-    const signature = JSON.stringify([nextResult.videoId, more, visible.map((p) => [p, cueById.get(p.cueId)])]);
+    const signature = JSON.stringify([nextResult.videoId, more, visible.map((p) => [p, example(p)])]);
     if (signature === historySignature) return;
     historySignature = signature;
     const list = deps.byId("ff-phrase-list");
@@ -212,7 +218,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
     },
     clear(message = "Ready") {
       events = [];
-      cueById.clear();
+      cueIndex.clear();
       historySignature = "";
       historyLimit = pageSize;
       result = undefined;
@@ -237,8 +243,8 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       if (result?.videoId !== nextResult.videoId) loadMastery(nextResult.videoId);
       result = nextResult;
       events = indexLearningEvents(nextResult);
-      cueById.clear();
-      for (const cue of nextResult.subtitles) cueById.set(cue.id, cue);
+      cueIndex.clear();
+      nextResult.subtitles.forEach((cue, i) => cueIndex.set(cue.id, i));
       sourceCues = nextResult.subtitles;
       activeWindowKey = "";
       deps.root.dataset.hasResult = "true";

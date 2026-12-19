@@ -242,3 +242,19 @@ it("keeps bare Music local and strips sound cards from previews and checkpoints 
   expect(output.subtitles.map(c => c.chinese)).toEqual(["音乐", "承担后果。"]);
   expect(output.phrases.map(p => p.phrase)).toEqual(["face the music"]);
 });
+
+it("passes read-only context across playback windows and skips sound labels", async () => {
+  const input = ["One", "Two", "Three", "They know", "[Applause]", "the drill.", "Next scene"].map((text, i) =>
+    formatCue({ id: i+1, startMs: i === 6 ? 60000 : i*1000, endMs: i === 6 ? 61000 : (i+1)*1000, text }),
+  ).join("\n\n");
+  const contexts: string[] = [];
+  await scheduleCaptions(async (text, options) => {
+    const cues = parseSrt(text);
+    contexts.push(options!.contextFor!(cues));
+    return expandLearning({ items: cues.map(({id})=>({id,zh:"译文",phrases:[]})) }, text);
+  }, {positionMs:0}, 1, false)(input);
+  expect(contexts[0]).toContain("the drill.");
+  expect(contexts[0]).not.toMatch(/Applause|They know|Next scene/);
+  expect(contexts[1]).toContain("They know");
+  expect(contexts[2]).toBe("");
+});
