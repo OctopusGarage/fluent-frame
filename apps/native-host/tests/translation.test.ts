@@ -1,0 +1,189 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { afterEach, expect, it, vi } from "vitest";
+import { assertAgentOutput, parseTranslation, type Translation } from "@fluent-frame/shared";
+import { loadHostConfig } from "../src/config.js";
+import { scopeTranslation } from "../src/translationConfig.js";
+import { createTranslationRunner } from "../src/translationRunner.js";
+import { processVideo } from "../src/processor.js";
+import { readCachedResult } from "../src/cache.js";
+import { handleRequest } from "../src/hostRouter.js";
+import { writeCachedCaptions } from "../src/captionCache.js";
+
+const base = {
+  ...loadHostConfig({ HOME: "/tmp/fixture" }),
+  models: { default: { model: "local", baseUrl: "http://127.0.0.1:11434/v1" } },
+};
+const selection: Translation = { engine: "api", profile: "default", target: "zh-Hans", mode: "quick", enhance: false };
+const srt = "1\n00:00:01,100 --> 00:00:02,200\nHello";
+const videoId = "o3RPPjzciqo";
+const mock = (translations: string[]) =>
+  Response.json({ choices: [{ message: { content: JSON.stringify({ translations }) } }] });
+function runner(settings: Partial<Translation> = {}) {
+  const config = scopeTranslation(base, { ...selection, ...settings });
+  return createTranslationRunner(config, config.translation!);
+}
+let dir = "";
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  if (dir) await rm(dir, { recursive: true, force: true });
+  dir = "";
+});
+
+it("isolates providers, modes, models, targets and legacy results", () => {
+  const scopes = [
+    {},
+    { mode: "learn" },
+    { mode: "refine" },
+    { target: "ja" },
+    { engine: "apple" },
+    { enhance: true },
+  ].map((change) => scopeTranslation(base, { ...selection, ...change }));
+  scopes.push(
+    scopeTranslation({ ...base, models: { default: { ...base.models.default, model: "other" } } }, selection),
+    base,
+  );
+  for (const key of ["cacheDir", "queueFile"] as const)
+    expect(new Set(scopes.map((s) => s[key])).size).toBe(scopes.length);
+  expect(() => parseTranslation({ ...selection, engine: "apple", mode: "learn" })).toThrow();
+  expect(() => scopeTranslation(base, { ...selection, profile: "unknown" })).toThrow();
+  expect(() =>
+    scopeTranslation({ ...base, models: { default: { model: "external", baseUrl: "http://example.com" } } }, selection),
+  ).toThrow();
+});
+
+it("routes scoped requests through the native host with no CLI and invalidates changed captions", async () => {
+  dir = await mkdtemp(join(tmpdir(), "ff-wire-"));
+  vi.stubEnv("HOME", dir);
+  vi.stubEnv("FF_CACHE_DIR", dir);
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json([[["你好"]]]))
+    .mockResolvedValueOnce(Response.json([[["再见"]]]));
+  vi.stubGlobal("fetch", fetch);
+  const request = { id: "test", type: "processVideo", videoId, captionLanguage: "en" };
+  const wire = { type: "translateV1", id: "test", request, translation: { ...selection, engine: "google" } };
+  await writeCachedCaptions(dir, videoId, "en", srt);
+  const response = await handleRequest(wire);
+  expect(response).toMatchObject({
+    type: "result",
+    result: { subtitles: [{ id: 1, startMs: 1100, endMs: 2200, chinese: "你好" }], phrases: [] },
+  });
+  await handleRequest(wire);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await writeCachedCaptions(dir, videoId, "en", srt.replace("Hello", "Bye"));
+  expect(await handleRequest(wire)).toMatchObject({ result: { subtitles: [{ chinese: "再见" }] } });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(await handleRequest({ ...wire, translation: undefined })).toMatchObject({ id: "test", ok: false });
+});
+
+it("resumes a failed batch without treating plain translations as learning output", async () => {
+  dir = await mkdtemp(join(tmpdir(), "ff-translate-"));
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(mock(Array(20).fill("你好")))
+    .mockResolvedValueOnce(mock([]))
+    .mockResolvedValueOnce(mock(["完成"]));
+  vi.stubGlobal("fetch", fetch);
+  const captions = Array.from({ length: 21 }, (_, i) => srt.replace(/^1/, String(i + 1))).join("\n\n");
+  const process = () =>
+    processVideo(videoId, "en", {
+      cacheDir: dir,
+      verifySource: true,
+      readCachedCaptions: async () => captions,
+      downloadCaptions: async () => captions,
+      runAgent: runner(),
+    });
+  const partial = await process();
+  expect(partial.mode).toBe("partialFallback");
+  expect(() => assertAgentOutput(partial.result)).toThrow();
+  expect(await readCachedResult(dir, videoId, "en")).toBeUndefined();
+  const final = await process();
+  expect(final.result.subtitles.at(-1)?.chinese).toBe("完成");
+  expect(final.mode).toBe("generated");
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch.mock.calls[0]?.[0]).toBe("http://127.0.0.1:11434/v1/chat/completions");
+});
+
+it("sends Google Cloud credentials only in headers and never falls back on failure", async () => {
+  vi.stubEnv("FF_GOOGLE_API_KEY", "fake-test-key");
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ data: { translations: [{ translatedText: "你好" }] } }))
+    .mockResolvedValueOnce(new Response("secret", { status: 403 }));
+  vi.stubGlobal("fetch", fetch);
+  const run = runner({ engine: "cloud" });
+  expect((await run(srt)).subtitles[0]?.chinese).toBe("你好");
+  expect(fetch.mock.calls[0]?.[0]).not.toContain("fake-test-key");
+  expect(fetch.mock.calls[0]?.[1].headers["X-Goog-Api-Key"]).toBe("fake-test-key");
+  await expect(run(srt)).rejects.toThrow("HTTP 403");
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("keeps a quick preview visible but uncached when enhancement fails", async () => {
+  dir = await mkdtemp(join(tmpdir(), "ff-enhance-"));
+  const preview = runner({ engine: "google" });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json([[["你好"]]])));
+  const result = await processVideo(videoId, "en", {
+    cacheDir: dir,
+    downloadCaptions: async () => srt,
+    runAgent: async (text, opts) => {
+      await opts?.onPreview?.({ output: await preview(text), completedBatches: 1, totalBatches: 1 });
+      throw Error("CLI unavailable");
+    },
+  });
+  expect(result.mode).toBe("partialFallback");
+  expect(result.result.subtitles[0]?.chinese).toBe("你好");
+  expect(await readCachedResult(dir, videoId, "en")).toBeUndefined();
+});
+
+it("refines English while preserving original timings and validates learning output", async () => {
+  const learning = {
+    subtitles: [{ id: 1, english: "Hello!", chinese: "你好", phraseIds: ["p"], startMs: 1100, endMs: 2200 }],
+    phrases: [
+      { id: "p", cueId: 1, phrase: "Hello", meaningZh: "你好", explanationEn: "Greeting", difficulty: "basic" },
+    ],
+  };
+  const reply = (value: unknown) => Response.json({ choices: [{ message: { content: JSON.stringify(value) } }] });
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(reply({ sources: ["Hello!"], translations: ["你好"] }))
+      .mockResolvedValueOnce(reply(learning)),
+  );
+  expect((await runner({ mode: "refine" })(srt)).subtitles[0]).toMatchObject({
+    english: "Hello!",
+    startMs: 1100,
+    endMs: 2200,
+  });
+  expect(await runner({ mode: "learn" })(srt)).toEqual(learning);
+});
+
+it("isolates remote and queue identities from changes to the selected provider", () => {
+  const remote = {
+    enabled: true,
+    provider: "github",
+    owner: "org",
+    repo: "cache",
+    branch: "main",
+    basePath: "subtitles",
+    writeEnabled: false,
+  } as const;
+  const config = scopeTranslation({ ...base, remoteCache: remote }, selection);
+  expect(config.remoteCache).toMatchObject({ basePath: "subtitles/variants/" + config.translation!.key });
+  expect(config.queueFile).toContain(config.translation!.key);
+  expect(config.translation?.captions).toBe(base.cacheDir);
+  expect(() => scopeTranslation(base, { ...selection, engine: "chrome" })).toThrow("YouTube tab");
+});
+
+it.runIf(process.platform === "darwin" && process.env.FF_TEST_APPLE === "1")(
+  "translates a synthetic English cue through installed Apple packs",
+  async () => {
+    const result = await runner({ engine: "apple" })(srt);
+    expect(result.subtitles[0]?.chinese).toMatch(/\p{Script=Han}/u);
+  },
+  95000,
+);

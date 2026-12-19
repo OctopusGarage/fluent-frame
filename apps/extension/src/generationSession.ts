@@ -102,7 +102,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
   function finishSuccess(videoId: string, startedMs: number, result: LearningSubtitleResult): void {
     cancel();
     const elapsedMs = record(videoId, startedMs, "success");
-    deps.ui.setResult(result, `Learning subtitles ready in ${formatDuration(elapsedMs)}`);
+    deps.ui.setResult(result, `${result.sourceDigest && !result.phrases.length?"Translated":"Learning"} subtitles ready in ${formatDuration(elapsedMs)}`);
     deps.markVideoWatched?.(result.videoId, result.sourceLanguage);
     deps.reconcilePlayerUi();
   }

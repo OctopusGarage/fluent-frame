@@ -908,3 +908,22 @@
     font-size: 14px;
   }
 }
+
+#ff-live {
+  position: absolute;
+  z-index: 58;
+  bottom: 23%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 86%;
+  padding: .2em .5em;
+  border-radius: .25em;
+  background: rgba(0,0,0,.84);
+  color: white;
+  text-align: center;
+  font: 500 clamp(16px, 2vw, 34px)/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+
+#ff-enqueue[hidden] { display: none; }

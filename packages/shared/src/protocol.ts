@@ -39,6 +39,7 @@ export type PhraseExplanation = {
 };
 
 export type LearningSubtitleResult = {
+  sourceDigest?: string;
   videoId: string;
   sourceLanguage: string;
   workflowVersion: string;
@@ -48,6 +49,7 @@ export type LearningSubtitleResult = {
 };
 
 export type AgentOutput = {
+  translationOnly?: true;
   subtitles: SubtitleCue[];
   phrases: PhraseExplanation[];
 };

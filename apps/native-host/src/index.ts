@@ -12,7 +12,9 @@ export { handleRequest };
 
 async function main(): Promise<void> {
   if (process.env.FF_QUEUE_WORKER === "1") {
-    await runQueueWorker(loadHostConfig());
+    const config=loadHostConfig();
+    if(process.env.FF_TRANSLATION) config.translation=JSON.parse(process.env.FF_TRANSLATION);
+    await runQueueWorker(config);
     return;
   }
   const input = await readNativeMessage();

@@ -311,3 +311,42 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await rm(hostDir, { recursive: true, force: true });
   }
 });
+
+test("Chrome-only captions work without a host and release the translator on navigation", async () => {
+ const {context,userDataDir}=await launchExtensionContext(resolve("apps/extension/dist"));
+ try{
+ const id=await extensionIdFromContext(context);
+ const popup=await context.newPage();
+ await popup.goto(`chrome-extension://${id}/popup.html`);
+ await popup.locator("#engine").selectOption("chrome");
+ await popup.locator("#apply-provider").click();
+ await expect(popup.locator("#generate")).toHaveText("Start / stop live translation");
+ await expect(popup.locator("#queue-card")).toBeHidden();
+ const page=await context.newPage();
+ const client=await context.newCDPSession(page);
+ let isolated:number|undefined;
+ client.on("Runtime.executionContextCreated",({context:world})=>{
+ if(world.origin.startsWith("chrome-extension://"+id))isolated=world.id;
+ });
+ await client.send("Runtime.enable");
+ await page.route("https://www.youtube.com/**",route=>route.fulfill({contentType:"text/html",body:
+ '<div id="movie_player" class="html5-video-player" style="position:relative;width:960px;height:540px"><video></video><span class="ytp-caption-segment">Hello</span></div>'}));
+ await page.goto("https://www.youtube.com/watch?v=o3RPPjzciqo");
+ await expect(page.locator("#ff-generate")).toBeAttached();
+ await expect.poll(()=>isolated).toBeTruthy();
+ await client.send("Runtime.evaluate",{contextId:isolated,expression:`
+ globalThis.Translator={availability:async()=>"available",create:async({targetLanguage})=>({
+ translate:async text=>targetLanguage+" "+text,destroy(){document.body.dataset.released="yes"}
+ })}`});
+ await page.locator("#ff-generate").evaluate((button:HTMLElement)=>button.click());
+ await expect(page.locator("#ff-live")).toHaveText("zh-Hans Hello");
+ await page.locator(".ytp-caption-segment").evaluate(node=>node.textContent="World");
+ await expect(page.locator("#ff-live")).toHaveText("zh-Hans World");
+ await page.evaluate(()=>history.pushState({},"","/watch?v=12345678901"));
+ await expect(page.locator("#ff-live")).toHaveCount(0);
+ await expect(page.locator("body")).toHaveAttribute("data-released","yes");
+ }finally{
+ await context.close();
+ await rm(userDataDir,{recursive:true,force:true});
+ }
+});

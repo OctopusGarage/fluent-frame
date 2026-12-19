@@ -19,6 +19,7 @@
   },
   "scripts": {
     "build": "pnpm -r build",
+    "package:chrome": "node scripts/package-extension.mjs",
     "test": "pnpm --filter @fluent-frame/shared build && pnpm -r test && pnpm run test:scripts",
     "test:scripts": "node --test scripts/tests/*.test.mjs",
     "typecheck": "pnpm --filter @fluent-frame/shared build && pnpm -r typecheck",

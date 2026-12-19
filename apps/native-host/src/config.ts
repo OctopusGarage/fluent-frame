@@ -3,7 +3,10 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import type { AgentName } from "@fluent-frame/shared";
 
+import type {ModelProfile, TranslationScope} from "./translationConfig.js";
 export type HostConfig = {
+  translation?: TranslationScope;
+  models?: Record<string, ModelProfile>;
   dataDir: string;
   agent: AgentName;
   cacheDir: string;
@@ -31,6 +34,7 @@ export type RemoteCacheConfig =
     };
 
 export type LocalConfigFile = Partial<{
+  models: Record<string, ModelProfile>;
   agent: AgentName;
   cacheDir: string;
   notesFile: string;
@@ -128,6 +132,7 @@ export function loadHostConfig(env: NodeJS.ProcessEnv = process.env): HostConfig
   const localConfig = readLocalConfig(dataDir);
   const agent = parseAgent(env.FF_AGENT) ?? parseAgent(localConfig.agent) ?? "codex";
   return {
+    ...(localConfig.models ? {models:localConfig.models} : {}),
     dataDir,
     agent,
     cacheDir: env.FF_CACHE_DIR ?? localConfig.cacheDir ?? join(dataDir, "cache"),

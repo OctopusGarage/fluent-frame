@@ -52,7 +52,7 @@ export function createPopupHealth(deps: PopupHealthDeps) {
         setHealthLine("native-host", "Native host", false, response?.message ?? "not connected");
         setHealthLine("yt-dlp", "yt-dlp", false, "");
         setHealthLine("agent", "Agent", false, "run pnpm setup");
-        deps.setStatus("Run pnpm setup, then pnpm link:chrome <extension-id>.");
+        deps.setStatus(response?.code==="BAD_REQUEST"?response.message:"Run pnpm setup, then pnpm link:chrome <extension-id>.");
         return;
       }
 
@@ -67,7 +67,7 @@ export function createPopupHealth(deps: PopupHealthDeps) {
         health.agent === "claude" ? (health.claudePath ?? "") : (health.codexPath ?? ""),
       );
       deps.setStatus(
-        agentAvailable && health.checks.ytDlp ? "FluentFrame is ready." : "Run pnpm run doctor for local setup fixes.",
+        (agentAvailable || deps.doc.getElementById("agent")?.hidden) && health.checks.ytDlp ? "FluentFrame is ready." : "Run pnpm run doctor for local setup fixes.",
       );
     } catch {
       setHealthLine("native-host", "Native host", false, "not connected");

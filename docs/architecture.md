@@ -1,5 +1,9 @@
 # Architecture
 
+[Provider selection and data flow](translation.md) are owned by the extension popup and native host. Chrome live translation runs in the content script and consumes active captions. The service worker reads local settings before opening a native port. An explicit native provider uses a versioned `translateV1` envelope so older hosts reject unsupported requests. Requests without a selection retain the original CLI workflow.
+
+Native variants share source captions. Each provider, target, mode, model profile, revision and enhancement choice selects a separate queue file, local result directory and optional remote prefix. Workers inherit the selected scope. A SHA-256 digest invalidates generated and partial results when the cached source changes. The host can reuse a complete remote result before downloading captions when there is no local source. Translation-only batches preserve cue IDs and timings and have empty phrase lists. Learning batches keep the existing phrase validation. Queue execution is serial within each variant.
+
 FluentFrame is split into three layers:
 
 ```text
@@ -49,7 +53,7 @@ Generate subtitles click
   -> cache lookup by video/language/workflow
   -> optional GitHub remote cache lookup
   -> yt-dlp downloads English captions as SRT
-  -> configured Codex or Claude CLI returns subtitle + phrase JSON
+  -> selected native provider returns subtitle JSON and optional phrase explanations
   -> result validator enforces schema and references
   -> source SRT timing is merged back into agent output
   -> result is cached and returned to Chrome

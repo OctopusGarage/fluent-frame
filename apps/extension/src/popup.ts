@@ -1,3 +1,4 @@
+import { bindProviders } from "./providerForm.js";
 import { createPopupHealth } from "./popupHealth.js";
 import { createPopupLibrary } from "./popupLibrary.js";
 import { createPopupQueue } from "./popupQueue.js";
@@ -63,10 +64,15 @@ document.getElementById("refresh-health")?.addEventListener("click", () => {
   void health.refresh();
 });
 
-void health.refresh();
-void queue.refresh();
-void library.refresh();
-window.setInterval(() => {
-  void queue.refresh();
-  void library.refresh({ preserveStatusOnFailure: true });
-}, QUEUE_REFRESH_INTERVAL_MS);
+void bindProviders(setStatus)
+  .then((native) => {
+    if (!native) return;
+    void health.refresh();
+    void queue.refresh();
+    void library.refresh();
+    window.setInterval(() => {
+      void queue.refresh();
+      void library.refresh({ preserveStatusOnFailure: true });
+    }, QUEUE_REFRESH_INTERVAL_MS);
+  })
+  .catch(() => setStatus("Cannot read translation settings."));

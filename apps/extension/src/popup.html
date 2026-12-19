@@ -197,6 +197,11 @@
         font-size: 12px;
         line-height: 1.4;
       }
+      [hidden] { display: none !important; }
+      #providers { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; font-size:12px; }
+      #providers select, #profile { display:block; width:100%; box-sizing:border-box; background:#1e293b; color:white; padding:7px; border:1px solid #475569; border-radius:6px; margin-top:4px; }
+      #providers .wide {grid-column:1/-1}
+      #notice {line-height:1.45;color:#bfdbfe}
     </style>
   </head>
   <body>
@@ -207,6 +212,31 @@
       </div>
       <button id="refresh-health" type="button" title="Refresh setup status">↻</button>
     </header>
+    <section id="providers" aria-label="Translation settings">
+      <label class="wide">Translate English captions with
+        <select id="engine">
+          <option value="">Configured learning CLI</option>
+          <option value="chrome">Chrome Translator · on device</option>
+          <option value="apple">Apple Translation · on device</option>
+          <option value="google">Google Translate · unofficial</option>
+          <option value="cloud">Google Cloud Translation</option>
+          <option value="api">OpenAI-compatible model</option>
+          <option value="codex">Codex CLI</option><option value="claude">Claude CLI</option>
+        </select>
+      </label>
+      <label>Target language<select id="target">
+        <option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option>
+        <option value="ja">日本語</option><option value="ko">한국어</option>
+        <option value="fr">Français</option><option value="es">Español</option>
+        <option value="de">Deutsch</option><option value="pt">Português</option>
+      </select></label>
+      <label>Mode<select id="mode"><option value="quick">Translate</option><option value="refine">Correct + translate</option><option value="learn">Learning notes</option></select></label>
+      <label class="wide">Model profile<input id="profile" maxlength="48" /></label>
+      <label class="wide"><input id="enhance" type="checkbox" /> Also generate AI learning notes via CLI</label>
+      <div class="wide" id="notice" role="status"></div>
+      <button id="prepare" type="button" class="wide">Prepare Chrome language pack</button>
+      <button id="apply-provider" type="button" class="wide">Apply settings</button>
+    </section>
     <button id="generate" type="button">Generate learning subtitles</button>
     <button id="toggle-page-pane" type="button">Hide/show page pane</button>
     <button id="reset-page-pane" type="button">Reset page pane layout</button>

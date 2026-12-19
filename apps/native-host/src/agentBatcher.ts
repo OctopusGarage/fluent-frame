@@ -156,6 +156,7 @@ export function createBatchedAgentRunner(adapter: LocalAgentAdapter, promptTempl
     return runAgentOverCaptionBatches(captionText, async (preparedCaptionText) => {
       return runPreparedBatchWithRetry(() => {
         return adapter.runPreparedBatch({
+          captionText: preparedCaptionText,
           prompt: buildPrompt(promptTemplate, preparedCaptionText, instruction),
           workingDirectoryPrefix: `ff-${adapter.name}-`,
         });

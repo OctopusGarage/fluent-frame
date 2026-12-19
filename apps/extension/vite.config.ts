@@ -16,6 +16,11 @@ function copyDirectory(sourceDir: string, targetDir: string): void {
 }
 
 export default defineConfig({
+  define: {
+    __FF_DEFAULT_TRANSLATION__: process.env.FF_BROWSER_DEFAULT === "1"
+      ? JSON.stringify({engine:"chrome",mode:"quick",target:"zh-Hans",profile:"default",enhance:false})
+      : "undefined",
+  },
   build: {
     outDir: "dist",
     emptyOutDir: true,

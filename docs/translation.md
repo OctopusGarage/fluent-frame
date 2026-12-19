@@ -1,0 +1,58 @@
+# Translation providers
+
+FluentFrame reads English YouTube captions. Open the extension popup, choose a provider and target, then press **Apply settings**. Start translation from the popup or the YouTube panel. Changing settings clears the active view. Jobs already accepted by the native host can continue in their original queue.
+
+## Choose an installation
+
+Run these commands at the repository root with Node 24 and pnpm 10. Choose one path.
+
+| Command | What it prepares |
+| --- | --- |
+| `pnpm run setup --browser-only` | Builds an unpacked extension. Fresh installs default to Chrome Translator. |
+| `pnpm run setup --translation-only` | Installs the native host for Apple, Google or model translation. Skips CLI selection and the CLI requirement in setup diagnostics. |
+| `pnpm run setup` | Installs the native host and configures the learning CLI. Existing model profiles are retained. |
+
+Load `apps/extension/dist` in Chrome's extension developer mode. For native modes, follow [the linking guide](local-chrome-install.md). After upgrading, run `pnpm build` and `pnpm link:chrome <extension-id>` to refresh the managed host, then reload the extension and any open YouTube tabs. A regular development build preserves the previous CLI default. Existing saved settings take priority.
+
+## On-device translation
+
+**Chrome Translator** works without the native host. Select a target, click **Prepare Chrome language pack** and keep the popup open until ready. Enable English CC in the player. Click Generate on the page if Chrome requires a user gesture. Click again to stop. The extension reads visible caption segments or active English text cues, keeps one translation in flight, displays the latest line in the player and releases the translator on navigation. Live mode has no full-video queue, disk library or offline video download. Language support and first-use downloads depend on [Chrome's Translator API](https://developer.chrome.com/docs/ai/translator-api).
+
+**Apple Translation** uses macOS 15 or newer, Xcode Command Line Tools and both languages downloaded in macOS Translation Languages. The native host retrieves captions with yt-dlp and runs the bundled Swift helper locally. Apple mode fails explicitly if a language pack is missing. No Mesh Talk installation is needed.
+
+## Online translation and local model servers
+
+**Google Translate** uses an unofficial online endpoint, one request per cue. Availability and rate limits can change. **Google Cloud Translation** uses the v2 API in batches and requires a billing-enabled key named `FF_GOOGLE_API_KEY`. Both send English caption text to Google.
+
+**OpenAI-compatible model** uses Chat Completions. Merge a `models` object into `~/.fluent-frame/config.json`. Use the actual model IDs installed on your server or available to your account. Enter the corresponding profile name in the popup.
+
+```json
+{
+  "models": {
+    "default": { "baseUrl": "http://127.0.0.1:11434/v1", "model": "qwen3:8b" },
+    "studio": { "baseUrl": "http://localhost:1234/v1", "model": "your-loaded-model" },
+    "hosted": {
+      "baseUrl": "https://api.openai.com/v1",
+      "model": "your-model-id",
+      "keyEnv": "FF_MODEL_KEY",
+      "revision": "1"
+    }
+  }
+}
+```
+
+The host appends `/chat/completions`. HTTPS is required outside loopback. Redirects are refused. Bump `revision` if you replace a model under the same ID. Translate returns one line per cue. Correct + translate also revises the English. Learning notes use the existing Chinese study prompt and require valid phrase references. Learning modes support Simplified Chinese. Plain translation supports the language pairs available from the selected provider.
+
+Set credentials in the native host environment or use macOS Keychain Access to create a generic password with service name `FluentFrame.FF_MODEL_KEY` or `FluentFrame.FF_GOOGLE_API_KEY`. Chrome launched from Finder may have a different environment from your shell. Keep credentials out of the extension, URLs and JSON configuration.
+
+## AI enhancement and privacy
+
+Enable **Also generate AI learning notes via CLI** to send full captions to the configured Codex or Claude CLI. The CLI may use an online service. Chrome live captions continue alongside generation. Native translation streams a preview first and then runs the CLI. A failed enhancement leaves available translations on screen. Incomplete previews never count as completed learning results. No provider is automatically substituted after an error.
+
+Chrome local storage holds the selection and profile name. Pure Chrome mode processes current captions in the tab. Native modes use yt-dlp, store captions, results and queue data under the configured host paths, and share personal notes. A configured GitHub remote cache can read or publish generated content, including on-device translations. Leave it disabled for local-only storage. The unofficial Google endpoint places text in the query string. Online services may retain requests and charge for usage.
+
+## Distribution and verification
+
+Run `pnpm package:chrome` to build `dist/fluent-frame-chrome.zip` with a Chrome-first default. The archive contains the Manifest V3 extension. Install the native host separately for full-video modes. The extension uses storage for preferences, YouTube access for subtitles, activeTab for player controls, contextMenus for queue actions and nativeMessaging for optional host features. Review provider disclosures and store privacy requirements before submitting a release.
+
+Run `pnpm run doctor --translation-only` for a host without a CLI. This checks installation and tooling. Generate a short video to check provider access. Run `FF_TEST_APPLE=1 pnpm --filter @fluent-frame/native-host exec vitest run tests/translation.test.ts` on a Mac with English and Simplified Chinese installed for an actual translation check. Browser fixtures use a simulated Translator and temporary profile.

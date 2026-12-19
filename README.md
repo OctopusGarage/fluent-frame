@@ -11,7 +11,7 @@
 [![platform: Chrome | macOS](https://img.shields.io/badge/platform-Chrome%20%7C%20macOS-000000?logo=googlechrome&logoColor=white)](#prerequisites)
 
 <p align="center">
-  FluentFrame is a local-first Chrome extension for learning English while watching YouTube. It downloads real English captions, asks a local Codex or Claude CLI to produce corrected bilingual learning subtitles and phrase explanations, then renders them directly inside the video experience.
+  FluentFrame is a local-first Chrome extension for learning English while watching YouTube. Translate live English captions in Chrome, or process full videos with Apple Translation, Google, OpenAI-compatible models, Codex or Claude.
   <br />
   <br />
   <a href="docs/local-chrome-install.md"><strong>Read the quick Chrome install guide</strong></a>
@@ -173,13 +173,15 @@ See [docs/architecture.md](docs/architecture.md) for the full architecture notes
 
 ## Getting Started
 
+Start with the [translation provider guide](docs/translation.md). Use `pnpm run setup --browser-only` for live Chrome translation or `pnpm run setup --translation-only` for native translation without a learning CLI.
+
 ### Prerequisites
 
 - Node.js 24+
 - pnpm 10+
 - Google Chrome
-- `yt-dlp` available on `PATH`, or an absolute path passed with `FF_YTDLP_PATH`
-- Codex CLI or Claude CLI available on `PATH`, or absolute paths passed with `FF_CODEX_PATH` / `FF_CLAUDE_PATH`
+- For full-video modes, `yt-dlp` available on `PATH`, or an absolute path passed with `FF_YTDLP_PATH`
+- For CLI learning and optional AI enhancement, Codex CLI or Claude CLI available on `PATH`, or absolute paths passed with `FF_CODEX_PATH` / `FF_CLAUDE_PATH`
 
 Optional overrides:
 

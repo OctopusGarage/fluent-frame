@@ -1,3 +1,4 @@
+import { readTranslationPreference } from "./translationPreference.js";
 import type { HostResponse } from "@fluent-frame/shared";
 import { isBackgroundMessage } from "./backgroundMessages.js";
 import { createEnqueueVideoRequest } from "./backgroundRequests.js";
@@ -39,10 +40,7 @@ type RememberedContextLink = {
 
 const rememberedContextLinks = new Map<number, RememberedContextLink>();
 
-function enqueueContextMenuVideo(
-  runtime: NativeClientRuntime,
-  input: { url?: string; title?: string },
-): void {
+function enqueueContextMenuVideo(runtime: NativeClientRuntime, input: { url?: string; title?: string }): void {
   const videoId = extractYoutubeVideoIdFromUrl(input.url);
   if (!videoId) {
     return;
@@ -113,8 +111,26 @@ export function registerQueueContextMenus(chromeApi: QueueContextMenuChromeApi):
   }
   const menus: ContextMenusApi = maybeMenus;
 
+  const storage = typeof chrome !== "undefined" ? chrome.storage : undefined;
+  let sequence = 0;
   function createMenus(): void {
+    const current = ++sequence;
+    if (!storage?.local) {
+      renderMenus(false);
+      return;
+    }
+    void readTranslationPreference().then(
+      (value) => {
+        if (current === sequence) renderMenus(value?.engine === "chrome");
+      },
+      () => {
+        if (current === sequence) renderMenus(true);
+      },
+    );
+  }
+  function renderMenus(hide: boolean): void {
     menus.removeAll(() => {
+      if (hide) return;
       menus.create({
         id: ENQUEUE_LINK_CONTEXT_MENU_ID,
         title: "Add video to FluentFrame queue",
@@ -131,6 +147,9 @@ export function registerQueueContextMenus(chromeApi: QueueContextMenuChromeApi):
     });
   }
 
+  storage?.onChanged?.addListener((changes, area) => {
+    if (area === "local" && changes.translation) createMenus();
+  });
   createMenus();
   chromeApi.runtime.onInstalled?.addListener(createMenus);
   chromeApi.runtime.onStartup?.addListener(createMenus);
@@ -141,10 +160,12 @@ export function registerQueueContextMenus(chromeApi: QueueContextMenuChromeApi):
       return;
     }
     const remembered = rememberedLinkForTab(tab?.id);
-    const url = menuItemId === ENQUEUE_LINK_CONTEXT_MENU_ID ? info.linkUrl ?? remembered?.url : info.pageUrl ?? tab?.url;
-    const title = menuItemId === ENQUEUE_LINK_CONTEXT_MENU_ID && remembered && sameYoutubeVideo(remembered.url, url)
-      ? remembered.title
-      : tab?.title;
+    const url =
+      menuItemId === ENQUEUE_LINK_CONTEXT_MENU_ID ? (info.linkUrl ?? remembered?.url) : (info.pageUrl ?? tab?.url);
+    const title =
+      menuItemId === ENQUEUE_LINK_CONTEXT_MENU_ID && remembered && sameYoutubeVideo(remembered.url, url)
+        ? remembered.title
+        : tab?.title;
     enqueueContextMenuVideo(chromeApi.runtime, { ...(url ? { url } : {}), ...(title ? { title } : {}) });
   });
 }

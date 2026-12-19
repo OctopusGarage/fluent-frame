@@ -9,6 +9,7 @@ export type AgentBatchProgress = {
 };
 
 export type AgentRunnerOptions = {
+  onPreview?: (progress: AgentBatchProgress) => Promise<void> | void;
   onBatch?: (progress: AgentBatchProgress) => Promise<void> | void;
   resumeFrom?: AgentBatchProgress;
 };

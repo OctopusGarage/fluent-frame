@@ -1,7 +1,7 @@
 import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  assertAgentOutput,
+  assertBatchOutput,
   assertLearningSubtitleResult,
   WORKFLOW_VERSION,
   type AgentOutput,
@@ -125,7 +125,7 @@ function assertCachedPartialResult(
   ) {
     throw new Error(INVALID_CACHE_MESSAGE);
   }
-  assertAgentOutput(candidate.output, INVALID_CACHE_MESSAGE);
+  assertBatchOutput(candidate.output, INVALID_CACHE_MESSAGE);
   assertLearningSubtitleResult(candidate.result, INVALID_CACHE_MESSAGE);
   if (!matchesCacheIdentity(candidate.result, videoId, captionLanguage, WORKFLOW_VERSION)) {
     throw new Error(INVALID_CACHE_MESSAGE);
