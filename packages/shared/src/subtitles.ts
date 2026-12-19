@@ -53,6 +53,18 @@ export function parseSrt(content: string): RawSubtitleCue[] {
   return cues;
 }
 
+function vttTime(value: string): number | undefined {
+  return timeToMs(/^\d{2}:\d{2}\./.test(value) ? "00:" + value : value);
+}
+
+function vttText(line: string): string {
+  return line
+    .replace(/<(?:\/?(?:c|i|b|u|v|lang|ruby|rt)(?:[.\s][^>]*)?|(?:\d+:)?\d{2}:\d{2}\.\d{3})>/gi, "")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ")
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ").trim();
+}
+
 export function parseVtt(content: string): RawSubtitleCue[] {
   const blocks = content
     .replace(/\r\n/g, "\n")
@@ -66,6 +78,7 @@ export function parseVtt(content: string): RawSubtitleCue[] {
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean);
+    if (/^NOTE(?:\s|$)/.test(lines[0] ?? "")) continue;
     const timingIndex = lines.findIndex((line) => line.includes("-->"));
     if (timingIndex < 0) {
       continue;
@@ -75,16 +88,28 @@ export function parseVtt(content: string): RawSubtitleCue[] {
     if (!start || !end || textLines.length === 0) {
       continue;
     }
-    const startMs = timeToMs(start);
-    const endMs = timeToMs(end.split(/\s+/)[0] ?? end);
+    const startMs = vttTime(start);
+    const endMs = vttTime(end.split(/\s+/)[0] ?? end);
     if (startMs === undefined || endMs === undefined || endMs <= startMs) {
       continue;
     }
+    const clean = textLines.map(vttText).filter(Boolean);
+    const previous = cues.at(-1);
+    // YouTube repeats the last line in brief bridge cues and the next rolling cue.
+    if (previous && startMs >= previous.startMs && startMs <= previous.endMs &&
+        clean[0] === previous.text && /align:start/.test(end)) {
+      if (clean.length === 1 && endMs - startMs <= 20) {
+        previous.endMs = Math.max(previous.endMs, endMs);
+        continue;
+      }
+      if (clean.length > 1) clean.shift();
+    }
+    if (!clean.length) continue;
     cues.push({
       id: cues.length + 1,
       startMs,
       endMs,
-      text: textLines.join(" "),
+      text: clean.join(" "),
     });
   }
   return cues;

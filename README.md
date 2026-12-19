@@ -180,7 +180,7 @@ Bookmarks, resume positions, mastery, review dates and reflections belong to the
 **Key points:**
 
 - **Chrome cannot run shell commands directly** - it can only start the registered native host when the manifest allows the exact extension ID.
-- **Original captions own timing** - the agent can correct English, translate Chinese, and explain phrases, but source SRT timing is merged back into the final result.
+- **Original captions own timing** - the host prefers SRT and converts WebVTT locally when needed, without FFmpeg. The agent can correct English, translate Chinese, and explain phrases, but source SRT timing is merged back into the final result.
 - **Long videos are batched dynamically** - there is no fixed video-duration limit and no fixed batch count. The native host derives the batch count from the source SRT size, with at most 20 cues per batch, so longer videos naturally create more batches.
 - **Streaming generation is idempotent per video** - repeated clicks while one video is generating reuse the active stream; YouTube navigation disconnects stale work before the next video starts.
 - **Local agents are explicit** - Codex and Claude are invoked by the native host only for generation requests.
@@ -425,7 +425,7 @@ Run `pnpm eval:playback` to compare one and two workers over 1,200 synthetic cue
 
 Set `FF_EVAL_ENGINE=apple` or `FF_EVAL_ENGINE=codex` before `pnpm eval:ai` to measure first and final delivery through the production scheduler on six English cues. Use `FF_EVAL_ENGINE=api FF_EVAL_PROFILE=studio pnpm eval:ai` to opt into a configured model endpoint. This transmits the synthetic sample and may incur charges. These timings exclude YouTube retrieval, package downloads and rendering.
 
-Optional real-device checks use isolated browser profiles. After building, run `FF_APPLE_FIXTURE=1 pnpm exec playwright test e2e/live-youtube.spec.ts` on macOS to check real Apple translation with an isolated player and cached synthetic captions at 20 and 30 minutes. This does not exercise YouTube login, caption retrieval or network playback. `FF_LIVE_YOUTUBE=1` takes precedence over fixture mode. For an installed-host test using the local Magpie subscription and six synthetic cues, run `FF_LIVE_MAGPIE=1 pnpm exec playwright test e2e/magpie.spec.ts`.
+Optional real-device checks use isolated browser profiles. After building, run `FF_APPLE_FIXTURE=1 pnpm exec playwright test e2e/live-youtube.spec.ts` on macOS to check real Apple translation with an isolated player and a simulated yt-dlp executable returning VTT at 20 and 30 minutes. This does not exercise YouTube login, live caption retrieval or network playback. `FF_LIVE_YOUTUBE=1` takes precedence over fixture mode. For an installed-host test using the local Magpie subscription and six synthetic cues, run `FF_LIVE_MAGPIE=1 pnpm exec playwright test e2e/magpie.spec.ts`.
 
 Set `FF_TRANSLATE_KIT` to the installed Chrome TranslateKit directory and run `pnpm exec playwright test e2e/chrome-translation.spec.ts` to exercise the actual browser model with synthetic captions. Chrome may initialize or download a language pack. For a real YouTube seek check on macOS, run `FF_LIVE_APPLE=1 FF_LIVE_YOUTUBE_URL="https://www.youtube.com/watch?v=rfscVS0vtbw" pnpm e2e:live` with English and Chinese installed. This checks local translation at 20 and 30 minutes without sending the course to an LLM.
 

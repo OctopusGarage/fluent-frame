@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { writeCachedCaptions } from "../apps/native-host/dist/captionCache.js";
 import { execFile } from "node:child_process";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -65,7 +64,20 @@ async function installRealNativeHost(
   dir: string,
   userDataDir: string,
 ): Promise<() => Promise<void>> {
-  const ytDlpPath = await resolveCommandPath("yt-dlp", process.env.FF_YTDLP_PATH);
+  const ytDlpPath = isolatedApple ? join(dir, "fixture-yt-dlp") : await resolveCommandPath("yt-dlp", process.env.FF_YTDLP_PATH);
+  if (isolatedApple) {
+    await writeFile(ytDlpPath, `#!/bin/sh
+cat > fixture.en.vtt <<'VTT'
+WEBVTT
+
+20:00.000 --> 20:03.000 align:start
+Welcome<00:20:01.000><c> to the lesson.</c>
+
+30:00.000 --> 30:03.000
+The train leaves at noon.
+VTT
+`, { mode: 0o755 });
+  }
   const codexPath = await resolveCommandPath("codex", process.env.FF_CODEX_PATH);
   const hostPath = resolve("apps/native-host/dist/index.js");
   const cacheDir = join(dir, "cache");
@@ -98,7 +110,7 @@ exec "${process.execPath}" "${hostPath}"
 }
 
 test(isolatedApple
-  ? "Apple translates and seeks between cached captions on an isolated player"
+  ? "Apple translates and seeks between downloaded VTT captions on an isolated player"
   : "generates subtitles on a real YouTube watch page through the real native host", async () => {
   const extensionPath = resolve("apps/extension/dist");
   const discovery = await launchExtensionContext(extensionPath);
@@ -130,8 +142,6 @@ test(isolatedApple
     }, local);
     const page = context.pages()[0] ?? (await context.newPage());
     if (isolatedApple) {
-      await writeCachedCaptions(join(nativeHostDir, "cache"), LIVE_VIDEO_ID, "en",
-        "1\n00:20:00,000 --> 00:20:03,000\nWelcome to the lesson.\n\n2\n00:30:00,000 --> 00:30:03,000\nThe train leaves at noon.");
       await page.route("**/*", route => route.fulfill({
         contentType: "text/html",
         body: `<div id="movie_player" class="html5-video-player">
@@ -143,13 +153,13 @@ test(isolatedApple
     await expect(page.locator("#ff-panel")).toBeVisible({ timeout: 30_000 });
     if (local) {
       const player = page.locator("#movie_player video").first();
-      if (!isolatedApple) {
-        const login = page.getByText(/sign in to confirm you.re not a bot/i).first();
-        await expect(login, "YouTube requires login before the player can seek").not.toBeVisible();
-      }
-      await expect
-        .poll(() => player.evaluate((video: HTMLVideoElement) => video.duration), { timeout: 30000 })
-        .toBeGreaterThan(1800);
+      const ready = await page.waitForFunction(() => {
+        const status = Reflect.get(window, "ytInitialPlayerResponse")?.playabilityStatus?.status;
+        if (status === "LOGIN_REQUIRED") return status;
+        const video = document.querySelector<HTMLVideoElement>("#movie_player video");
+        return video && video.duration > 1800 ? "ready" : false;
+      }, undefined, { timeout: 30000 });
+      expect(await ready.jsonValue(), "A playable video longer than 30 minutes is required").toBe("ready");
       await player.evaluate((video: HTMLVideoElement) => video.pause());
       await seekMainYouTubeVideo(page, 1200);
       const started = Date.now();

@@ -3,6 +3,9 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { parseSrt, parseVtt } from "@fluent-frame/shared";
+import { formatCue } from "./agentBatcher.js";
+
 const englishTracks = ["en-US", "en-GB", "en", "en-orig"];
 const CAPTION_DOWNLOAD_TIMEOUT_MS = 120_000;
 
@@ -63,38 +66,24 @@ function run(command: string, args: string[], cwd: string, options: CaptionDownl
   });
 }
 
-function onlyFile(files: string[]): string {
-  const [file] = files;
-  if (file === undefined) {
-    throw new Error("Expected one SRT caption file");
-  }
-  return file;
-}
-
-async function findSrtPath(dir: string, captionLanguage: string): Promise<string> {
-  const srtFiles = (await readdir(dir)).filter((file) => file.endsWith(".srt"));
-  if (srtFiles.length === 0) {
-    throw new Error("yt-dlp did not produce an SRT caption file");
-  }
-
-  if (captionLanguage === "en") {
-    for (const tag of englishTracks) {
-      const exact = srtFiles.filter(file => file.endsWith("." + tag + ".srt"));
-      if (exact.length === 1) return join(dir, exact[0]!);
-      if (exact.length > 1) break;
+async function readCaptionTrack(dir: string, language: string): Promise<string> {
+  const files = await readdir(dir);
+  const tracks = language === "en" ? englishTracks : [language];
+  for (const tag of tracks) {
+    for (const format of ["srt", "vtt"]) {
+      const matches = files.filter(file => file.endsWith(`.${tag}.${format}`));
+      if (matches.length > 1) throw new Error(`Multiple caption files for ${tag}`);
+      const file = matches[0];
+      if (!file) continue;
+      const content = await readFile(join(dir, file), "utf8");
+      if (format === "srt" && parseSrt(content).length) return content;
+      if (format === "vtt") {
+        const cues = parseVtt(content);
+        if (cues.length) return cues.map(formatCue).join("\n\n");
+      }
     }
   }
-  const languageMatches = srtFiles.filter((file) => file.includes(`.${captionLanguage}`));
-  if (languageMatches.length === 1) {
-    return join(dir, onlyFile(languageMatches));
-  }
-  if (languageMatches.length > 1) {
-    throw new Error(`yt-dlp produced multiple SRT caption files for ${captionLanguage}`);
-  }
-  if (srtFiles.length === 1) {
-    return join(dir, onlyFile(srtFiles));
-  }
-  throw new Error("yt-dlp produced multiple SRT caption files and none matched the requested language");
+  throw new Error("No matching SRT or VTT captions found");
 }
 
 export async function downloadCaptions(
@@ -113,7 +102,7 @@ export async function downloadCaptions(
         "--sub-lang",
         captionLanguage === "en" ? englishTracks.join(",") : captionLanguage,
         "--sub-format",
-        "srt",
+        "srt/vtt",
         "--skip-download",
         "--no-playlist",
         "--output",
@@ -123,8 +112,7 @@ export async function downloadCaptions(
       dir,
       options,
     );
-    const srtPath = await findSrtPath(dir, captionLanguage);
-    return await readFile(srtPath, "utf8");
+    return await readCaptionTrack(dir, captionLanguage);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
