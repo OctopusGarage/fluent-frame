@@ -1,3 +1,4 @@
+import { registerLocalMessageListener } from "./backgroundLocalMessages.js";
 import { registerQueueContextMenus, type QueueContextMenuChromeApi } from "./backgroundQueueContextMenus.js";
 import { registerNativeMessageListener, type NativeMessageRuntime } from "./backgroundNativeMessages.js";
 import { registerStreamingPortListener, type StreamingRuntime } from "./backgroundStreaming.js";
@@ -18,13 +19,6 @@ export function registerBackgroundListener(runtime: ExtensionRuntime): void {
 
 if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
   registerBackgroundListener(chrome.runtime);
-  chrome.runtime.onMessage.addListener((message, sender, respond) => {
-    if (message?.type !== "openVideoLibrary" || sender.id !== chrome.runtime.id) return false;
-    void chrome.tabs.create({ url: chrome.runtime.getURL("popup.html#library") }).then(
-      () => respond(true),
-      () => respond(false),
-    );
-    return true;
-  });
+  registerLocalMessageListener();
   registerQueueContextMenus(chrome as ExtensionChromeApi);
 }

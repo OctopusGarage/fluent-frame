@@ -326,7 +326,10 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await expect(ipa).toHaveText("US · France /fræns/");
     await page.locator("#ff-ipa").uncheck();
     await expect(ipa).toBeHidden();
+    await expect(page.locator("#ff-fill-ipa")).toBeDisabled();
     await page.locator("#ff-ipa").check();
+    await page.locator("#ff-fill-ipa").check();
+    await expect(page.locator("#ff-fill-ipa")).toBeChecked();
     await expect(ipa).toBeVisible();
     await evaluateSurface(page, "display", "#ff-panel");
     await page.locator("#ff-toggle-now").click();
@@ -376,6 +379,10 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
       await evaluateSurface(page, "narrow", "#ff-panel");
     }
     await page.goto(`chrome-extension://${extensionId}/popup.html#library`);
+    const readings = await page.evaluate(() => chrome.runtime.sendMessage({
+      type: "lookupPronunciations", words: ["yacht", "lead", "island"],
+    }));
+    expect(readings).toEqual(["jɑt", "", "ˈaɪlənd"]);
     await page.locator("#study-view").click();
     await expect(page.locator(".study-entry strong").first()).toHaveText("all-action affair");
     await page.locator(".study-entry textarea").first().fill("Remember this one");

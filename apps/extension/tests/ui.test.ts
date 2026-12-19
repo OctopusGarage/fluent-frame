@@ -1457,3 +1457,33 @@ it("keeps a model reading outside the offline list when saving and restoring a n
   expect(parsePersonalNotes(save.mock.calls[0]![0])[0]?.pronunciation).toEqual(pronunciation);
   expect(document.querySelector("#ff-notes-list .ff-pronunciation")?.textContent).toBe("US · lead /lɛd/");
 });
+
+it("fills legacy cards on demand, remembers the setting and ignores lookups from a previous video", async () => {
+  const data: Record<string,unknown> = {};
+  let finish!: (v: string[]) => void;
+  const sendMessage = vi.fn()
+    .mockImplementationOnce(() => new Promise<string[]>(resolve => { finish = resolve; }))
+    .mockResolvedValue(["jɑt"]);
+  vi.stubGlobal("chrome", { runtime: { sendMessage }, storage: { local: {
+    get: async () => ({ ...data }), set: async (v: object) => Object.assign(data,v),
+  } } });
+  try {
+    document.body.replaceChildren();
+    const ui = createCoachUi(document);
+    ui.mount(document.body);
+    const lesson = { ...result, phrases: [{ ...result.phrases[0]!, phrase: "a yacht" }] };
+    ui.setResult(lesson);
+    expect(sendMessage).not.toHaveBeenCalled();
+    document.querySelector<HTMLInputElement>("#ff-fill-ipa")!.click();
+    expect(sendMessage).toHaveBeenCalledWith({ type:"lookupPronunciations", words:["yacht"] });
+    ui.setResult({ ...lesson, videoId: "Tw1fCcNaKhc" });
+    await vi.waitFor(() => expect(document.querySelector("#ff-phrase-list .ff-pronunciation")?.textContent).toContain("/jɑt/"));
+    finish(["stale"]);
+    await Promise.resolve();
+    expect(document.querySelector("#ff-current-phrase .ff-pronunciation")?.textContent).toContain("/jɑt/");
+    expect(data.learningFilters).toMatchObject({ fillIpa:true });
+    document.querySelector<HTMLInputElement>("#ff-fill-ipa")!.click();
+    expect(document.querySelector("#ff-phrase-list .ff-pronunciation")).toBeNull();
+    expect(lesson.phrases[0]).not.toHaveProperty("pronunciation");
+  } finally { vi.unstubAllGlobals(); }
+});

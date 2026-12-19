@@ -258,3 +258,18 @@ it("passes read-only context across playback windows and skips sound labels", as
   expect(contexts[1]).toContain("They know");
   expect(contexts[2]).toBe("");
 });
+
+it("completes overlapping applause debris locally, preserving real spelling and short speech", async () => {
+  const lines = ["[Applause]", "w", "[Applause]", "I", "a", "w", "Yes!"];
+  const input = lines.map((text, i) => formatCue({
+    id: i + 1, text, startMs: i * 1000, endMs: i * 1000 + (i === 1 ? 1400 : 950),
+  })).join("\n\n");
+  const requested: string[] = [];
+  const output = await scheduleCaptions(async text => {
+    const cues = parseSrt(text);
+    requested.push(...cues.map(c => c.text));
+    return expandLearning({ items: cues.map(c => ({ id: c.id, zh: "原声", phrases: [] })) }, text);
+  }, undefined, 1, false)(input);
+  expect(requested).toEqual(["I", "a", "w", "Yes!"]);
+  expect(output.subtitles[1]).toMatchObject({ english: "w", chinese: "[听不清]", phraseIds: [] });
+});

@@ -1,6 +1,8 @@
 // Only FluentFrame interface copy belongs here. Subtitle and saved content stay in their original language.
 const labels: Record<string, string> = {
   "Jump to occurrences": "跳转到出现位置",
+  "Fill missing IPA offline": "离线补充难词音标",
+  "Offline dictionary unavailable.": "离线词典暂不可用。",
   "US pronunciation (IPA)": "美式音标（IPA）",
   Level: "难度",
   "Learning level": "学习难度",

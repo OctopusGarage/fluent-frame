@@ -31,6 +31,7 @@ execFileSync(
     "styles.css",
     "assets",
     "icons",
+    "dictionary",
     "-x",
     "*/.DS_Store",
     "*.map",

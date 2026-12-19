@@ -98,6 +98,12 @@ In the YouTube study panel, **Level** filters the current phrases, the in-video 
 
 Study cards and panel notes show a US IPA hint for at most one difficult word selected by the learning model in the same generation request. Exact forms from a small offline list take priority for known readings and provide hints on older lessons. Invalid hints are discarded independently. Turn off **US pronunciation (IPA)** in Display settings to hide them. Playback subtitles, the floating preview and copied phrases stay unchanged. This works on existing lessons without a model request.
 
+**Display settings → Fill missing IPA offline** is opt-in. It supplements old and new lessons locally without regeneration. The extension remembers this preference, and saved notes keep the reading shown when added. Turning it off leaves existing lessons intact. This does not rewrite previously saved notes. The worker loads the packaged US dictionary on demand for model checks or supplementation, with no remote dictionary requests. Model checks only catch large transcription length discrepancies. They cannot establish phonetic correctness. Offline suggestions prioritize irregular spellings and stress, skipping ambiguous entries and capitalized names.
+
+The offline [CMUdict](https://github.com/cmusphinx/cmudict) subset is distributed with its [license](apps/extension/dictionary/LICENSE). Normal builds use the compressed asset directly. To regenerate it, install `cmudict==1.1.3` in a Python 3.11 environment and run `python3 scripts/build-pronunciations.py`. The converter keeps single-reading entries with a primary stress and uses a broad American transcription. The selection tests in `apps/extension/tests/offlineDictionary.test.ts` use AI-labelled examples for regression checks. They do not estimate population recall.
+
+In learning mode, an isolated lowercase consonant caught between nearby sound cues and overlapping the next sound is preserved as source text and marked unclear locally. This prevents an empty model translation from blocking the lesson.
+
 After building, `node scripts/evals/study-cards.mjs lesson.json` replays saved learning result JSON offline, reports grouping and pronunciation coverage, and flags unmatched examples. Matching checks text alignment only.
 
 `node scripts/evals/levels.mjs` checks classification with six synthetic lines using the configured Magpie profile. Add `--ipa` to test contextual readings, unfamiliar words and simple greetings. This optional check consumes model allowance.

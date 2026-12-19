@@ -1,3 +1,4 @@
+import { requestedWords, enrich } from "./studyPronunciation.js";
 import { consistentLevels, groupCards, senseKey } from "./learningGroups.js";
 import { learningExample } from "@fluent-frame/shared/dist/learningSpan.js";
 import { withoutSoundCards } from "@fluent-frame/shared/dist/soundLabels.js";
@@ -53,6 +54,29 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   const keyFor = (video: string, phrase: PhraseExplanation) =>
     "mastered:" + video + ":" + senseKey(phrase);
   const level = deps.byId<HTMLSelectElement>("ff-level");
+  const fill = deps.byId<HTMLInputElement>("ff-fill-ipa");
+  let dictionary = new Map<string,string>();
+  let busy = false;
+  async function updateDictionary() {
+    fill.disabled = !showIpa.checked;
+    if (!allCards || !showIpa.checked || busy || !globalThis.chrome?.runtime?.sendMessage) return;
+    const current = dictionary;
+    const words = [...requestedWords(allCards.phrases, fill.checked)].filter(w => !current.has(w)).slice(0,1024);
+    if (!words.length) return;
+    busy = true;
+    try {
+      const values = await chrome.runtime.sendMessage({ type: "lookupPronunciations", words });
+      if (dictionary !== current) return;
+      if (!Array.isArray(values) || values.length !== words.length) throw Error();
+      words.forEach((word, i) => current.set(word, values[i]));
+      busy = false;
+      if (showIpa.checked) refreshHistory();
+    } catch {
+      if (dictionary !== current) return;
+      busy = false;
+      if (fill.checked) deps.setStatus("Offline dictionary unavailable.");
+    }
+  }
   const showIpa = deps.byId<HTMLInputElement>("ff-ipa");
   const hideKnown = deps.byId<HTMLInputElement>("ff-hide-known");
   const filters = deps.byId("ff-filters");
@@ -60,8 +84,9 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   let allCards: LearningSubtitleResult | undefined;
   let preferenceVersion = 0;
   function applyPreferences(value: unknown) {
-    const prefs = value as { level?: string; hideKnown?: boolean; showIpa?: boolean } | undefined;
+    const prefs = value as { level?: string; hideKnown?: boolean; showIpa?: boolean; fillIpa?: boolean } | undefined;
     level.value = prefs?.level === "advanced" || prefs?.level === "basic" ? prefs.level : "useful";
+    fill.checked = prefs?.fillIpa === true;
     showIpa.checked = prefs?.showIpa !== false;
     hideKnown.checked = prefs?.hideKnown === true;
     historyLimit = pageSize;
@@ -73,7 +98,9 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       (level.value === "basic" || p.difficulty === "advanced" ||
         (level.value === "useful" && p.difficulty !== "basic")) &&
       !(hideKnown.checked && mastered.has(keyFor(videoId,p))));
-    result = { ...allCards, phrases: visible };
+    result = { ...allCards, phrases: dictionary.size && showIpa.checked
+      ? visible.map(p => enrich(p, dictionary, fill.checked)) : visible };
+    void updateDictionary();
     events = indexLearningEvents(result);
     filters.hidden = !phrases.length;
     deps.byId("ff-study").dataset.filtered = String(phrases.length > 0 && !visible.length);
@@ -82,12 +109,14 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
     preferenceVersion++;
     historyLimit = pageSize;
     refreshHistory();
-    if (storage?.local) void storage.local.set({ learningFilters: {level:level.value, hideKnown:hideKnown.checked, showIpa:showIpa.checked} })
+    if (storage?.local) void storage.local.set({ learningFilters: {level:level.value, hideKnown:hideKnown.checked, showIpa:showIpa.checked, fillIpa:fill.checked} })
       .catch(() => deps.setStatus("Could not save learning preferences."));
   }
-  level.onchange = hideKnown.onchange = showIpa.onchange = savePreferences;
+  level.onchange = hideKnown.onchange = showIpa.onchange = fill.onchange = savePreferences;
   let readVersion = 0;
   function loadMastery(video: string) {
+    dictionary = new Map();
+    busy = false;
     const version = ++readVersion;
     const prefsVersion = preferenceVersion;
     mastered.clear();
@@ -297,6 +326,8 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       historySignature = "";
       historyLimit = pageSize;
       readVersion++;
+      dictionary = new Map();
+      busy = false;
       allCards = result = undefined;
       filters.hidden = true;
       deps.byId("ff-study").dataset.filtered = "false";

@@ -27,6 +27,7 @@ const pronunciations = new Map(Object.entries({
   consecutive: "kənˈsɛkjətɪv",
   correspondence: "ˌkɔrəˈspɑndəns",
   courtesy: "ˈkɝtəsi",
+  disbelief: "ˌdɪsbɪˈlif",
   desperate: "ˈdɛspərət",
   despicable: "dɪˈspɪkəbəl",
   embarrassed: "ɪmˈbɛrəst",

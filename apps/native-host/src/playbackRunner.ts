@@ -1,6 +1,5 @@
 import { IncompleteLearning } from "./compactLearning.js";
-import { localSound } from "@fluent-frame/shared/dist/learningSpan.js";
-import { learningContext } from "./learningContext.js";
+import { learningContext, localCaption } from "./learningContext.js";
 import { withoutSoundCards } from "@fluent-frame/shared/dist/soundLabels.js";
 import { assertBatchOutput, parseSrt, type AgentOutput } from "@fluent-frame/shared";
 import { formatCue, mergeAgentOutputs } from "./agentBatcher.js";
@@ -22,9 +21,9 @@ export function scheduleCaptions(
     const done = new Set(outputs.flatMap((o) => o.subtitles.map((s) => s.id)));
 
     const local: AgentOutput = { subtitles: [], phrases: [] };
-    const pending = cues.filter(({ text, ...cue }) => {
+    const pending = cues.filter(({ text, ...cue }, index) => {
       if (done.has(cue.id)) return false;
-      const label = !plain && localSound(text);
+      const label = !plain && localCaption(cues, index);
       if (!label) return true;
       local.subtitles.push({ ...cue, english: text, chinese: label, phraseIds: [] });
       return false;

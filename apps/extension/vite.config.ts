@@ -59,6 +59,7 @@ export default defineConfig({
         copyFileSync(resolve(__dirname, "manifest.json"), resolve(__dirname, "dist/manifest.json"));
         copyFileSync(resolve(__dirname, "src/popup.html"), resolve(__dirname, "dist/popup.html"));
         copyFileSync(resolve(__dirname, "src/styles.css"), resolve(__dirname, "dist/styles.css"));
+        copyDirectory(resolve(__dirname, "dictionary"), resolve(__dirname, "dist/dictionary"));
         copyDirectory(resolve(__dirname, "icons"), resolve(__dirname, "dist/icons"));
       },
     },
