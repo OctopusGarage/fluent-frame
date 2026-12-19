@@ -100,3 +100,25 @@ it("keeps saved actions separate from unapplied settings", async () => {
   expect(get("generate").hidden).toBe(false);
   expect(get("views").hidden).toBe(false);
 });
+
+it("makes cloud correction and learning opt-in alongside local Chrome captions", async () => {
+  const set = mockStorage(selection);
+  await bindProviders(vi.fn());
+  expect(get("refinement-profile").parentElement!.hidden).toBe(true);
+  get("enhance").click();
+  expect(get("refinement-profile").parentElement!.hidden).toBe(false);
+  get("learning-profile").value = "study";
+  get("refinement-profile").value = "fast";
+  get("refinement-profile").dispatchEvent(new Event("input", { bubbles: true }));
+  expect(get("notice").textContent).toContain("correction API");
+  get("apply-provider").click();
+  expect(set).toHaveBeenCalledWith({
+    translation: {
+      ...selection,
+      enhance: true,
+      target: "zh-Hans",
+      learningProfile: "study",
+      refinementProfile: "fast",
+    },
+  });
+});

@@ -423,12 +423,14 @@
         <label
           >Mode<select id="mode">
             <option value="quick">Translate</option>
-            <option value="refine">Correct + translate</option>
-            <option value="learn">Learning notes</option>
+            <option value="refine">AI correction + translation</option>
+            <option value="learn">Deep learning notes</option>
           </select></label
         >
         <label class="wide">Model profile<input id="profile" maxlength="48" /></label>
-        <label class="wide"><input id="enhance" type="checkbox" /> Add AI learning notes via CLI</label>
+        <label class="wide"><input id="enhance" type="checkbox" /> Add AI learning notes</label>
+        <label class="wide" hidden>AI correction profile<input id="refinement-profile" maxlength="48" placeholder="Optional model before learning notes" /></label>
+        <label class="wide" hidden>Learning model profile<input id="learning-profile" maxlength="48" placeholder="Leave blank for configured CLI" /></label>
         <div class="wide" id="notice" role="status"></div>
         <button id="prepare" type="button" class="wide">Prepare language pack</button>
       </fieldset>

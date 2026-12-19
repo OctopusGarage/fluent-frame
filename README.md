@@ -375,7 +375,7 @@ pnpm e2e:live
 
 This opens a real YouTube watch page, downloads real captions with `yt-dlp`, runs the configured local agent through the native host, and verifies that generated subtitles and phrase explanations render in the extension. It defaults to `https://www.youtube.com/watch?v=dQw4w9WgXcQ`; override with `FF_LIVE_YOUTUBE_URL=<url>`.
 
-Run `pnpm eval:all` for the subtitle-quality eval and the interface checks together. Use `pnpm eval:ui` for isolated browser fixtures with simulated translation. The UI checks cover live captions, generation, saving a note, switching views, layout controls, keyboard interaction, queue filters, library search, and narrow screens. Inspect screenshots and layout measurements in `dist/evals/after`. Review caption readability and visual hierarchy alongside the automated checks for clipping, overflow, control count and popup height.
+Run `pnpm eval:all` for the subtitle-quality eval, playback benchmark and interface checks together. Use `pnpm eval:ui` for isolated browser fixtures with simulated translation. The UI checks cover live captions, generation, saving a note, switching views, layout controls, keyboard interaction, queue filters, library search, and narrow screens. Inspect screenshots and layout measurements in `dist/evals/after`. Review caption readability and visual hierarchy alongside the automated checks for clipping, overflow, control count and popup height.
 
 Run the local subtitle-quality eval:
 
@@ -383,7 +383,11 @@ Run the local subtitle-quality eval:
 pnpm eval:ai
 ```
 
-The AI eval sends a small SRT sample to the same prompt used by the native host, then validates that the local agent returns strict JSON with preserved cue IDs/timing, corrected English, natural Chinese text, phrase references, explanations, and valid difficulty labels.
+Run `pnpm eval:playback` to compare one and two workers over 1,200 synthetic cues, including real checkpoint and warm-cache reads. The fixed delay simulates a provider and cannot predict model latency.
+
+Set `FF_EVAL_ENGINE=apple` or `FF_EVAL_ENGINE=codex` before `pnpm eval:ai` to measure first and final delivery through the production scheduler on six English cues. Use `FF_EVAL_ENGINE=api FF_EVAL_PROFILE=studio pnpm eval:ai` to opt into a configured model endpoint. This transmits the synthetic sample and may incur charges. These timings exclude YouTube retrieval, package downloads and rendering.
+
+The default AI eval sends a small SRT sample to the same prompt used by the native host, then validates that the local agent returns strict JSON with preserved cue IDs/timing, corrected English, natural Chinese text, phrase references, explanations, and valid difficulty labels.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

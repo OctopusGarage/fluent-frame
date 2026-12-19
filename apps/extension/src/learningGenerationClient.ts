@@ -22,7 +22,9 @@ export type ContentScriptRuntime = {
   lastError: chrome.runtime.LastError | undefined;
   connect?(connectInfo?: { name?: string }): RuntimePort;
   onMessage?: {
-    addListener(listener: (message: unknown, sender: unknown, sendResponse: (response: unknown) => void) => void | boolean): void;
+    addListener(
+      listener: (message: unknown, sender: unknown, sendResponse: (response: unknown) => void) => void | boolean,
+    ): void;
   };
   sendMessage(message: unknown, callback: (response: HostResponse | undefined) => void): void;
 };
@@ -61,7 +63,11 @@ function connectionErrorMessage(error: unknown): string {
     : "Local helper failed";
 }
 
-function handleResponse(videoId: string, response: HostResponse | undefined, handlers: LearningGenerationHandlers): void {
+function handleResponse(
+  videoId: string,
+  response: HostResponse | undefined,
+  handlers: LearningGenerationHandlers,
+): void {
   if (!response || !response.ok) {
     handlers.onError(response?.message ?? "Local helper failed");
     return;
@@ -69,7 +75,9 @@ function handleResponse(videoId: string, response: HostResponse | undefined, han
   if (response.type === "progress") {
     handlers.onProgress({
       message: response.progress.message,
-      ...(response.progress.completedBatches === undefined ? {} : { completedBatches: response.progress.completedBatches }),
+      ...(response.progress.completedBatches === undefined
+        ? {}
+        : { completedBatches: response.progress.completedBatches }),
       ...(response.progress.totalBatches === undefined ? {} : { totalBatches: response.progress.totalBatches }),
       ...(response.progress.activeBatch === undefined ? {} : { activeBatch: response.progress.activeBatch }),
       ...(response.progress.cache === undefined ? {} : { cache: response.progress.cache }),
@@ -92,7 +100,10 @@ function handleResponse(videoId: string, response: HostResponse | undefined, han
   }
 }
 
-export function createRuntimeLearningGenerationClient(runtime: ContentScriptRuntime): LearningGenerationClient {
+export function createRuntimeLearningGenerationClient(
+  runtime: ContentScriptRuntime,
+  doc?: Document,
+): LearningGenerationClient {
   return {
     start(videoId, handlers) {
       if (runtime.connect) {
@@ -101,12 +112,34 @@ export function createRuntimeLearningGenerationClient(runtime: ContentScriptRunt
           port.onMessage.addListener((message: unknown) => {
             handleResponse(videoId, message as HostResponse | undefined, handlers);
           });
+          const position = () => Math.round((doc?.querySelector("video")?.currentTime ?? 0) * 1000);
+          let last = position();
+          const tick = (event: Event) => {
+            if (event.target !== doc?.querySelector("video")) return;
+            if (Math.abs(position() - last) >= 15000) seek();
+          };
+          const seek = () => {
+            last = position();
+            try {
+              port.postMessage({ type: "seek", positionMs: position() });
+            } catch {
+              detach();
+            }
+          };
+          const detach = () => {
+            doc?.removeEventListener("seeked", seek, true);
+            doc?.removeEventListener("timeupdate", tick, true);
+          };
           port.onDisconnect.addListener(() => {
+            detach();
             handlers.onDisconnect();
           });
-          port.postMessage({ type: "processCurrentVideoStream", videoId });
+          port.postMessage({ type: "processCurrentVideoStream", videoId, ...(doc ? { positionMs: position() } : {}) });
+          doc?.addEventListener("seeked", seek, true);
+          doc?.addEventListener("timeupdate", tick, true);
           return {
             disconnect() {
+              detach();
               port.disconnect();
             },
           };

@@ -64,7 +64,7 @@ it.each(["runCodex", "runClaude"])("%s catches early exit with a large prompt an
   const result = childProcess.spawnSync(process.execPath, ["--input-type=module", "-e", `
     import { ${adapter} as run } from ${JSON.stringify(moduleUrl)};
     try {
-      await run(${JSON.stringify(executable)}, "x".repeat(1048576), ${JSON.stringify(dir)}, "unused.json");
+      await run(${JSON.stringify(executable)}, "x".repeat(1048576), ${JSON.stringify(dir)}, ${adapter === "runCodex" ? JSON.stringify("unused.json") : "undefined"});
       process.exitCode = 2;
     } catch (error) {
       console.log(error.message);

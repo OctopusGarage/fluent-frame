@@ -187,3 +187,95 @@ it.runIf(process.platform === "darwin" && process.env.FF_TEST_APPLE === "1")(
   },
   95000,
 );
+
+it("decodes split SSE events and exposes a validated sentence before the final learning result", async () => {
+  const config = scopeTranslation(
+    { ...base, models: { default: { ...base.models.default, stream: true } } },
+    { ...selection, mode: "learn" },
+  );
+  const items = [1, 2].map((id) => ({
+    id,
+    zh: '你好 "亲爱的" }',
+    phrases: [{ phrase: "Hello", meaningZh: "你好", explanationEn: "A common greeting", difficulty: "basic" }],
+  }));
+  const json = JSON.stringify({ items });
+  const wire =
+    Array.from(json)
+      .map((content) => "data: " + JSON.stringify({ choices: [{ delta: { content } }] }) + "\r\n\r\n")
+      .join("") + "data: [DONE]\n";
+  const bytes = new TextEncoder().encode(wire);
+  const fetch = vi.fn(
+    async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            for (let i = 0; i < bytes.length; i += 17) controller.enqueue(bytes.slice(i, i + 17));
+            controller.close();
+          },
+        }),
+        { headers: { "Content-Type": "text/event-stream" } },
+      ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const seen: number[] = [];
+  const result = await createTranslationRunner(config, config.translation!)(srt + "\n\n" + srt.replace(/^1/, "2"), {
+    onPreview(progress) {
+      seen.push(progress.output.subtitles.length);
+    },
+  });
+  expect(seen).toEqual([1]);
+  expect(result.subtitles).toHaveLength(2);
+  expect(result.subtitles[0]?.chinese).toBe(items[0]?.zh);
+});
+
+it("runs separate model profiles concurrently and reuses quick translation after learning fails", async () => {
+  const { runVideoProcessingPipeline } = await import("../src/videoProcessingPipeline.js");
+  dir = await mkdtemp(join(tmpdir(), "ff-layers-"));
+  const config = scopeTranslation(
+    { ...base, cacheDir: dir, models: { ...base.models, study: { ...base.models.default, model: "study" } } },
+    { ...selection, enhance: true, learningProfile: "study" },
+  );
+  await writeCachedCaptions(dir, videoId, "en", srt);
+  const calls: string[] = [];
+  let ready = false;
+  let release!: () => void;
+  const barrier = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (_: unknown, init: RequestInit) => {
+    const name = JSON.parse(String(init.body)).model;
+    calls.push(name);
+    if (name === "local") {
+      release();
+      return mock(["快译"]);
+    }
+    await barrier;
+    if (!ready) return new Response("", { status: 403 });
+    return Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              items: [
+                {
+                  id: 1,
+                  zh: "你好",
+                  phrases: [
+                    { phrase: "Hello", meaningZh: "你好", explanationEn: "A common greeting", difficulty: "basic" },
+                  ],
+                },
+              ],
+            }),
+          },
+        },
+      ],
+    });
+  });
+  const run = () => runVideoProcessingPipeline(config, { videoId, captionLanguage: "en" });
+  expect(await run()).toMatchObject({ mode: "partialFallback", result: { subtitles: [{ chinese: "快译" }] } });
+  ready = true;
+  expect(await run()).toMatchObject({ mode: "generated", result: { subtitles: [{ chinese: "你好" }] } });
+  expect(await run()).toMatchObject({ mode: "cache" });
+  expect(calls.filter((x) => x === "local")).toHaveLength(1);
+  expect(calls.filter((x) => x === "study")).toHaveLength(2);
+});

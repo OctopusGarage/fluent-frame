@@ -36,6 +36,7 @@ export type ProcessVideoEvent =
 export type ProcessVideoDeps = {
   cacheDir: string;
   verifySource?: boolean;
+  cueProgress?: boolean;
   title?: string;
   remoteCache?: RemoteCacheProvider;
   readCachedCaptions?: (videoId: string, captionLanguage: string) => Promise<string | undefined>;
@@ -151,13 +152,13 @@ export async function processVideo(
   let cachedPartial = await readCachedPartialResult(deps.cacheDir, videoId, captionLanguage).catch(() => undefined);
   if (cachedPartial && deps.verifySource && cachedPartial.result.sourceDigest !== digest.sourceDigest)
     cachedPartial = undefined;
-  const totalBatches = prepareCaptionBatches(captionText).length;
+  const totalBatches = deps.cueProgress ? fallbackSubtitles.length : prepareCaptionBatches(captionText).length;
   await deps.onEvent?.({
     type: "cacheStatus",
     localResult: false,
     remoteResult: false,
     partialResult: Boolean(cachedPartial),
-    cachedBatches: cachedPartial?.completedBatches ?? 0,
+    cachedBatches: (deps.cueProgress ? cachedPartial?.output.subtitles.length : cachedPartial?.completedBatches) ?? 0,
     totalBatches,
   });
   let lastSuccessfulAgentOutput: Awaited<ReturnType<AgentRunner>> | undefined;
@@ -173,15 +174,19 @@ export async function processVideo(
   let preview: LearningSubtitleResult | undefined;
   function withPreview(result: LearningSubtitleResult) {
     if (!preview) return result;
-    const byId = new Map(preview.subtitles.map((c) => [c.id, c.chinese]));
+    const byId = new Map(preview.subtitles.map((c) => [c.id, c]));
     return {
       ...result,
-      subtitles: result.subtitles.map((c) => (c.chinese ? c : { ...c, chinese: byId.get(c.id) ?? "" })),
+      subtitles: result.subtitles.map((c) => {
+          const fallback=byId.get(c.id);
+          return c.chinese || !fallback?.chinese ? c : {...c,chinese:fallback.chinese,english:fallback.english};
+        }),
     };
   }
   const runnerOptions: Parameters<AgentRunner>[1] = {
     async onPreview({ output, completedBatches, totalBatches }) {
-      preview = buildLearningSubtitleResult(videoId, captionLanguage, captionText, output);
+      const update = buildLearningSubtitleResult(videoId, captionLanguage, captionText, output);
+      preview = withPreview(update);
       await deps.onEvent?.({
         type: "partialResult",
         result: lastSuccessfulAgentOutput

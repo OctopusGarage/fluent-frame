@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+import { createTranslationRunner } from "../apps/native-host/dist/translationRunner.js";
+import { scopeTranslation } from "../apps/native-host/dist/translationConfig.js";
+import { loadHostConfig } from "../apps/native-host/dist/config.js";
+import { scheduleCaptions } from "../apps/native-host/dist/playbackRunner.js";
+import { expandLearning } from "../apps/native-host/dist/compactLearning.js";
 import { spawn } from "node:child_process";
 import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,6 +19,22 @@ Today I gonna show you how to pick up the main idea.
 2
 00:00:02,000 --> 00:00:04,000
 You don't need catch every single word.
+
+3
+00:00:04,000 --> 00:00:07,000
+Let's get the ball rolling with a quick demo.
+
+4
+00:00:07,000 --> 00:00:10,000
+If the server goes down, fall back to the local cache.
+
+5
+00:00:10,000 --> 00:00:13,000
+That workaround costs an arm and a leg.
+
+6
+00:00:13,000 --> 00:00:16,000
+What a way to sign off!
 `;
 
 function run(command, args, options = {}) {
@@ -53,8 +74,8 @@ function assertEvalOutput(value) {
   } catch {
     return ["Output is not a JSON object"];
   }
-  if (!Array.isArray(value.subtitles) || value.subtitles.length !== 2) {
-    failures.push("Expected exactly two subtitle objects");
+  if (!Array.isArray(value.subtitles) || value.subtitles.length !== 6) {
+    failures.push("Expected exactly six subtitle objects");
   }
   if (!Array.isArray(value.phrases) || value.phrases.length < 2) {
     failures.push("Expected at least two phrase explanations");
@@ -63,6 +84,42 @@ function assertEvalOutput(value) {
 }
 
 async function main() {
+  const start = performance.now();
+  const engine = process.env.FF_EVAL_ENGINE;
+  if (engine) {
+    if (!["api", "apple", "codex"].includes(engine)) throw Error("Unknown evaluation engine");
+    const plain = engine === "apple";
+    const config = scopeTranslation(loadHostConfig(), {
+      engine,
+      mode: plain ? "quick" : "learn",
+      profile: process.env.FF_EVAL_PROFILE || "default",
+      target: "zh-Hans",
+      enhance: false,
+    });
+    const runner = scheduleCaptions(
+      createTranslationRunner(config, config.translation),
+      { positionMs: 0 },
+      engine === "api" ? 2 : 1,
+      plain,
+    );
+    let first;
+    const record = ({ output }) => {
+      if (output.subtitles.some((c) => c.id === 1 && c.chinese)) first ??= Math.round(performance.now() - start);
+    };
+    const output = await runner(sampleSrt, { onPreview: record, onBatch: record });
+    const errors = plain
+      ? output.subtitles.filter((c) => !/[一-鿿]/.test(c.chinese)).map((c) => String(c.id))
+      : assertEvalOutput(output);
+    if (errors.length) throw Error(errors.join("\n"));
+    console.log({
+      engine,
+      firstMs: first,
+      totalMs: Math.round(performance.now() - start),
+      cues: output.subtitles.length,
+      phrases: output.phrases.length,
+    });
+    return;
+  }
   const codexPath = process.env.FF_CODEX_PATH ?? "codex";
   const promptPath = resolve("apps/native-host/prompts/youtube-learning-subtitles.md");
   if (!(await fileExists(promptPath))) {
@@ -74,7 +131,7 @@ async function main() {
   const outputPath = join(workDir, "last-message.json");
   const prompt = `${promptTemplate}
 
-This is an eval. Return JSON only. Preserve exactly two cues and timings.
+This is an eval. Return JSON only. Preserve exactly six cues and timings.
 
 <SRT_INPUT>
 ${sampleSrt}
@@ -102,7 +159,7 @@ ${sampleSrt}
     const rawOutput = await readFile(outputPath, "utf8");
     let parsed;
     try {
-      parsed = JSON.parse(rawOutput);
+      parsed = expandLearning(JSON.parse(rawOutput), sampleSrt);
     } catch {
       throw new Error(`Codex did not return valid JSON:\n${rawOutput}`);
     }
@@ -112,7 +169,13 @@ ${sampleSrt}
       throw new Error(`AI eval failed:\n- ${failures.join("\n- ")}\n\nOutput:\n${JSON.stringify(parsed, null, 2)}`);
     }
 
-    console.log("AI eval passed");
+    console.log(
+      "AI eval passed",
+      Math.round(performance.now() - start),
+      "ms",
+      Buffer.byteLength(rawOutput),
+      "output bytes",
+    );
     console.log(`Subtitles: ${parsed.subtitles.length}`);
     console.log(`Phrases: ${parsed.phrases.length}`);
   } finally {

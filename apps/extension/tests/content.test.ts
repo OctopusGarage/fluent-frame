@@ -565,9 +565,7 @@ describe("bootstrapContentScript", () => {
         },
       },
     });
-    expect(document.getElementById("ff-progress")?.textContent).toContain("parts 14");
-    expect(document.getElementById("ff-progress")?.textContent).toContain("cache: local 0, partial 1, remote 0");
-    expect(document.getElementById("ff-progress")?.textContent).toContain("cached parts 2/14");
+    expect(document.getElementById("ff-progress")?.textContent).toContain("Resuming · 2/14 saved");
 
     ports[0]?.emitMessage({
       id: "stream-1",
@@ -581,8 +579,7 @@ describe("bootstrapContentScript", () => {
         activeBatch: 3,
       },
     });
-    expect(document.getElementById("ff-progress")?.textContent).toContain("Generating part 3/14");
-    expect(document.getElementById("ff-progress")?.textContent).toContain("cached parts 2/14");
+    expect(document.getElementById("ff-progress")?.textContent).toContain("Resuming · 2/14 saved");
 
     setInterval.mockRestore();
     clearInterval.mockRestore();
@@ -670,7 +667,10 @@ describe("bootstrapContentScript", () => {
     syncLoop?.();
 
     expect(document.body.textContent).toContain("Nice pass.");
-    expect(document.getElementById("ff-progress")?.textContent).toContain("Part 1/2 ready");
+    expect(document.getElementById("ff-progress")?.textContent).toContain("translated");
+    video.currentTime = 42;
+    video.dispatchEvent(new Event("seeked"));
+    expect(ports[0]?.postMessage).toHaveBeenLastCalledWith({type:"seek",positionMs:42000});
 
     window.history.replaceState({}, "", "/watch?v=o3RPPjzciqo");
     navigationLoop?.();

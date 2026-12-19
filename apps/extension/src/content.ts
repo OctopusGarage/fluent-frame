@@ -151,7 +151,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
   const session = createVideoLearningSession({
     doc,
     win,
-    generationClient: createRuntimeLearningGenerationClient(runtime),
+    generationClient: createRuntimeLearningGenerationClient(runtime, doc),
     ui,
     currentVideoId: page.currentVideoId,
     markVideoWatched(videoId, captionLanguage) {

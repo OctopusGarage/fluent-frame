@@ -13,7 +13,7 @@ function msToSrtTime(value: number): string {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")},${String(milliseconds).padStart(3, "0")}`;
 }
 
-function formatCue(cue: RawSubtitleCue): string {
+export function formatCue(cue: RawSubtitleCue): string {
   return `${cue.id}
 ${msToSrtTime(cue.startMs)} --> ${msToSrtTime(cue.endMs)}
 ${cue.text}`;
@@ -133,7 +133,7 @@ function buildPrompt(promptTemplate: string, preparedCaptionText: string, instru
 
 function shouldRetryAgentError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return !/(CLI not found|ENOENT|EACCES|permission denied)/i.test(message);
+  return !/(aborted|cancelled|HTTP (?:400|401|403|404|422|429|503)|CLI not found|ENOENT|EACCES|permission denied)/i.test(message);
 }
 
 async function runPreparedBatchWithRetry(runBatch: () => Promise<AgentOutput>): Promise<AgentOutput> {

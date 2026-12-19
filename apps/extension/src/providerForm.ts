@@ -8,6 +8,8 @@ export async function bindProviders(status: (text: string) => void) {
     target = select("target"),
     mode = select("mode");
   const profile = document.getElementById("profile") as HTMLInputElement;
+  const refinement = document.getElementById("refinement-profile") as HTMLInputElement;
+  const learning = document.getElementById("learning-profile") as HTMLInputElement;
   const enhance = document.getElementById("enhance") as HTMLInputElement;
   const prepare = document.getElementById("prepare") as HTMLButtonElement;
   const notice = document.getElementById("notice")!;
@@ -23,6 +25,8 @@ export async function bindProviders(status: (text: string) => void) {
   target.value = saved?.target ?? "zh-Hans";
   mode.value = saved?.mode ?? "quick";
   profile.value = saved?.profile ?? "default";
+  refinement.value = saved?.refinementProfile ?? "";
+  learning.value = saved?.learningProfile ?? "";
   enhance.checked = saved?.enhance ?? false;
   function sync() {
     const api = engine.value === "api",
@@ -32,8 +36,10 @@ export async function bindProviders(status: (text: string) => void) {
     target.parentElement!.classList.toggle("wide", !api);
     if (!api) mode.value = cli ? "learn" : "quick";
     profile.parentElement!.hidden = !api;
-    enhance.parentElement!.hidden = mode.value !== "quick";
-    if (mode.value !== "quick") enhance.checked = false;
+    enhance.parentElement!.hidden = mode.value === "learn";
+    if (mode.value === "learn") enhance.checked = false;
+    refinement.parentElement!.hidden = engine.value !== "chrome" || !enhance.checked;
+    learning.parentElement!.hidden = !enhance.checked;
     target.disabled = mode.value === "learn" || enhance.checked;
     if (target.disabled) target.value = "zh-Hans";
     prepare.hidden = engine.value !== "chrome";
@@ -46,8 +52,17 @@ export async function bindProviders(status: (text: string) => void) {
     };
     notice.textContent =
       (descriptions[engine.value] ?? "Sends captions to the selected learning CLI.") +
-      (enhance.checked ? " Also sends the full video captions to your configured learning CLI." : "");
+      (!refinement.parentElement!.hidden && refinement.value.trim()
+        ? " Full captions also go to the correction API. Charges may apply."
+        : "") +
+      (enhance.checked
+        ? learning.value.trim()
+          ? " Sends full video captions to the learning API. Charges may apply."
+          : " Also sends the full video captions to your configured learning CLI."
+        : "");
   }
+  refinement.addEventListener("input", sync);
+  learning.addEventListener("input", sync);
   engine.addEventListener("change", () => {
     enhance.checked = false;
     mode.value = "quick";
@@ -63,7 +78,9 @@ export async function bindProviders(status: (text: string) => void) {
       target.value,
       mode.value,
       engine.value === "api" ? profile.value.trim() : "",
+      refinement.parentElement!.hidden ? "" : refinement.value.trim(),
       enhance.checked,
+      enhance.checked ? learning.value.trim() : "",
     ]);
   const initial = signature();
   function reflectChanges() {
@@ -110,6 +127,10 @@ export async function bindProviders(status: (text: string) => void) {
             mode: mode.value,
             profile: engine.value === "api" ? profile.value.trim() : "default",
             enhance: enhance.checked,
+            ...(!refinement.parentElement!.hidden && refinement.value.trim()
+              ? { refinementProfile: refinement.value.trim() }
+              : {}),
+            ...(enhance.checked && learning.value.trim() ? { learningProfile: learning.value.trim() } : {}),
           }),
         });
       location.reload();
@@ -127,7 +148,7 @@ export async function bindProviders(status: (text: string) => void) {
     status("");
     return false;
   }
-  if (saved && !saved.enhance && !["codex", "claude"].includes(saved.engine)) {
+  if (saved && (!saved.enhance || saved.learningProfile) && !["codex", "claude"].includes(saved.engine)) {
     document.getElementById("agent")!.hidden = true;
     if (saved.mode !== "learn") generate.textContent = "Translate this video";
   }

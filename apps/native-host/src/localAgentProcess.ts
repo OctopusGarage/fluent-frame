@@ -7,6 +7,7 @@ function runAgentProcess(
   args: string[],
   prompt: string,
   options: {
+    signal?: AbortSignal | undefined;
     cwd: string;
     displayName: string;
     stdioMode: "output-file" | "stdout-json";
@@ -14,7 +15,12 @@ function runAgentProcess(
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     let settled = false;
-    const child = spawn(executablePath, args, { cwd: options.cwd, stdio: ["pipe", "pipe", "pipe"] });
+    options.signal?.throwIfAborted();
+    const child = spawn(executablePath, args, {
+      signal: options.signal,
+      cwd: options.cwd,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
     let stdout = "";
     let stderr = "";
     let stdinError: Error | undefined;
@@ -65,7 +71,13 @@ function runAgentProcess(
   });
 }
 
-export function runCodex(codexPath: string, prompt: string, cwd: string, outputPath: string): Promise<void> {
+export function runCodex(
+  codexPath: string,
+  prompt: string,
+  cwd: string,
+  outputPath: string,
+  signal?: AbortSignal,
+): Promise<void> {
   return runAgentProcess(
     codexPath,
     [
@@ -81,16 +93,21 @@ export function runCodex(codexPath: string, prompt: string, cwd: string, outputP
       "--ignore-rules",
     ],
     prompt,
-    { cwd, displayName: "Codex", stdioMode: "output-file" },
+    { cwd, signal, displayName: "Codex", stdioMode: "output-file" },
   ).then(() => undefined);
 }
 
-export async function runClaude(claudePath: string, prompt: string, cwd: string): Promise<unknown> {
+export async function runClaude(
+  claudePath: string,
+  prompt: string,
+  cwd: string,
+  signal?: AbortSignal,
+): Promise<unknown> {
   const stdout = await runAgentProcess(
     claudePath,
     ["--print", "--output-format", "json", "--permission-mode", "dontAsk", "--no-session-persistence"],
     prompt,
-    { cwd, displayName: "Claude", stdioMode: "stdout-json" },
+    { cwd, signal, displayName: "Claude", stdioMode: "stdout-json" },
   );
   const parsed = JSON.parse(stdout) as unknown;
   if (parsed && typeof parsed === "object" && typeof (parsed as { result?: unknown }).result === "string") {

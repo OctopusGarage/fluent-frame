@@ -68,10 +68,42 @@ async function configuredRequest(request: HostRequest): Promise<NativeRequest> {
       selected.enhance &&
       (request.type === "processVideo" || request.type === "getPersonalNotes" || request.type === "savePersonalNotes")
     )
-      return request;
+      return selected.refinementProfile && request.type === "processVideo"
+        ? {
+            id: request.id,
+            type: "translateV2",
+            request,
+            translation: {
+              engine: "api",
+              mode: "refine",
+              target: "zh-Hans",
+              enhance: true,
+              profile: selected.refinementProfile,
+              ...(selected.learningProfile ? { learningProfile: selected.learningProfile } : {}),
+            },
+          }
+        : selected.learningProfile && request.type === "processVideo"
+          ? {
+              id: request.id,
+              type: "translateV1",
+              request,
+              translation: {
+                engine: "api",
+                mode: "learn",
+                target: "zh-Hans",
+                enhance: false,
+                profile: selected.learningProfile,
+              },
+            }
+          : request;
     throw Error("Chrome live translation is available only in a YouTube tab.");
   }
-  return { id: request.id, type: "translateV1", request, translation: selected };
+  return {
+    id: request.id,
+    type: selected.learningProfile || (selected.enhance && selected.mode === "refine") ? "translateV2" : "translateV1",
+    request,
+    translation: selected,
+  };
 }
 
 export async function sendNativeRequest(runtime: NativeClientRuntime, request: HostRequest): Promise<HostResponse> {
@@ -92,13 +124,14 @@ export function streamNativeRequest(
   runtime: NativeClientRuntime,
   request: HostRequest,
   sink: NativeStreamSink,
-): { disconnect(): void } {
-  if (typeof chrome === "undefined" || !chrome.storage?.local) return openStream(runtime, request, sink);
+  positionMs?: number,
+): { disconnect(): void; seek?(positionMs: number): void } {
+  if (typeof chrome === "undefined" || !chrome.storage?.local) return openStream(runtime, request, sink, positionMs);
   let cancelled = false;
-  let stream: { disconnect(): void } | undefined;
+  let stream: { disconnect(): void; seek?(positionMs: number): void } | undefined;
   void configuredRequest(request).then(
     (configured) => {
-      if (!cancelled) stream = openStream(runtime, configured, sink);
+      if (!cancelled) stream = openStream(runtime, configured, sink, positionMs);
     },
     (error) => {
       if (!cancelled)
@@ -106,6 +139,10 @@ export function streamNativeRequest(
     },
   );
   return {
+    seek(ms) {
+      positionMs = ms;
+      stream?.seek?.(ms);
+    },
     disconnect() {
       cancelled = true;
       stream?.disconnect();
@@ -113,7 +150,7 @@ export function streamNativeRequest(
   };
 }
 
-function openStream(runtime: NativeClientRuntime, request: NativeRequest, sink: NativeStreamSink) {
+function openStream(runtime: NativeClientRuntime, request: NativeRequest, sink: NativeStreamSink, positionMs?: number) {
   if (!runtime.connectNative) {
     sink.onMessage(createErrorResponse(request.id, "NATIVE_HOST_UNAVAILABLE", "Native host streaming is unavailable"));
     return { disconnect() {} };
@@ -133,7 +170,25 @@ function openStream(runtime: NativeClientRuntime, request: NativeRequest, sink: 
   }
   let terminalResponseReceived = false;
   let closedByClient = false;
+  let chunks = "";
   nativePort.onMessage.addListener((nativeMessage: unknown) => {
+    const frame = nativeMessage as { type?: string; data?: string; last?: boolean };
+    if (frame?.type === "captionChunk" && typeof frame.data === "string") {
+      chunks += frame.data;
+      if (chunks.length > 32 * 1024 * 1024) {
+        terminalResponseReceived = true;
+        sink.onMessage(createErrorResponse(request.id, "INVALID_NATIVE_RESPONSE", "Subtitle result too large"));
+        nativePort.disconnect();
+        return;
+      }
+      if (!frame.last) return;
+      try {
+        nativeMessage = JSON.parse(chunks);
+      } catch {
+        nativeMessage = null;
+      }
+      chunks = "";
+    }
     const response = normalizeNativeResponse(request.id, nativeMessage);
     if (response.type === "result" || response.type === "error") {
       terminalResponseReceived = true;
@@ -146,7 +201,7 @@ function openStream(runtime: NativeClientRuntime, request: NativeRequest, sink: 
     }
   });
   try {
-    nativePort.postMessage(request);
+    nativePort.postMessage(positionMs === undefined ? request : { ...request, positionMs });
   } catch (error) {
     terminalResponseReceived = true;
     sink.onMessage(
@@ -159,7 +214,23 @@ function openStream(runtime: NativeClientRuntime, request: NativeRequest, sink: 
     nativePort.disconnect();
   }
   return {
+    seek(ms: number) {
+      if (!terminalResponseReceived && !closedByClient) {
+        try {
+          nativePort.postMessage({ type: "seek", positionMs: ms });
+        } catch {
+          /* disconnected */
+        }
+      }
+    },
     disconnect() {
+      if (!terminalResponseReceived && positionMs !== undefined) {
+        try {
+          nativePort.postMessage({ type: "cancel" });
+        } catch {
+          /* disconnected */
+        }
+      }
       closedByClient = true;
       nativePort.disconnect();
     },

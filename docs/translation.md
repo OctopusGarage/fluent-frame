@@ -47,7 +47,13 @@ Set credentials in the native host environment or use macOS Keychain Access to c
 
 ## AI enhancement and privacy
 
-Enable **Also generate AI learning notes via CLI** to send full captions to the configured Codex or Claude CLI. The CLI may use an online service. Chrome live captions continue alongside generation. Native translation streams a preview first and then runs the CLI. A failed enhancement leaves available translations on screen. Incomplete previews never count as completed learning results. No provider is automatically substituted after an error.
+Enable **Add AI learning notes** to send the full English captions to a separate learning provider. Leave **Learning model profile** blank to use the configured CLI or enter a model alias. Chrome live translation keeps running. In Chrome mode you can also specify an **AI correction profile**. This adds an independent full-video correction request stream, which may incur additional charges. Leaving both options off keeps Chrome captions in the browser.
+
+For fast playback with AI notes, use Chrome with English CC, then enable learning and select a model. For native providers the quick translation or corrected text can appear while notes are still being generated. A failed enhancement leaves available translations on screen. Quick results have a separate cache that can be reused after a learning failure. Incomplete results never count as completed learning results. No provider is automatically substituted after an error.
+
+The host prioritizes the playhead, the next three minutes and recent replay gaps before backfilling. A seek changes the next dispatch. Already running batches may finish. An interactive first window uses one translation cue or up to four learning cues. Later windows contain up to 20 cues with a text budget. API and Cloud use up to two workers per layer, dropping to one after a slow window. CLI and on-device host jobs run one window at a time. Each validated checkpoint stores completed cue IDs, so resuming after a seek can fill holes.
+
+Set `"stream": true` inside a compatible model profile to enable SSE previews for interactive learning. The host accepts only complete items for preview and validates the full response before checkpointing. If the provider ignores streaming and returns JSON, the normal window path still works. Update both the host and extension before using combined profiles.
 
 Chrome local storage holds the selection and profile name. Pure Chrome mode processes current captions in the tab. Native modes use yt-dlp, store captions, results and queue data under the configured host paths, and share personal notes. A configured GitHub remote cache can read or publish generated content, including on-device translations. Leave it disabled for local-only storage. The unofficial Google endpoint places text in the query string. Online services may retain requests and charge for usage.
 

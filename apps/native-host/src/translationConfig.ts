@@ -3,8 +3,14 @@ import { join } from "node:path";
 import { parseTranslation, type Translation } from "@fluent-frame/shared";
 import type { HostConfig } from "./config.js";
 
-export type ModelProfile = { baseUrl: string; model: string; keyEnv?: string; revision?: string };
-export type TranslationScope = { settings: Translation; key: string; captions: string; model?: ModelProfile };
+export type ModelProfile = { baseUrl: string; model: string; keyEnv?: string; revision?: string; stream?: boolean };
+export type TranslationScope = {
+  settings: Translation;
+  key: string;
+  captions: string;
+  model?: ModelProfile;
+  learningModel?: ModelProfile;
+};
 
 export function scopeTranslation(config: HostConfig, selection: unknown): HostConfig {
   if (selection === undefined) return config;
@@ -15,6 +21,7 @@ export function scopeTranslation(config: HostConfig, selection: unknown): HostCo
   const model = raw && {
     baseUrl: raw.baseUrl,
     model: raw.model,
+    ...(raw.stream === true ? { stream: true } : {}),
     ...(raw.keyEnv ? { keyEnv: raw.keyEnv } : {}),
     ...(raw.revision ? { revision: raw.revision } : {}),
   };
@@ -43,8 +50,17 @@ export function scopeTranslation(config: HostConfig, selection: unknown): HostCo
       throw Error("Model endpoint must use HTTPS or loopback HTTP");
   }
   const agent = settings.engine === "codex" || settings.engine === "claude" ? settings.engine : config.agent;
+  const learningModel = settings.learningProfile
+    ? scopeTranslation(config, {
+        engine: "api",
+        mode: "learn",
+        enhance: false,
+        target: "zh-Hans",
+        profile: settings.learningProfile,
+      }).translation?.model
+    : undefined;
   const key = createHash("sha256")
-    .update(JSON.stringify([settings, model, settings.enhance ? agent : null]))
+    .update(JSON.stringify([settings, model, learningModel ?? (settings.enhance ? agent : null)]))
     .digest("hex")
     .slice(0, 32);
   const remote = config.remoteCache;
@@ -52,7 +68,13 @@ export function scopeTranslation(config: HostConfig, selection: unknown): HostCo
   return {
     ...config,
     agent,
-    translation: { settings, key, captions: config.cacheDir, ...(model ? { model } : {}) },
+    translation: {
+      settings,
+      key,
+      captions: config.cacheDir,
+      ...(learningModel ? { learningModel } : {}),
+      ...(model ? { model } : {}),
+    },
     cacheDir: join(config.cacheDir, "variants", key),
     queueFile: config.queueFile + "." + key,
     remoteCache: remote.enabled ? { ...remote, basePath: remote.basePath + "/variants/" + key } : remote,

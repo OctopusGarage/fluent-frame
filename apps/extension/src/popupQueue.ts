@@ -33,9 +33,9 @@ function jobDetail(job: QueueJob): string {
   if (job.status === "running") {
     const completed = job.completedBatches ?? 0;
     if (job.totalBatches && job.totalBatches > 0) {
-      return `Generating batch ${completed}/${job.totalBatches} - updated ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
+      return `Generating ${completed}/${job.totalBatches} - updated ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
     }
-    return `Preparing batches - updated ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
+    return `Preparing captions - updated ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
   }
   return job.url || `https://www.youtube.com/watch?v=${job.videoId}`;
 }
@@ -48,9 +48,9 @@ function runningJobText(job: QueueJob): string {
   const label = jobLabel(job);
   const completed = job.completedBatches ?? 0;
   if (job.totalBatches && job.totalBatches > 0) {
-    return `Generating: ${label} - batch ${completed}/${job.totalBatches} - ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
+    return `Generating: ${label} - ${completed}/${job.totalBatches} - ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
   }
-  return `Generating: ${label} - preparing batches - ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
+  return `Generating: ${label} - preparing captions - ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
 }
 
 function timestampMs(job: QueueJob): number {

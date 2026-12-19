@@ -2,7 +2,11 @@ import type { LearningSubtitleResult } from "@fluent-frame/shared";
 import type { CoachUi } from "./ui.js";
 import { estimateGenerationDuration, formatDuration, writeGenerationRecord } from "./generationHistory.js";
 import { generationProgressMessage } from "./generationProgress.js";
-import type { ActiveLearningGeneration, LearningGenerationClient, LearningGenerationResultMeta } from "./learningGenerationClient.js";
+import type {
+  ActiveLearningGeneration,
+  LearningGenerationClient,
+  LearningGenerationResultMeta,
+} from "./learningGenerationClient.js";
 
 type CacheProgress = {
   localResult: boolean;
@@ -102,51 +106,43 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
   function finishSuccess(videoId: string, startedMs: number, result: LearningSubtitleResult): void {
     cancel();
     const elapsedMs = record(videoId, startedMs, "success");
-    deps.ui.setResult(result, `${result.sourceDigest && !result.phrases.length?"Translated":"Learning"} subtitles ready in ${formatDuration(elapsedMs)}`);
+    deps.ui.setResult(
+      result,
+      `${result.sourceDigest && !result.phrases.length ? "Translated" : "Learning"} subtitles ready in ${formatDuration(elapsedMs)}`,
+    );
     deps.markVideoWatched?.(result.videoId, result.sourceLanguage);
     deps.reconcilePlayerUi();
   }
 
-  function finishIncomplete(videoId: string, startedMs: number, result: LearningSubtitleResult, meta: LearningGenerationResultMeta): void {
+  function finishIncomplete(
+    videoId: string,
+    startedMs: number,
+    result: LearningSubtitleResult,
+    meta: LearningGenerationResultMeta,
+  ): void {
     cancel();
     record(videoId, startedMs, "failed");
     const detail = meta.fallbackReason ? `: ${meta.fallbackReason}` : "";
-    const message = meta.mode === "sourceFallback"
-      ? `Source subtitles only${detail}`
-      : `Partial subtitles saved${detail}`;
+    const message =
+      meta.mode === "sourceFallback" ? `Source subtitles only${detail}` : `Partial subtitles saved${detail}`;
     deps.ui.setResult(result, message);
     deps.markVideoWatched?.(result.videoId, result.sourceLanguage);
     deps.reconcilePlayerUi();
   }
 
-  function cacheCountsText(cache: CacheProgress): string {
-    const local = cache.localResult ? 1 : 0;
-    const partial = cache.partialResult ? 1 : 0;
-    const remote = cache.remoteResult ? 1 : 0;
-    return `cache: local ${local}, partial ${partial}, remote ${remote}`;
-  }
-
-  function cachedPartsText(cache: CacheProgress): string {
-    const total = cache.totalBatches ?? 0;
-    return total > 0 ? `cached parts ${cache.cachedBatches}/${total}` : `cached parts ${cache.cachedBatches}`;
-  }
-
   function cacheProgressPrefix(cache: CacheProgress, totalBatches?: number): string {
-    const parts = totalBatches ?? cache.totalBatches;
-    const partsText = parts ? `parts ${parts}` : "parts checking";
-    return `${partsText} · ${cacheCountsText(cache)} · ${cachedPartsText(cache)}`;
+    if (cache.localResult || cache.remoteResult) return "Opening saved captions";
+    const total = totalBatches ?? cache.totalBatches;
+    if (cache.partialResult) return "Resuming · " + cache.cachedBatches + (total ? "/" + total : "") + " saved";
+    return "Preparing current captions";
   }
 
-  function activePartPrefix(activeBatch: number | undefined, completedBatches: number | undefined, totalBatches: number | undefined, cache: CacheProgress | undefined): string | undefined {
-    if (!totalBatches) {
-      return undefined;
-    }
-    const currentPart = activeBatch ?? Math.min((completedBatches ?? 0) + 1, totalBatches);
-    const cacheText = cache ? ` · ${cachedPartsText(cache)}` : "";
-    return `Generating part ${currentPart}/${totalBatches}${cacheText}`;
-  }
-
-  function startClientRequest(videoId: string, requestSequence: number, startedMs: number, estimate: string | undefined): void {
+  function startClientRequest(
+    videoId: string,
+    requestSequence: number,
+    startedMs: number,
+    estimate: string | undefined,
+  ): void {
     const request = deps.generationClient.start(videoId, {
       onProgress(progress) {
         if (isStale(requestSequence, videoId)) {
@@ -158,22 +154,28 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
             ? { ...activeGeneration, statusPrefix: cacheProgressPrefix(progress.cache, progress.totalBatches) }
             : activeGeneration;
         } else {
-          const nextPrefix = activePartPrefix(progress.activeBatch, progress.completedBatches, progress.totalBatches, activeGeneration?.cache);
-          activeGeneration = activeGeneration
-            ? { ...activeGeneration, statusPrefix: nextPrefix ?? progress.message }
-            : activeGeneration;
+          if (activeGeneration && !progress.totalBatches) activeGeneration.statusPrefix = progress.message;
         }
         deps.ui.setProgress(statusMessage(startedMs, estimate));
       },
-      onPartialResult(result, progress) {
+      onPartialResult(result) {
         if (isStale(requestSequence, videoId)) {
           return;
         }
         deps.ui.setResult(result, "Learning subtitles streaming...");
-        const cacheText = activeGeneration?.cache ? ` · ${cachedPartsText(activeGeneration.cache)}` : "";
-        activeGeneration = activeGeneration
-          ? { ...activeGeneration, statusPrefix: `Part ${progress.completedBatches}/${progress.totalBatches} ready${cacheText}` }
-          : activeGeneration;
+        const now = (deps.doc.querySelector("video")?.currentTime ?? 0) * 1000;
+        let until = now;
+        let ready = 0;
+        let gap = false;
+        for (const cue of result.subtitles) {
+          if (cue.chinese) ready++;
+          if (cue.endMs <= now || gap) continue;
+          if (!cue.chinese) gap = true;
+          else until = Math.max(until, cue.endMs);
+        }
+        const ahead = until > now ? formatDuration(until - now) + " ahead" : "Preparing current captions";
+        if (activeGeneration)
+          activeGeneration.statusPrefix = ahead + " · " + ready + "/" + result.subtitles.length + " translated";
         deps.ui.setProgress(statusMessage(startedMs, estimate));
         deps.reconcilePlayerUi();
       },
@@ -192,7 +194,11 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
         }
       },
       onDisconnect() {
-        if (!activeGeneration || activeGeneration.requestSequence !== requestSequence || activeGeneration.disconnecting) {
+        if (
+          !activeGeneration ||
+          activeGeneration.requestSequence !== requestSequence ||
+          activeGeneration.disconnecting
+        ) {
           return;
         }
         cancel();
@@ -208,7 +214,9 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
 
   function start(videoId: string): void {
     if (activeGeneration?.videoId === videoId) {
-      deps.ui.setProgress(`Already generating this video · ${statusMessage(activeGeneration.startedMs, estimateGenerationDuration(deps.win))}`);
+      deps.ui.setProgress(
+        `Already generating this video · ${statusMessage(activeGeneration.startedMs, estimateGenerationDuration(deps.win))}`,
+      );
       return;
     }
     cancel();
@@ -218,7 +226,11 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     const startedMs = Date.now();
     const estimate = estimateGenerationDuration(deps.win);
     activeGeneration = { videoId, requestSequence, startedMs, disconnecting: false };
-    deps.ui.clearResult(estimate ? `Generating learning subtitles... ETA about ${estimate}` : "Generating learning subtitles... ETA after first run");
+    deps.ui.clearResult(
+      estimate
+        ? `Generating learning subtitles... ETA about ${estimate}`
+        : "Generating learning subtitles... ETA after first run",
+    );
     startGenerationProgress(startedMs, estimate);
     startClientRequest(videoId, requestSequence, startedMs, estimate);
   }

@@ -5,6 +5,7 @@ import type { AgentName } from "@fluent-frame/shared";
 
 import type {ModelProfile, TranslationScope} from "./translationConfig.js";
 export type HostConfig = {
+  playback?: import("./playbackRunner.js").Playback;
   translation?: TranslationScope;
   models?: Record<string, ModelProfile>;
   dataDir: string;
