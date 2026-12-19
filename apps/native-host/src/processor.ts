@@ -55,20 +55,13 @@ export type ProcessVideoOutput = {
   fallbackReason?: string;
 };
 
-function mergeWithSourceCues(captionText: string, subtitles: SubtitleCue[]): SubtitleCue[] {
+function mergeWithSourceCues(source: readonly SubtitleCue[], subtitles: SubtitleCue[]): SubtitleCue[] {
   const subtitleById = new Map(subtitles.map((subtitle) => [subtitle.id, subtitle]));
-  return parseSrt(captionText).map((sourceCue) => {
+  return source.map((sourceCue) => {
     const subtitle = subtitleById.get(sourceCue.id);
     return subtitle
       ? { ...subtitle, startMs: sourceCue.startMs, endMs: sourceCue.endMs }
-      : {
-          id: sourceCue.id,
-          startMs: sourceCue.startMs,
-          endMs: sourceCue.endMs,
-          english: sourceCue.text,
-          chinese: "",
-          phraseIds: [],
-        };
+      : sourceCue;
   });
 }
 
@@ -86,7 +79,7 @@ function sourceSubtitles(captionText: string): SubtitleCue[] {
 function buildLearningSubtitleResult(
   videoId: string,
   captionLanguage: string,
-  captionText: string,
+  source: SubtitleCue[],
   agentOutput: { subtitles: SubtitleCue[]; phrases: LearningSubtitleResult["phrases"] } | undefined,
 ): LearningSubtitleResult {
   return {
@@ -94,7 +87,7 @@ function buildLearningSubtitleResult(
     sourceLanguage: captionLanguage,
     workflowVersion: WORKFLOW_VERSION,
     generatedAt: new Date().toISOString(),
-    subtitles: agentOutput ? mergeWithSourceCues(captionText, agentOutput.subtitles) : sourceSubtitles(captionText),
+    subtitles: agentOutput ? mergeWithSourceCues(source, agentOutput.subtitles) : source,
     phrases: agentOutput?.phrases ?? [],
   };
 }
@@ -187,12 +180,12 @@ export async function processVideo(
   }
   const runnerOptions: Parameters<AgentRunner>[1] = {
     async onPreview({ output, completedBatches, totalBatches }) {
-      const update = buildLearningSubtitleResult(videoId, captionLanguage, captionText, output);
+      const update = buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, output);
       preview = withPreview(update,true);
       await deps.onEvent?.({
         type: "partialResult",
         result: lastSuccessfulAgentOutput
-          ? withPreview(buildLearningSubtitleResult(videoId, captionLanguage, captionText, lastSuccessfulAgentOutput))
+          ? withPreview(buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, lastSuccessfulAgentOutput))
           : preview,
         completedBatches,
         totalBatches,
@@ -201,7 +194,7 @@ export async function processVideo(
     async onBatch(progress) {
       lastSuccessfulAgentOutput = progress.output;
       const partialResult = {
-        ...buildLearningSubtitleResult(videoId, captionLanguage, captionText, progress.output),
+        ...buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, progress.output),
         ...digest,
       };
       await writeCachedPartialResult(deps.cacheDir, partialResult, progress).catch(() => undefined);
@@ -228,7 +221,7 @@ export async function processVideo(
     assertBatchOutput(bestAgentOutput);
   }
   const rawResult: LearningSubtitleResult = bestAgentOutput
-    ? buildLearningSubtitleResult(videoId, captionLanguage, captionText, bestAgentOutput)
+    ? buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, bestAgentOutput)
     : {
         videoId,
         sourceLanguage: captionLanguage,

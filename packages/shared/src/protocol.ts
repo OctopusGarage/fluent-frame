@@ -142,7 +142,7 @@ export type HostResponse =
   | { id: string; ok: true; type: "status"; installed: true; workflowVersion: string }
   | { id: string; ok: true; type: "health"; health: HostHealth }
   | { id: string; ok: true; type: "progress"; progress: HostProgress }
-  | { id: string; ok: true; type: "partialResult"; result: LearningSubtitleResult; completedBatches: number; totalBatches: number }
+  | { id: string; ok: true; type: "partialResult"; delta?: true; result: LearningSubtitleResult; completedBatches: number; totalBatches: number }
   | {
       id: string;
       ok: true;

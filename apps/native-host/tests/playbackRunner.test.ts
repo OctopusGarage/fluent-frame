@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { parseSrt } from "@fluent-frame/shared";
 import { formatCue } from "../src/agentBatcher.js";
 import { scheduleCaptions } from "../src/playbackRunner.js";
@@ -160,5 +160,46 @@ it("keeps learning explanations visible across concurrent previews and later qui
     expect(result.result.subtitles[0]?.phraseIds).toEqual(["p-1-0"]);
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("shrinks slow learning windows while keeping both workers available", async () => {
+  const sizes: number[] = [];
+  vi.useFakeTimers();
+  try {
+    const job = scheduleCaptions(
+      async (text) => {
+        const batch = parseSrt(text);
+        sizes.push(batch.length);
+        await new Promise((resolve) => setTimeout(resolve, 75000));
+        return expandLearning(
+          {
+            items: batch.map(({ id }) => ({
+              id,
+              zh: "早上好",
+              phrases: [
+                {
+                  phrase: "Good morning",
+                  meaningZh: "早上好",
+                  explanationEn: "A morning greeting",
+                  difficulty: "basic",
+                },
+              ],
+            })),
+          },
+          text,
+        );
+      },
+      undefined,
+      2,
+      false,
+    )(srt);
+    await vi.advanceTimersByTimeAsync(75000);
+    expect(sizes).toEqual([20, 20, 12, 12]);
+    await vi.runAllTimersAsync();
+    expect((await job).subtitles).toHaveLength(80);
+    expect(sizes).toEqual([20, 20, 12, 12, 8, 8]);
+  } finally {
+    vi.useRealTimers();
   }
 });

@@ -1,3 +1,4 @@
+import { applyCaptionUpdate } from "@fluent-frame/shared/dist/captionUpdates.js";
 import type { HostResponse, LearningSubtitleResult } from "@fluent-frame/shared";
 import { isExtensionContextInvalidated } from "./chromeRuntimeErrors.js";
 
@@ -109,8 +110,23 @@ export function createRuntimeLearningGenerationClient(
       if (runtime.connect) {
         try {
           const port = runtime.connect({ name: "fluent-frame-process-video" });
+          let snapshot: LearningSubtitleResult | undefined;
           port.onMessage.addListener((message: unknown) => {
-            handleResponse(videoId, message as HostResponse | undefined, handlers);
+            const frame = message as HostResponse | undefined;
+            if (frame?.type === "partialResult" && frame.result.videoId === videoId) {
+              try {
+                snapshot = applyCaptionUpdate(snapshot, frame);
+              } catch {
+                handlers.onError("Subtitle stream out of sync. Start again.");
+                return;
+              }
+              handlers.onPartialResult(snapshot, {
+                completedBatches: frame.completedBatches,
+                totalBatches: frame.totalBatches,
+              });
+              return;
+            }
+            handleResponse(videoId, frame, handlers);
           });
           const position = () => Math.round((doc?.querySelector("video")?.currentTime ?? 0) * 1000);
           let last = position();
@@ -134,7 +150,11 @@ export function createRuntimeLearningGenerationClient(
             detach();
             handlers.onDisconnect();
           });
-          port.postMessage({ type: "processCurrentVideoStream", videoId, ...(doc ? { positionMs: position() } : {}) });
+          port.postMessage({
+            type: "processCurrentVideoStream",
+            videoId,
+            ...(doc ? { positionMs: position(), captionUpdates: true } : {}),
+          });
           doc?.addEventListener("seeked", seek, true);
           doc?.addEventListener("timeupdate", tick, true);
           return {

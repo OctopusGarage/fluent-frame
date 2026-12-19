@@ -2,7 +2,8 @@
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type HostResponse } from "@fluent-frame/shared";
+import { captionEncoder } from "@fluent-frame/shared/dist/captionUpdates.js";
+import type { HostResponse } from "@fluent-frame/shared";
 import { loadHostConfig } from "./config.js";
 import { handleRequest } from "./hostRouter.js";
 import { NativeFrameReader, readFrame, writeNativeMessage } from "./nativeMessaging.js";
@@ -18,7 +19,12 @@ async function main(): Promise<void> {
     return;
   }
   const reader = new NativeFrameReader(process.stdin);
-  const input = (await readFrame(reader)) as { request?: { stream?: boolean }; stream?: boolean; positionMs?: number };
+  const input = (await readFrame(reader)) as {
+    request?: { stream?: boolean };
+    stream?: boolean;
+    positionMs?: number;
+    captionUpdates?: boolean;
+  };
   const controller = new AbortController();
   const playback = { positionMs: 0, cancelled: false, signal: controller.signal };
   const stream = input?.request?.stream || input?.stream;
@@ -41,7 +47,13 @@ async function main(): Promise<void> {
       /* one-shot callers may close stdin after sending a request */
     });
   }
+  const encode = input?.captionUpdates === true && stream ? captionEncoder() : undefined;
   function publish(response: HostResponse) {
+    if (encode && response.type === "partialResult") {
+      const update = encode(response);
+      if (!update) return;
+      response = update;
+    }
     if (stream && (response.type === "partialResult" || response.type === "result")) {
       const body = JSON.stringify(response);
       if (Buffer.byteLength(body) > 950000) {

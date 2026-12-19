@@ -29,6 +29,7 @@
     "e2e:live": "pnpm build && FF_LIVE_YOUTUBE=1 playwright test e2e/live-youtube.spec.ts",
     "eval:ui": "pnpm build && FF_UI_EVAL=after playwright test e2e/extension.spec.ts",
     "eval:all": "pnpm eval:ai && node scripts/playback-eval.mjs && pnpm eval:ui",
+    "eval:lesson": "pnpm --filter @fluent-frame/native-host... build && node scripts/evals/lesson.mjs",
     "eval:ai": "pnpm --filter @fluent-frame/shared build && pnpm --filter @fluent-frame/native-host build && node scripts/ai-eval.mjs",
     "audit": "pnpm audit --audit-level high",
     "verify:local": "scripts/verify-local.sh",

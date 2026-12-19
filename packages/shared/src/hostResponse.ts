@@ -205,6 +205,7 @@ export function parseHostResponse(expectedId: string, response: unknown): HostRe
       id: expectedId,
       ok: true,
       type: "partialResult",
+      ...(response.delta === true ? { delta: true as const }:{}),
       result: response.result,
       completedBatches: parseRequiredNonNegativeNumber(response.completedBatches, "Invalid native host response"),
       totalBatches: parseRequiredNonNegativeNumber(response.totalBatches, "Invalid native host response"),

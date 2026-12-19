@@ -64,6 +64,7 @@ export function registerStreamingPortListener(runtime: StreamingRuntime): void {
           },
         },
         typeof message.positionMs === "number" ? message.positionMs : undefined,
+        message.captionUpdates === true,
       );
     });
 

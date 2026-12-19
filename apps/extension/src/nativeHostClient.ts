@@ -125,13 +125,15 @@ export function streamNativeRequest(
   request: HostRequest,
   sink: NativeStreamSink,
   positionMs?: number,
+  captionUpdates = false,
 ): { disconnect(): void; seek?(positionMs: number): void } {
-  if (typeof chrome === "undefined" || !chrome.storage?.local) return openStream(runtime, request, sink, positionMs);
+  if (typeof chrome === "undefined" || !chrome.storage?.local)
+    return openStream(runtime, request, sink, positionMs, captionUpdates);
   let cancelled = false;
   let stream: { disconnect(): void; seek?(positionMs: number): void } | undefined;
   void configuredRequest(request).then(
     (configured) => {
-      if (!cancelled) stream = openStream(runtime, configured, sink, positionMs);
+      if (!cancelled) stream = openStream(runtime, configured, sink, positionMs, captionUpdates);
     },
     (error) => {
       if (!cancelled)
@@ -150,7 +152,13 @@ export function streamNativeRequest(
   };
 }
 
-function openStream(runtime: NativeClientRuntime, request: NativeRequest, sink: NativeStreamSink, positionMs?: number) {
+function openStream(
+  runtime: NativeClientRuntime,
+  request: NativeRequest,
+  sink: NativeStreamSink,
+  positionMs?: number,
+  captionUpdates = false,
+) {
   if (!runtime.connectNative) {
     sink.onMessage(createErrorResponse(request.id, "NATIVE_HOST_UNAVAILABLE", "Native host streaming is unavailable"));
     return { disconnect() {} };
@@ -201,7 +209,11 @@ function openStream(runtime: NativeClientRuntime, request: NativeRequest, sink: 
     }
   });
   try {
-    nativePort.postMessage(positionMs === undefined ? request : { ...request, positionMs });
+    nativePort.postMessage(
+      positionMs === undefined
+        ? request
+        : { ...request, positionMs, ...(captionUpdates ? { captionUpdates: true } : {}) },
+    );
   } catch (error) {
     terminalResponseReceived = true;
     sink.onMessage(
