@@ -456,7 +456,7 @@
       #providers #pack-status:not(:empty) {max-height:36px;overflow:auto}
       body[data-layered] footer button {min-height:28px;padding-block:3px}
       #import-links {margin-block:14px}
-      #import-links textarea {width:100%;background:#191f29;color:inherit;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line)}
+      #playlist textarea, #import-links textarea {width:100%;background:#191f29;color:inherit;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line)}
       #saved-hint {color:var(--muted);font-size:12px}
       .collection .subtitle-library-item {display:flex;flex-wrap:wrap}
       .collection #saved-list a {min-width:160px}
@@ -469,6 +469,17 @@
         .collection #study-search {flex-basis:100%}
         .collection .study-entry textarea{min-width:0;width:100%;box-sizing:border-box}
       }
+      #study-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:8px;margin:16px 0}
+      #study-stats div{padding:12px;background:#1b2330;border-radius:10px}
+      #study-stats strong{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+      #study-stats small{color:var(--muted);font-size:12px}
+      #study-stats div:nth-child(3) strong{color:var(--accent)}
+      .collection details{margin-block:14px}
+      .collection details p,#playlist-state,#transfer-state{color:var(--muted);font-size:13px;line-height:1.6}
+      #playlist-url{flex:1 1 185px}
+      #playlist-items{max-height:190px;overflow:auto;overflow-wrap:anywhere;padding-left:20px}
+      #playlist-items:empty{display:none}
+      #playlist-state:not(:empty),#transfer-state:not(:empty){margin-top:10px}
     </style>
   </head>
   <body>
@@ -579,10 +590,17 @@
         <button id="jobs-view" hidden aria-pressed="false">Queue</button>
       </div>
       <section id="study-card" hidden>
+        <div id="study-stats">
+          <div><strong>0</strong><small>Unique phrases</small></div>
+          <div><strong>0</strong><small>Mastered cards</small></div>
+          <div><strong>0</strong><small>Due now</small></div>
+          <div><strong>0</strong><small>Reviewed today</small></div>
+        </div>
         <div class="row">
           <input id="study-search" type="search" aria-label="Find a phrase or sentence" placeholder="Find a phrase or sentence" />
           <select id="study-filter" aria-label="Study records">
             <option value="all">All phrases</option><option value="review">Needs review</option><option value="known">Known</option>
+            <option value="today">Reviewed today</option><option value="repeated">Across videos</option>
           </select>
         </div>
         <div id="study-message" role="status"></div>
@@ -601,6 +619,31 @@
           <summary>Import links</summary>
           <textarea rows="4" aria-label="One YouTube link per line" placeholder="One YouTube link per line"></textarea>
           <button>Save links</button>
+        </details>
+        <details id="playlist" hidden>
+          <summary>Import a playlist</summary>
+          <p>The local helper reads up to 500 public video titles from YouTube. No videos are downloaded.</p>
+          <div class="row"><textarea rows="3" id="playlist-url" aria-label="YouTube playlist" placeholder="YouTube playlist"></textarea><button id="preview-playlist">Preview</button></div>
+          <div id="playlist-state" role="status"></div>
+          <ul id="playlist-items"></ul>
+          <button id="save-playlist" hidden>Save new videos</button>
+        </details>
+        <details id="library-transfer" hidden>
+          <summary>Backup &amp; transfer</summary>
+          <p>Includes saved links, positions, local study cards and reflections. Native notes and model settings stay on this device. Imports add missing items only.</p>
+          <div class="row">
+            <button id="file-write">Download backup</button>
+            <button id="file-read">Import file</button>
+            <input type="file" hidden accept=".json,application/json" aria-label="Import file" />
+          </div>
+          <p>Optional Chrome Sync uses your browser account. Save here, then import on another synced device.</p>
+          <div class="row">
+            <button id="sync-write">Save to Chrome Sync</button>
+            <button id="sync-read">Import from Chrome Sync</button>
+            <button id="sync-clear">Delete synced backup</button>
+          </div>
+          <div id="transfer-state" role="status"></div>
+          <div class="row"><button id="confirm-transfer" hidden>Confirm</button><button id="cancel-transfer" hidden>Cancel</button></div>
         </details>
         <div id="saved-hint" hidden>Saved videos are links. Removing them keeps notes and subtitles.</div>
         <div id="save-status" role="status"></div>

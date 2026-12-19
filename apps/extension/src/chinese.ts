@@ -1,5 +1,38 @@
 // Only FluentFrame interface copy belongs here. Subtitle and saved content stay in their original language.
 const labels: Record<string, string> = {
+  "Unique phrases":"不同短语",
+  "Mastered cards":"已掌握卡片",
+  "Due now":"当前待复习",
+  "Reviewed today":"今日已复习",
+  "Last reviewed":"上次复习",
+  "Across videos":"跨视频表达",
+  "Import a playlist":"导入播放列表",
+  "The local helper reads up to 500 public video titles from YouTube. No videos are downloaded.":"本机助手从 YouTube 读取最多 500 条公开视频标题，不下载视频。",
+  "YouTube playlist":"YouTube 播放列表链接",
+  Preview:"预览",
+  "Save new videos":"收藏新视频",
+  "Paste a YouTube playlist link.":"请粘贴 YouTube 播放列表链接。",
+  "Reading playlist…":"正在读取播放列表…",
+  "Playlist import needs the updated local helper.":"导入播放列表需要安装或更新本机助手。",
+  "Cannot read playlist. Check the public link and yt-dlp.":"无法读取播放列表，请检查公开链接和 yt-dlp。",
+  "Backup & transfer":"备份与跨设备传输",
+  "Includes saved links, positions, local study cards and reflections. Native notes and model settings stay on this device. Imports add missing items only.":"包含收藏链接、播放位置、本地学习卡片和心得。助手笔记与模型设置留在本机。导入只补充缺少的项目。",
+  "Download backup":"下载备份",
+  "Import file":"从文件导入",
+  "Optional Chrome Sync uses your browser account. Save here, then import on another synced device.":"可选用浏览器账号的 Chrome 同步服务。在此保存后，请在已开启同步的另一台设备上导入。",
+  "Save to Chrome Sync":"存入 Chrome 同步空间",
+  "Import from Chrome Sync":"从 Chrome 同步空间导入",
+  "Delete synced backup":"删除同步备份",
+  "Too large for Chrome Sync. Use a file.":"数据超出 Chrome 同步容量，请改用文件。",
+  "Transfer failed. Check the backup or Chrome Sync.":"传输失败，请检查备份文件或 Chrome 同步状态。",
+  "Nothing new to import.":"没有需要导入的新项目。",
+  "Import complete.":"已完成导入。",
+  "Replace the Chrome Sync backup with this device’s library?":"用本机数据替换 Chrome 同步空间中的备份？",
+  "Nothing to back up.":"没有可备份的数据。",
+  "Saved to Chrome Sync storage.":"已写入 Chrome 同步存储。",
+  "Delete the Chrome Sync backup? Local data will stay.":"删除 Chrome 同步备份？本机数据会保留。",
+  "Backup removed.":"备份已删除。",
+  Confirm:"确认",
   "Translation task": "翻译任务",
   Live: "实时翻译",
   "Full video": "整段翻译",
@@ -308,6 +341,9 @@ function time(value: string) {
 }
 
 export function chinese(text: string): string {
+  if (/^(First 500 items only\. )?New videos · \d+$/.test(text))
+    return text.replace("First 500 items only. ","仅预览前 500 条。").replace("New videos","新增视频");
+  if (/^New library items · \d+$/.test(text)) return text.replace("New library items","待导入项目");
   if (Object.hasOwn(labels, text)) return labels[text]!;
   if (text.startsWith("English → ")) return text.replace("English → ", "英语 → ");
   if (text.startsWith("Remove ") && text.endsWith(" from Library")) return "从视频库移除「" + text.slice(7, -13) + "」";

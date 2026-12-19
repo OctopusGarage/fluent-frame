@@ -1,3 +1,5 @@
+import {bindLibraryTransfer} from "./libraryTransfer.js";
+import { bindPlaylistImport } from "./playlistImport.js";
 import { bindStudyLibrary } from "./studyLibrary.js";
 import { bindSavedVideos } from "./savedVideos.js";
 import { bindProviders } from "./providerForm.js";
@@ -133,6 +135,8 @@ void bindProviders(setStatus)
     if (location.hash === "#library") {
       document.querySelector<HTMLButtonElement>('[aria-controls="library"]')!.click();
       document.body.classList.add("collection");
+      bindLibraryTransfer();
+      bindPlaylistImport();
       const study = bindStudyLibrary();
       const field = (id: string) => document.getElementById(id)!;
       field("library-views").hidden = false;

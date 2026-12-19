@@ -57,7 +57,9 @@ process.stdin.on("data", (chunk) => {
     updatedAt: "2026-07-21T00:00:00.000Z",
     error: "yt-dlp did not produce an SRT caption file"
   };
-  const response = request.type === "healthCheck" ? {
+  const response = request.type === "listPlaylist" ? {
+    id:request.id,ok:true,type:"playlist",truncated:false,videos:[{videoId:"studyvideos",title:"English in context · Episode 1"}]
+  } : request.type === "healthCheck" ? {
     id: request.id, ok:true, type:"health", health:{
       agent:"codex",version:"test",workflowVersion:"e2e",cacheDir:"cache",notesFile:"notes.json",
       remoteCache:{enabled:false},ytDlpPath:"yt-dlp",codexPath:"codex",checks:{ytDlp:true,codex:true,claude:false}
@@ -362,6 +364,24 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await page.locator("#study-filter").selectOption("known");
     await expect(page.locator(".study-entry")).toHaveCount(1);
     await page.locator("#study-export").click();
+    await expect(page.locator("#study-stats strong").first()).toHaveText("1");
+    await page.locator("#saved-view").click();
+    await page.locator("#playlist summary").click();
+    await page.locator("#playlist-url").fill("https://www.youtube.com/playlist?list=PL123456789");
+    await page.locator("#preview-playlist").click();
+    await expect(page.locator("#playlist-items li")).toHaveCount(1);
+    await evaluateSurface(page,"library-playlist","body");
+    await page.locator("#save-playlist").click();
+    await expect(page.locator("#saved-list")).toContainText("English in context");
+    await page.locator("#playlist summary").click();
+    await page.locator("#library-transfer summary").click();
+    await page.locator("#sync-write").click();
+    await expect(page.locator("#confirm-transfer")).toBeVisible();
+    await evaluateSurface(page,"library-transfer","body");
+    await page.locator("#cancel-transfer").click();
+    await expect(page.locator("#confirm-transfer")).toBeHidden();
+    await page.locator("#saved-list article").filter({hasText:"English in context"}).getByRole("button",{name:"Remove"}).click();
+    await expect(page.locator("#saved-list article")).toHaveCount(1);
     await page.goto(`chrome-extension://${extensionId}/popup.html`);
     await page.reload();
     await expect(page.getByRole("button", { name: "Generate learning subtitles" })).toBeVisible();

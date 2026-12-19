@@ -5,6 +5,7 @@ import {
   createGetPersonalNotesRequest,
   createGetQueueRequest,
   createHealthCheckRequest,
+  createListPlaylistRequest,
   createListCachedVideosRequest,
   createMarkCachedVideoWatchedRequest,
   createProcessVideoRequest,
@@ -32,6 +33,7 @@ export type NativeMessageRuntime = NativeClientRuntime & {
 type BackgroundMessage = Record<string, unknown>;
 type NativeBackgroundMessage =
   | { type: "getQueue" }
+  | { type: "listPlaylist"; playlistId: unknown }
   | { type: "listCachedVideos" }
   | { type: "markCachedVideoWatched"; videoId: unknown; captionLanguage?: unknown; title?: unknown }
   | { type: "enqueueVideo"; videoId: unknown; url?: unknown; title?: unknown }
@@ -82,6 +84,8 @@ const nativeMessageHandlers = {
   getQueue: (runtime, _message, sendResponse) => {
     return forwardNativeRequest(runtime, createGetQueueRequest(), sendResponse);
   },
+  listPlaylist: (runtime, message, sendResponse) =>
+    forwardCreatedNativeRequest(runtime, () => createListPlaylistRequest(message.playlistId), sendResponse),
   listCachedVideos: (runtime, _message, sendResponse) => {
     return forwardNativeRequest(runtime, createListCachedVideosRequest(), sendResponse);
   },

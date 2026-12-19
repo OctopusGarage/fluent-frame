@@ -129,18 +129,20 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
         if (done) mastered.add(key);
         else mastered.delete(key);
         if (!storage?.local) return;
-        const save = done
-          ? storage.local.set({
-              [key]: {
-                videoId,
-                phrase: phrase.phrase,
-                meaningZh: phrase.meaningZh,
-                startMs: cue?.startMs ?? 0,
-                sentenceEnglish: cue?.english ?? "",
-                savedAt: new Date().toISOString(),
-              },
-            })
-          : storage.local.remove(key);
+        const entry = {
+          videoId, phrase:phrase.phrase,meaningZh:phrase.meaningZh,startMs:cue?.startMs ?? 0,
+          sentenceEnglish:cue?.english ?? "",savedAt:new Date().toISOString()
+        };
+        const suffix = key.slice("mastered:".length);
+        const save = (async () => {
+          await storage.local.set({
+            ["study:"+suffix]:entry,
+            ["reviewed:"+suffix]:Date.now(),
+            ["due:"+suffix]:0,
+            ...(done ? {[key]:entry}:{}),
+          });
+          if (!done) await storage.local.remove(key);
+        })();
         void save.catch(() => {
           if (result?.videoId !== videoId) return;
           if (done) mastered.delete(key);

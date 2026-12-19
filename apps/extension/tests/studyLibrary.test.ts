@@ -67,3 +67,28 @@ it("escapes spreadsheet formulas, quotes and line breaks", () => {
   expect(exportRows(rows, "tsv")).toContain("\t");
   expect(exportRows(rows, "md")).toContain("a b");
 });
+it("keeps reflections after removing mastery offline and groups repeated phrases across videos", async () => {
+  const suffix = 'abcdefghijk:["all-action","精彩"]';
+  data["mastered:" + suffix] = entry;
+  data["reflection:" + suffix] = "Keep me";
+  data['study:01234567890:["all-action","精彩"]'] = { ...entry, videoId: "01234567890" };
+  chrome.runtime.sendMessage = vi.fn().mockRejectedValue(Error("offline"));
+  const open = bindStudyLibrary();
+  await open();
+  const remove = Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Remove mastery")!;
+  remove.click();
+  await vi.waitFor(() => expect(data["mastered:" + suffix]).toBeUndefined());
+  await open();
+  field("study-filter").value = "repeated";
+  field("study-filter").dispatchEvent(new Event("change"));
+  expect(document.querySelectorAll(".study-entry")).toHaveLength(2);
+  expect(
+    Array.from(document.querySelectorAll(".study-entry textarea"), (e) => (e as HTMLTextAreaElement).value),
+  ).toContain("Keep me");
+  expect(Array.from(document.querySelectorAll("#study-stats strong"), (s) => s.textContent)).toEqual([
+    "1",
+    "0",
+    "2",
+    "1",
+  ]);
+});

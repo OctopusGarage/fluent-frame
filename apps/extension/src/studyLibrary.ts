@@ -31,17 +31,39 @@ export function bindStudyLibrary() {
   let missing = false;
   let limit = 30;
   let revision = 0;
+  const stats = document.getElementById("study-stats")!;
+  const repeated = (entry: Entry) => entry.phrase.trim().toLowerCase();
   function render() {
+    const now = Date.now();
+    const day = new Date(now).setHours(0, 0, 0, 0);
+    const byPhrase = new Map<string, Set<string>>();
+    let knownCount = 0,
+      dueCount = 0,
+      today = 0;
+    for (const entry of records) {
+      const key = identity(entry);
+      if (local["mastered:" + key]) knownCount++;
+      else if (Number(local["due:" + key] ?? 0) <= now) dueCount++;
+      if (Number(local["reviewed:" + key]) >= day) today++;
+      const group = byPhrase.get(repeated(entry)) ?? new Set<string>();
+      group.add(entry.videoId);
+      byPhrase.set(repeated(entry), group);
+    }
+    const totals = [byPhrase.size, knownCount, dueCount, today];
+    stats.querySelectorAll("strong").forEach((node, index) => (node.textContent = String(totals[index])));
     const query = input.value.toLowerCase().trim();
     const selected = records.filter((entry) => {
       const key = identity(entry);
       const known = Boolean(local["mastered:" + key]);
+      if (filter.value === "repeated" && (byPhrase.get(repeated(entry))?.size ?? 0) < 2) return false;
+      if (filter.value === "today" && !(Number(local["reviewed:" + key]) >= day)) return false;
       if (filter.value === "known" && !known) return false;
       if (filter.value === "review" && (known || Number(local["due:" + key] ?? 0) > Date.now())) return false;
       return [entry.phrase, entry.meaningZh, entry.sentenceEnglish, entry.videoId, local["reflection:" + key]].some(
         (value) => typeof value === "string" && value.toLowerCase().includes(query),
       );
     });
+    if (filter.value === "repeated") selected.sort((a, b) => repeated(a).localeCompare(repeated(b)));
     message.textContent = missing
       ? "Notes unavailable. Check the local helper."
       : !records.length
@@ -82,6 +104,21 @@ export function bindStudyLibrary() {
         jump.target = "_blank";
         jump.rel = "noopener";
         jump.textContent = "Back to sentence";
+        const origin = document.createElement("p");
+        const video = local["savedVideo:" + entry.videoId] as { title?: string } | undefined;
+        const position = Math.floor(entry.startMs / 1000);
+        origin.textContent =
+          (video?.title || entry.videoId) +
+          " · " +
+          Math.floor(position / 60) +
+          ":" +
+          String(position % 60).padStart(2, "0");
+        const reviewed = Number(local["reviewed:" + key]);
+        if (Number.isFinite(reviewed) && reviewed > 0) {
+          const last = document.createElement("small");
+          last.textContent = "Last reviewed";
+          origin.append(" · ", last, " " + new Date(reviewed).toLocaleDateString());
+        }
         const reflection = document.createElement("textarea");
         reflection.maxLength = 4000;
         reflection.value = drafts.get(key) ?? String(local["reflection:" + key] ?? "");
@@ -103,9 +140,12 @@ export function bindStudyLibrary() {
         const update = async (field: string, value: unknown, text: string) => {
           const id = field + ":" + key;
           try {
-            if (value) await chrome.storage.local.set({ [id]: value });
-            else await chrome.storage.local.remove(id);
-            local[id] = value;
+            const extra: Record<string, unknown> = { ["study:" + key]: entry };
+            if (field !== "reflection") extra["reviewed:" + key] = Date.now();
+            if (field === "mastered") extra["due:" + key] = 0;
+            await chrome.storage.local.set({ ...extra, ...(value ? { [id]: value } : {}) });
+            if (!value) await chrome.storage.local.remove(id);
+            Object.assign(local, extra, { [id]: value });
             if (field !== "reflection") render();
             else if (drafts.get(key)?.trim() === value) drafts.delete(key);
             message.textContent = text;
@@ -117,7 +157,7 @@ export function bindStudyLibrary() {
         known.onclick = () => void update("mastered", done ? null : entry, "");
         later.onclick = () => void update("due", Date.now() + 86400000, "Review scheduled.");
         actions.append(save, known, later);
-        card.append(title, sentence);
+        card.append(title, origin, sentence);
         if (filter.value === "review") {
           const show = document.createElement("button");
           show.textContent = "Show answer";
@@ -164,7 +204,11 @@ export function bindStudyLibrary() {
           !Number.isFinite(entry.startMs)
         )
           continue;
-        if (key.startsWith("mastered:") && entry?.phrase && entry?.meaningZh && key === "mastered:" + identity(entry))
+        if (
+          entry.phrase &&
+          entry.meaningZh &&
+          (key === "mastered:" + identity(entry) || key === "study:" + identity(entry))
+        )
           entries.set(identity(entry), entry);
       }
       if (!missing) for (const note of response.notes) entries.set(identity(note), note);

@@ -1,6 +1,7 @@
 import { WORKFLOW_VERSION, type HostRequest, type HostResponse } from "@fluent-frame/shared";
 import { createCacheRequestHandler } from "./cacheRequestHandler.js";
 import type { HostConfig } from "./config.js";
+import { listPlaylist } from "./playlist.js";
 import { buildHealth } from "./hostHealth.js";
 import { createNotesRequestHandler } from "./notesRequestHandler.js";
 import { handleProcessVideoRequest } from "./processVideoRequestHandler.js";
@@ -64,6 +65,7 @@ const requestHandlers = {
     return { id: request.id, ok: true, type: "health", health: await buildHealth(config) };
   },
   getCachedVideo: handleCacheRequest,
+  listPlaylist: (request,{config}) => listPlaylist(request,config.ytDlpPath),
   listCachedVideos: handleCacheRequest,
   markCachedVideoWatched: handleCacheRequest,
   getPersonalNotes: handleNotesRequest,

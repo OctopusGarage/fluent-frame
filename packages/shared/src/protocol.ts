@@ -127,6 +127,7 @@ export type HostProgress = {
 export type HostRequest =
   | { id: string; type: "getStatus" }
   | { id: string; type: "healthCheck" }
+  | { id: string; type: "listPlaylist"; playlistId: string }
   | { id: string; type: "listCachedVideos" }
   | { id: string; type: "getCachedVideo"; videoId: string; captionLanguage: string }
   | { id: string; type: "markCachedVideoWatched"; videoId: string; captionLanguage: string; title?: string }
@@ -156,6 +157,7 @@ export type HostResponse =
     }
   | { id: string; ok: true; type: "personalNotes"; notes: PersonalNote[] }
   | { id: string; ok: true; type: "personalNotesSaved" }
+  | { id: string; ok: true; type: "playlist"; videos: {videoId:string; title:string}[]; truncated:boolean }
   | { id: string; ok: true; type: "cachedVideos"; videos: CachedVideoSummary[] }
   | { id: string; ok: true; type: "cachedVideoWatched" }
   | { id: string; ok: true; type: "queue"; queue: QueueState }
@@ -202,6 +204,11 @@ export function parseHostRequest(value: unknown): HostRequest {
   }
   if (raw.type === "getQueue") {
     return { id, type: "getQueue" };
+  }
+  if (raw.type === "listPlaylist") {
+    if (typeof raw.playlistId !== "string" || !/^[a-zA-Z0-9_-]{10,100}$/.test(raw.playlistId))
+      throw Error("Invalid YouTube playlist");
+    return { id, type:"listPlaylist", playlistId:raw.playlistId };
   }
   if (raw.type === "listCachedVideos") {
     return { id, type: "listCachedVideos" };

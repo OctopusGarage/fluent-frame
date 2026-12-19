@@ -54,6 +54,11 @@ export function createGetQueueRequest(): HostRequest {
   };
 }
 
+export function createListPlaylistRequest(playlistId:unknown):HostRequest {
+  if(typeof playlistId!=="string" || !/^[a-zA-Z0-9_-]{10,100}$/.test(playlistId)) throw Error("Invalid YouTube playlist");
+  return {id:createRequestId(),type:"listPlaylist",playlistId};
+}
+
 export function createListCachedVideosRequest(): HostRequest {
   return {
     id: createRequestId(),
