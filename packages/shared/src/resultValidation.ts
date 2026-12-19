@@ -88,7 +88,7 @@ export function isValidAgentOutput(value: unknown): value is AgentOutput {
     value.subtitles.length > 0 &&
     value.subtitles.every(isValidSubtitleCue) &&
     Array.isArray(value.phrases) &&
-    value.phrases.length > 0 &&
+    (value.phrases.length > 0 || (value.translationOnly !== true && value.subtitles.every(cue => cue.chinese.trim()))) &&
     value.phrases.every(isValidPhraseExplanation) &&
     hasValidPhraseReferences(value.subtitles, value.phrases)
   );

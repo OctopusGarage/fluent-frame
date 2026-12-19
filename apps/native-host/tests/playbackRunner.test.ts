@@ -203,3 +203,19 @@ it("shrinks slow learning windows while keeping both workers available", async (
     vi.useRealTimers();
   }
 });
+
+it("handles sound-only windows locally and keeps dialogue containing sound tags", async () => {
+  const run = vi.fn(async (text: string) => expandLearning({ items: [{ id: 4, zh: "加油", phrases: [] }] }, text));
+  const input = ["[Music]", "(SCREAMING)", "♪♪", "[cheering] Go!"].map((text, i) =>
+    formatCue({ id: i + 1, startMs: i * 1000, endMs: i * 1000 + 1000, text }),
+  );
+  const schedule = scheduleCaptions(run, undefined, 2, false);
+  expect((await schedule(input.slice(0, 3).join("\n\n"))).subtitles.map((s) => s.chinese)).toEqual([
+    "[音乐]",
+    "[尖叫声]",
+    "[音乐]",
+  ]);
+  expect(run).not.toHaveBeenCalled();
+  expect((await schedule(input.join("\n\n"))).subtitles.at(-1)?.chinese).toBe("加油");
+  expect(run.mock.calls[0]?.[0]).toBe(input[3]);
+});

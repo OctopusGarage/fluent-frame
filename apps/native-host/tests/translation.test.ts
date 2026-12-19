@@ -279,3 +279,114 @@ it("runs separate model profiles concurrently and reuses quick translation after
   expect(calls.filter((x) => x === "local")).toHaveLength(1);
   expect(calls.filter((x) => x === "study")).toHaveLength(2);
 });
+
+it("recovers only invalid IDs, preserving good captions, local sounds and original timing across restarts", async () => {
+  const { scheduleCaptions } = await import("../src/playbackRunner.js");
+  dir = await mkdtemp(join(tmpdir(), "ff-recover-"));
+  const text = ["[music]", "Hello", "No", "Hello again", "Go", "[cheering]", "More"]
+    .map((line, i) => srt.replace(/^1/, String(i + 1)).replace("Hello", line))
+    .join("\n\n");
+  const requests: number[][] = [];
+  const run = async () => {
+    return processVideo(videoId, "en", {
+      cacheDir: dir,
+      cueProgress: true,
+      downloadCaptions: async () => text,
+      runAgent: scheduleCaptions(runner({ mode: "learn" }), { positionMs: 0 }, 1, false),
+    });
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_, opts) => {
+      const prompt = JSON.parse(opts.body).messages[0].content;
+      expect(prompt).not.toMatch(/\[music\]|\[cheering\]/);
+      const ids = Array.from(String(prompt).matchAll(/^(\d+)\n00:/gm), (m) => Number(m[1]));
+      requests.push(ids);
+      const items = [...ids]
+        .reverse()
+        .map((id) => ({ id: String(id), en: "", zh: id === 3 && requests.length <= 2 ? "" : "你好", phrases: [] }));
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ items }) } }] });
+    }),
+  );
+  const partial = await run();
+  expect(partial.mode).toBe("partialFallback");
+  expect(partial.fallbackReason).toBe("Learning captions pending: 1/7");
+  expect(partial.result.subtitles.map((s) => s.chinese)).toEqual([
+    "[音乐]",
+    "你好",
+    "",
+    "你好",
+    "你好",
+    "[欢呼声]",
+    "你好",
+  ]);
+  expect(requests).toEqual([[2, 3, 4, 5], [3], [7]]);
+  const final = await run();
+  expect(final.mode).toBe("generated");
+  expect(final.result.subtitles[2]).toMatchObject({ id: 3, english: "No", chinese: "你好", startMs: 1100 });
+  expect(requests).toEqual([[2, 3, 4, 5], [3], [7], [3]]);
+  expect((await run()).cacheHit).toBe(true);
+  expect(requests).toHaveLength(4);
+});
+
+it("keeps validated rows when a targeted retry hits an HTTP error", async () => {
+  const { scheduleCaptions } = await import("../src/playbackRunner.js");
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        choices: [{ message: { content: JSON.stringify({ items: [{ id: 1, zh: "你好", phrases: [] }] }) } }],
+      }),
+    )
+    .mockResolvedValueOnce(new Response("", { status: 403 }));
+  vi.stubGlobal("fetch", fetch);
+  const saved: number[] = [];
+  await expect(
+    scheduleCaptions(
+      runner({ mode: "learn" }),
+      { positionMs: 0 },
+      1,
+      false,
+    )(srt + "\n\n" + srt.replace(/^1/, "2"), {
+      onBatch({ output }) {
+        saved.push(...output.subtitles.map((c) => c.id));
+      },
+    }),
+  ).rejects.toThrow("403");
+  expect(saved).toEqual([1]);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("continues an SSE stream past a duplicate ID and retries just the ambiguous cue", async () => {
+  const config = scopeTranslation(
+    { ...base, models: { default: { ...base.models.default, stream: true } } },
+    { ...selection, mode: "learn" },
+  );
+  const wire = (ids: number[]) =>
+    new Response(
+      "data: " +
+        JSON.stringify({
+          choices: [
+            { delta: { content: JSON.stringify({ items: ids.map((id) => ({ id, zh: "你好", phrases: [] })) }) } },
+          ],
+        }) +
+        "\n\n",
+      { headers: { "Content-Type": "text/event-stream" } },
+    );
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(wire([1, 1, 2, 3, 4]))
+    .mockResolvedValueOnce(wire([1]));
+  vi.stubGlobal("fetch", fetch);
+  const seen: number[][] = [];
+  const input = [1, 2, 3, 4].map((id) => srt.replace(/^1/, String(id))).join("\n\n");
+  const output = await createTranslationRunner(config, config.translation!)(input, {
+    onPreview({ output }) {
+      seen.push(output.subtitles.map((s) => s.id));
+    },
+  });
+  expect(seen).toContainEqual([2]);
+  expect(output.subtitles.map((c) => c.id)).toEqual([1, 2, 3, 4]);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(fetch.mock.calls[1]![1].body).messages[0].content).not.toContain("2\n00:");
+});

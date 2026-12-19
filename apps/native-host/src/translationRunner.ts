@@ -1,13 +1,13 @@
 import { readChatStream } from "./chatStream.js";
 import { setTimeout as delay } from "node:timers/promises";
-import { expandLearning } from "./compactLearning.js";
+import { expandLearning, collectLearning } from "./compactLearning.js";
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { parseSrt, assertAgentOutput, type AgentOutput } from "@fluent-frame/shared";
 import { createConfiguredRunner, existingPromptPath, type AgentRunner } from "./agentRunner.js";
-import { formatCue, createBatchedAgentRunner, prepareCaptionBatches } from "./agentBatcher.js";
+import { createBatchedAgentRunner, prepareCaptionBatches } from "./agentBatcher.js";
 import type { HostConfig } from "./config.js";
 import type { TranslationScope, ModelProfile } from "./translationConfig.js";
 
@@ -184,8 +184,9 @@ export function createTranslationRunner(config: HostConfig, scope: TranslationSc
               model.stream && options.onPreview
                 ? async (items: unknown[]) => {
                     if (items.length >= cues.length) return;
-                    const output = expandLearning({ items }, cues.slice(0, items.length).map(formatCue).join("\n\n"));
-                    await options.onPreview?.({ output, completedBatches: items.length, totalBatches: cues.length });
+                    const {result:output} = collectLearning(items, cues);
+                    if (!output.subtitles.length) return;
+                    await options.onPreview?.({ output, completedBatches: output.subtitles.length, totalBatches: cues.length });
                   }
                 : undefined;
             const output = expandLearning(await chat(model, prompt, config.playback?.signal, stream), captionText);

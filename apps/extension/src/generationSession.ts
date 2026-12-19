@@ -123,8 +123,12 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     cancel();
     record(videoId, startedMs, "failed");
     const detail = meta.fallbackReason ? `: ${meta.fallbackReason}` : "";
-    const message =
-      meta.mode === "sourceFallback" ? `Source subtitles only${detail}` : `Partial subtitles saved${detail}`;
+    const pending = /^Learning captions pending: (\d+)\/(\d+)$/.exec(meta.fallbackReason ?? "");
+    const message = pending
+      ? `Study notes · ${Number(pending[2]) - Number(pending[1])}/${pending[2]} ready. Generate again to retry ${pending[1]}.`
+      : meta.mode === "sourceFallback"
+        ? `Source subtitles only${detail}`
+        : `Partial subtitles saved${detail}`;
     deps.ui.setResult(result, message);
     deps.markVideoWatched?.(result.videoId, result.sourceLanguage);
     deps.reconcilePlayerUi();

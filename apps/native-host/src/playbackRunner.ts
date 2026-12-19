@@ -1,6 +1,29 @@
+import { IncompleteLearning } from "./compactLearning.js";
 import { assertBatchOutput, parseSrt, type AgentOutput } from "@fluent-frame/shared";
 import { formatCue, mergeAgentOutputs } from "./agentBatcher.js";
 import type { AgentRunner } from "./agentTypes.js";
+
+const sounds = new Map(
+  Object.entries({
+    music: "音乐",
+    cheering: "欢呼声",
+    screaming: "尖叫声",
+    applause: "掌声",
+    laughter: "笑声",
+    clapping: "鼓掌声",
+    silence: "静默",
+    "crowd cheering": "人群欢呼声",
+    "background music": "背景音乐",
+    "♪": "音乐",
+    "♫": "音乐",
+  }),
+);
+function soundLabel(text: string) {
+  const label = text.trim().toLowerCase();
+  const key = /^(?:\[([^\]]+)\]|\(([^)]+)\)|([♪♫]+))$/.exec(label);
+  if (!key) return;
+  return sounds.get((key[1] ?? key[2] ?? "♪").trim());
+}
 
 export type Playback = { positionMs: number; cancelled?: boolean; signal?: AbortSignal };
 export function scheduleCaptions(
@@ -16,8 +39,15 @@ export function scheduleCaptions(
     const outputs: AgentOutput[] = previous && !!previous.translationOnly === plain ? [previous] : [];
     const done = new Set(outputs.flatMap((o) => o.subtitles.map((s) => s.id)));
 
-    const pending = cues.filter((c) => !done.has(c.id));
-    if (pending.length + done.size !== cues.length) throw Error("Invalid checkpoint");
+    const local: AgentOutput = { subtitles: [], phrases: [] };
+    const pending = cues.filter(({ text, ...cue }) => {
+      if (done.has(cue.id)) return false;
+      const label = !plain && soundLabel(text);
+      if (!label) return true;
+      local.subtitles.push({ ...cue, english: text, chinese: "[" + label + "]", phraseIds: [] });
+      return false;
+    });
+    if (pending.length + local.subtitles.length + done.size !== cues.length) throw Error("Invalid checkpoint");
     const totalBatches = cues.length;
     let failure: unknown;
     let commit = Promise.resolve();
@@ -33,6 +63,19 @@ export function scheduleCaptions(
       assertBatchOutput(result);
       return result;
     }
+    async function save(part: AgentOutput) {
+      commit = commit.then(async () => {
+        if (playback?.cancelled) return;
+        outputs.push(part);
+        const output = merged();
+        // Each cue is an independent checkpoint unit, including out-of-order results.
+        const completedBatches = output.subtitles.length;
+        await options.onBatch?.({ output, completedBatches, totalBatches });
+      });
+      await commit;
+    }
+    if (local.subtitles.length) await save(local);
+    let skipped = 0;
     async function worker() {
       while (pending.length && !failure && !playback?.cancelled) {
         const position = playback?.positionMs ?? 0;
@@ -57,6 +100,7 @@ export function scheduleCaptions(
         const batch = pending.splice(start, count);
         const started = Date.now();
         try {
+          let expected = batch;
           const part = await run(
             batch.map(formatCue).join("\n\n"),
             playback && options.onPreview
@@ -71,27 +115,26 @@ export function scheduleCaptions(
                   },
                 }
               : {},
-          );
+          ).catch((error: unknown) => {
+            if (plain || !(error instanceof IncompleteLearning)) throw error;
+            expected = batch.filter((c) => !error.missing.includes(c.id));
+            skipped += batch.length - expected.length;
+            if (error.failure && !(error.failure instanceof IncompleteLearning)) failure = error.failure;
+            return error.valid;
+          });
+          if (!expected.length && !part.subtitles.length) continue;
           assertBatchOutput(part);
           if (
             !!part.translationOnly !== plain ||
-            part.subtitles.length !== batch.length ||
-            part.subtitles.some((s, i) => s.id !== batch[i]?.id || !s.chinese.trim())
+            part.subtitles.length !== expected.length ||
+            part.subtitles.some((s, i) => s.id !== expected[i]?.id || !s.chinese.trim())
           )
             throw Error("Incomplete caption window");
           if (parallelLearning && count >= 8) {
             const perCueMs = (Date.now() - started) / count;
             windowSize = Math.max(8, Math.min(20, Math.floor(45000 / Math.max(1, perCueMs))));
           }
-          commit = commit.then(async () => {
-            if (playback?.cancelled) return;
-            outputs.push(part);
-            const output = merged();
-            // Each cue is an independent checkpoint unit, including out-of-order results.
-            const completedBatches = output.subtitles.length;
-            await options.onBatch?.({ output, completedBatches, totalBatches });
-          });
-          await commit;
+          await save(part);
         } catch (error) {
           failure = error || Error("Caption generation failed");
         }
@@ -100,6 +143,7 @@ export function scheduleCaptions(
     await Promise.all(Array.from({ length: concurrency }, () => worker()));
     if (failure) throw failure;
     if (playback?.cancelled) throw Error("Playback disconnected");
+    if (skipped) throw Error(`Learning captions pending: ${skipped}/${totalBatches}`);
     return merged();
   };
 }

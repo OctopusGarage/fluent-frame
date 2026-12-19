@@ -1,4 +1,21 @@
-import { assertAgentOutput, parseSrt, type AgentOutput, type PhraseExplanation } from "@fluent-frame/shared";
+import {
+  type RawSubtitleCue,
+  assertAgentOutput,
+  parseSrt,
+  isValidPhraseExplanation,
+  type AgentOutput,
+  type PhraseExplanation,
+} from "@fluent-frame/shared";
+
+export class IncompleteLearning extends Error {
+  constructor(
+    readonly valid: AgentOutput,
+    readonly missing: number[],
+    readonly failure?: unknown,
+  ) {
+    super("Missing or invalid learning captions: " + missing.join(", "));
+  }
+}
 
 export function expandLearning(value: unknown, text: string): AgentOutput {
   const items = (value as { items?: unknown })?.items;
@@ -6,28 +23,48 @@ export function expandLearning(value: unknown, text: string): AgentOutput {
     assertAgentOutput(value);
     return value;
   }
-  const source = parseSrt(text);
-  if (items.length !== source.length) throw Error("Incomplete learning response");
-  const phrases: PhraseExplanation[] = [];
-  const subtitles = source.map(({ text: original, ...cue }, i) => {
-    const item = items[i];
-    if (
-      item?.id !== cue.id ||
-      !Array.isArray(item.phrases) ||
-      !item.phrases.length ||
-      typeof item.zh !== "string" ||
-      !item.zh.trim() ||
-      (item.en !== undefined && (typeof item.en !== "string" || !item.en.trim()))
-    )
-      throw Error("Invalid learning item");
-    const phraseIds = item.phrases.map((phrase: PhraseExplanation, j: number) => {
-      const id = "p-" + cue.id + "-" + j;
-      phrases.push({ ...phrase, id, cueId: cue.id });
-      return id;
-    });
-    return { ...cue, english: item.en ?? original, chinese: item.zh, phraseIds };
-  });
-  const result = { subtitles, phrases };
+  const { result, missing } = collectLearning(items, parseSrt(text));
+  if (missing.length) throw new IncompleteLearning(result, missing);
   assertAgentOutput(result);
   return result;
+}
+
+// Streaming prefixes may contain gaps. Only the complete response authorizes a checkpoint.
+export function collectLearning(items: unknown[], source: RawSubtitleCue[]) {
+  const byId = new Map<number, Record<string, unknown> | undefined>();
+  for (const entry of items) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    const id = typeof item?.id === "string" && /^\d+$/.test(item.id) ? Number(item.id) : item?.id;
+    // Ambiguous duplicates cannot be assigned safely.
+    if (typeof id === "number" && Number.isSafeInteger(id)) byId.set(id, byId.has(id) ? undefined : item);
+  }
+  const result: AgentOutput = { subtitles: [], phrases: [] };
+  const missing: number[] = [];
+  for (const { text: original, ...cue } of source) {
+    const item = byId.get(cue.id);
+    if (typeof item?.zh !== "string" || !item.zh.trim() || !Array.isArray(item.phrases)) {
+      missing.push(cue.id);
+      continue;
+    }
+    const phrases: PhraseExplanation[] = [];
+    for (const phrase of item.phrases) {
+      const candidate = { ...phrase, id: "p-" + cue.id + "-" + phrases.length, cueId: cue.id };
+      if (
+        isValidPhraseExplanation(candidate) &&
+        candidate.phrase.trim() &&
+        candidate.meaningZh.trim() &&
+        candidate.explanationEn.trim()
+      )
+        phrases.push(candidate);
+    }
+    if (item.phrases.length && !phrases.length) {
+      missing.push(cue.id);
+      continue;
+    }
+    result.phrases.push(...phrases);
+    const english = typeof item.en === "string" && item.en.trim() ? item.en.trim() : original;
+    result.subtitles.push({ ...cue, english, chinese: item.zh.trim(), phraseIds: phrases.map((p) => p.id) });
+  }
+  return { result, missing };
 }
