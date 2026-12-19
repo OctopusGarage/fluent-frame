@@ -1,29 +1,8 @@
 import { IncompleteLearning } from "./compactLearning.js";
+import { soundLabel, withoutSoundCards } from "@fluent-frame/shared/dist/soundLabels.js";
 import { assertBatchOutput, parseSrt, type AgentOutput } from "@fluent-frame/shared";
 import { formatCue, mergeAgentOutputs } from "./agentBatcher.js";
 import type { AgentRunner } from "./agentTypes.js";
-
-const sounds = new Map(
-  Object.entries({
-    music: "音乐",
-    cheering: "欢呼声",
-    screaming: "尖叫声",
-    applause: "掌声",
-    laughter: "笑声",
-    clapping: "鼓掌声",
-    silence: "静默",
-    "crowd cheering": "人群欢呼声",
-    "background music": "背景音乐",
-    "♪": "音乐",
-    "♫": "音乐",
-  }),
-);
-function soundLabel(text: string) {
-  const label = text.trim().toLowerCase();
-  const key = /^(?:\[([^\]]+)\]|\(([^)]+)\)|([♪♫]+))$/.exec(label);
-  if (!key) return;
-  return sounds.get((key[1] ?? key[2] ?? "♪").trim());
-}
 
 export type Playback = { positionMs: number; cancelled?: boolean; signal?: AbortSignal };
 export function scheduleCaptions(
@@ -36,15 +15,16 @@ export function scheduleCaptions(
     const cues = parseSrt(text);
     if (!cues.length) throw Error("No captions");
     const previous = options.resumeFrom?.output;
-    const outputs: AgentOutput[] = previous && !!previous.translationOnly === plain ? [previous] : [];
+    const outputs: AgentOutput[] = previous && !!previous.translationOnly === plain ? [withoutSoundCards(previous)] : [];
     const done = new Set(outputs.flatMap((o) => o.subtitles.map((s) => s.id)));
 
     const local: AgentOutput = { subtitles: [], phrases: [] };
     const pending = cues.filter(({ text, ...cue }) => {
       if (done.has(cue.id)) return false;
-      const label = !plain && soundLabel(text);
+      const bareMusic = /^music$/i.test(text.trim());
+      const label = !plain && (bareMusic ? "音乐" : soundLabel(text));
       if (!label) return true;
-      local.subtitles.push({ ...cue, english: text, chinese: "[" + label + "]", phraseIds: [] });
+      local.subtitles.push({ ...cue, english: text, chinese: bareMusic ? label : "[" + label + "]", phraseIds: [] });
       return false;
     });
     if (pending.length + local.subtitles.length + done.size !== cues.length) throw Error("Invalid checkpoint");
@@ -108,7 +88,7 @@ export function scheduleCaptions(
                   async onPreview({ output }) {
                     if (playback.cancelled) return;
                     await options.onPreview?.({
-                      output,
+                      output: withoutSoundCards(output),
                       completedBatches: output.subtitles.length,
                       totalBatches,
                     });
@@ -134,7 +114,7 @@ export function scheduleCaptions(
             const perCueMs = (Date.now() - started) / count;
             windowSize = Math.max(8, Math.min(20, Math.floor(45000 / Math.max(1, perCueMs))));
           }
-          await save(part);
+          await save(withoutSoundCards(part));
         } catch (error) {
           failure = error || Error("Caption generation failed");
         }

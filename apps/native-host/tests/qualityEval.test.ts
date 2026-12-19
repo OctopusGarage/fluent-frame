@@ -70,7 +70,6 @@ describe("evaluateAgentOutputQuality", () => {
       subtitles: [{ ...goodOutput.subtitles[0]!, phraseIds: [] }, goodOutput.subtitles[1]!],
     });
 
-    expect(failures).toContain("Subtitle 1 has no phrase IDs");
     expect(failures).toContain("Phrase p1 is not referenced by any subtitle");
   });
 
@@ -86,4 +85,15 @@ describe("evaluateAgentOutputQuality", () => {
     expect(failures).toContain("English correction left the obvious error 'I gonna'");
     expect(failures).toContain("English correction left the obvious error 'need catch'");
   });
+});
+
+it("accepts translated sound cues with no cards but flags literal sound cards", () => {
+  const music = { ...goodOutput.subtitles[0]!, english: "[Music]", chinese: "[音乐]" };
+  const source = [{ ...sourceCues[0]!, text: "[Music]" }];
+  expect(evaluateAgentOutputQuality(source, {
+    subtitles: [{ ...music, phraseIds: [] }], phrases: [],
+  })).toEqual([]);
+  expect(evaluateAgentOutputQuality(source, {
+    subtitles: [music], phrases: [{ ...goodOutput.phrases[0]!, phrase: "music", meaningZh: "音乐" }],
+  })).toContain("Sound label used as a learning card");
 });

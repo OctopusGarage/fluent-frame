@@ -1,3 +1,4 @@
+import { withoutSoundCards } from "@fluent-frame/shared/dist/soundLabels.js";
 import type { LearningSubtitleResult, PhraseExplanation, SubtitleCue } from "@fluent-frame/shared";
 import type { PersonalNotesController } from "./personalNotesController.js";
 import { renderLearningEventCard, renderVideoNowCard } from "./uiRenderers.js";
@@ -228,6 +229,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       deps.setProgress(message);
     },
     setResult(nextResult, message = "Learning subtitles ready") {
+      nextResult = withoutSoundCards(nextResult);
       if (result && result.videoId !== nextResult.videoId) {
         historyLimit = pageSize;
         deps.byId("ff-phrase-list").replaceChildren();

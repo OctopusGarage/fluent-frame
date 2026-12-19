@@ -219,3 +219,26 @@ it("handles sound-only windows locally and keeps dialogue containing sound tags"
   expect((await schedule(input.join("\n\n"))).subtitles.at(-1)?.chinese).toBe("加油");
   expect(run.mock.calls[0]?.[0]).toBe(input[3]);
 });
+
+it("keeps bare Music local and strips sound cards from previews and checkpoints without losing speech", async () => {
+  const input = ["Music", "[music] Face the music."].map((text, i) =>
+    formatCue({ id: i + 1, startMs: i * 1000, endMs: i * 1000 + 1000, text }),
+  ).join("\n\n");
+  const run: AgentRunner = async (text, options) => {
+    expect(parseSrt(text).map(c => c.id)).toEqual([2]);
+    const output = expandLearning({ items: [{ id: 2, zh: "承担后果。", phrases: [
+      { phrase: "music", meaningZh: "音乐", difficulty: "basic", explanationEn: "Sound in the background." },
+      { phrase: "face the music", meaningZh: "承担后果", difficulty: "useful", explanationEn: "Accept the consequences." },
+    ] }] }, text);
+    await options?.onPreview?.({ output, completedBatches: 1, totalBatches: 1 });
+    return output;
+  };
+  const check = vi.fn(({ output }: AgentBatchProgress) => {
+    expect(output.phrases.some(p => p.phrase === "music")).toBe(false);
+    expect(output.subtitles.flatMap(c => c.phraseIds)).toEqual(output.phrases.map(p => p.id));
+  });
+  const output = await scheduleCaptions(run, { positionMs: 0 }, 1, false)(input, { onPreview: check, onBatch: check });
+  expect(check).toHaveBeenCalledTimes(3);
+  expect(output.subtitles.map(c => c.chinese)).toEqual(["音乐", "承担后果。"]);
+  expect(output.phrases.map(p => p.phrase)).toEqual(["face the music"]);
+});

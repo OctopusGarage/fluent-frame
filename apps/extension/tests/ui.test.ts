@@ -1346,3 +1346,19 @@ it("bounds initial history and retains known phrases while streaming a long less
  expect(list.querySelectorAll(".ff-phrase-item")).toHaveLength(80);
  expect(list.querySelector('[data-action="known"]')?.getAttribute("aria-pressed")).toBe("true");
 });
+
+it("hides cached sound labels from the player and history without removing short commentary", () => {
+  document.body.replaceChildren();
+  const ui = createCoachUi(document);
+  ui.mount(document.body);
+  const pairs = [["Yes!", "太好了"], ["liftoff", "精彩开场"], ["music", "音乐"], ["pé direito", "右脚"],
+    ["Gol!", "球进了"], ["[Applause]", "掌声"], ["music to my ears", "好消息"]] as const;
+  const phrases = pairs.map(([phrase, meaningZh], i) => ({ ...result.phrases[0]!, phrase, meaningZh, id: "p"+i }));
+  ui.setResult({ ...result, phrases, subtitles: [{ ...result.subtitles[0]!, phraseIds: phrases.map(p => p.id) }] });
+  for (const id of ["ff-video-now", "ff-current-phrase", "ff-phrase-list"]) {
+    const text = document.getElementById(id)!.textContent;
+    expect(text).not.toMatch(/音乐|掌声/);
+    for (const word of ["Yes!", "liftoff", "pé direito", "Gol!", "music to my ears"]) expect(text).toContain(word);
+  }
+  expect(phrases).toHaveLength(7);
+});

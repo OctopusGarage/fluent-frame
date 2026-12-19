@@ -1,3 +1,4 @@
+import { withoutSoundCards } from "@fluent-frame/shared/dist/soundLabels.js";
 import type { RawSubtitleCue } from "@fluent-frame/shared";
 import type { AgentOutput } from "./agentRunner.js";
 
@@ -36,9 +37,6 @@ export function evaluateAgentOutputQuality(sourceCues: RawSubtitleCue[], output:
     if (!hasHanText(subtitle.chinese)) {
       failures.push(`Subtitle ${subtitle.id} is missing Chinese translation`);
     }
-    if (subtitle.phraseIds.length === 0) {
-      failures.push(`Subtitle ${subtitle.id} has no phrase IDs`);
-    }
     for (const phraseId of subtitle.phraseIds) {
       if (!phraseIds.has(phraseId)) {
         failures.push(`Subtitle ${subtitle.id} references unknown phrase ${phraseId}`);
@@ -46,6 +44,7 @@ export function evaluateAgentOutputQuality(sourceCues: RawSubtitleCue[], output:
     }
   }
 
+  if (withoutSoundCards(output) !== output) failures.push("Sound label used as a learning card");
   const correctedEnglish = output.subtitles.map((subtitle) => subtitle.english).join(" ").toLowerCase();
   if (correctedEnglish.includes("i gonna")) {
     failures.push("English correction left the obvious error 'I gonna'");
