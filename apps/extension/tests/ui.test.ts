@@ -185,7 +185,7 @@ describe("createCoachUi", () => {
     expect(currentCards[2]?.textContent).toContain("be it Spain or France");
     expect(currentCards[2]?.textContent).toContain("无论西班牙还是法国");
     expect(currentCards[2]?.textContent).toContain("Means either option is possible.");
-    expect(document.body.textContent).toContain("History");
+    expect(document.body.textContent).toContain("Phrases");
 
     const historyCards = Array.from(document.querySelectorAll<HTMLElement>("#ff-phrase-list .ff-phrase-item"));
     expect(historyCards).toHaveLength(5);

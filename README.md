@@ -86,9 +86,17 @@ Choose **English** or **简体中文** in the popup header or under **Display se
 
 ## Save a video for later
 
-Choose **Save to Library** in the YouTube panel, or right-click a YouTube recommendation and select **Save to FluentFrame Library**. Click **Library ↗** on a saved video to open the collection. The extension popup also accepts the current video or a pasted link with an optional title.
+Choose **Save to Library** in the YouTube panel, or right-click a YouTube recommendation and select **Save to FluentFrame Library**. Click **Saved ↗** on a saved video to open the collection. The extension popup also accepts the current video or a pasted link with an optional title.
 
 Saved videos stay in this Chrome profile. Saving does not download a video, generate subtitles or call an AI service. Removing a bookmark leaves generated subtitles intact. **Subtitle history** lists processed videos for native engines. **Queue** schedules subtitle generation.
+
+### Review and resume
+
+Open **Library → Open full library ↗** to rename videos or paste one video link per line under **Import links**. Pausing a bookmarked video saves its position locally. The full library opens that video at the saved time. Finishing the video clears its position. Use **Phrases → Mark known** while watching, then open **Study records** in the full library to search phrases and sentences, save reflections, reveal answers or schedule another review in 24 hours. Markdown, CSV and Anki-compatible TSV exports include the current filtered selection.
+
+Bookmarks, resume positions, mastery, review dates and reflections belong to the current Chrome profile. A study entry is grouped by video, normalized phrase and meaning. Saved personal notes and subtitle history require the local helper. Uninstalling the extension can remove profile-local records, so export any material you need to keep first.
+
+**Stop generation** stops a foreground stream. With live captions and AI enabled, stop AI notes and live captions separately. In the queue, **Stop** requests cancellation at the next processing checkpoint. Already submitted requests may still finish. A stopped task can be retried. The queue is scoped to the active provider configuration. Relink the helper after upgrading to use the new queue controls.
 
 ## Features
 

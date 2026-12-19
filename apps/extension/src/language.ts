@@ -27,6 +27,12 @@ const textFields = [
   ".ff-subtitle",
   "#ff-save-video span",
   "#ff-status",
+  "#ff-live-status",
+  "#pack-status",
+  "#open-collection",
+  "#study-message",
+  "#saved-hint",
+  ".study-entry a",
   "#ff-progress",
 ].join(",");
 const attributes = ["aria-label", "placeholder", "label", "title"];

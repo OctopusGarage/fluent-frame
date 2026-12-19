@@ -29,7 +29,25 @@ export async function bindProviders(status: (text: string) => void) {
   refinement.value = saved?.refinementProfile ?? "";
   learning.value = saved?.learningProfile ?? "";
   enhance.checked = saved?.enhance ?? false;
+  let freeTarget = target.value;
+  const goals = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-goal]"));
+  const pack = document.getElementById("pack-status")!;
+  target.addEventListener("change", () => {
+    freeTarget = target.value;
+    pack.textContent = "";
+  });
+  for (const button of goals)
+    button.onclick = () => {
+      const goal = button.dataset.goal;
+      const next = goal === "live" ? "chrome" : goal === "learn" ? "magpie" : "apple";
+      if (button.getAttribute("aria-pressed") !== "true") {
+        engine.value = next;
+        engine.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      engine.focus();
+    };
   function sync() {
+    pack.textContent = "";
     const api = engine.value === "api",
       cli = ["", "codex", "claude", "magpie"].includes(engine.value);
     mode.disabled = !api;
@@ -42,7 +60,9 @@ export async function bindProviders(status: (text: string) => void) {
     refinement.parentElement!.hidden = engine.value !== "chrome" || !enhance.checked;
     learning.parentElement!.hidden = !enhance.checked;
     target.disabled = mode.value === "learn" || enhance.checked;
-    if (target.disabled) target.value = "zh-Hans";
+    target.value = target.disabled ? "zh-Hans" : freeTarget;
+    const goal = engine.value === "chrome" ? "live" : mode.value === "learn" ? "learn" : "full";
+    for (const button of goals) button.setAttribute("aria-pressed", String(button.dataset.goal === goal));
     prepare.hidden = engine.value !== "chrome";
     const descriptions: Record<string, string> = {
       chrome: "Turn on English CC in YouTube. Translation runs on this device.",
@@ -99,8 +119,9 @@ export async function bindProviders(status: (text: string) => void) {
     apply.hidden = !dirty;
     document.getElementById("discard")!.hidden = !dirty || invalid;
     generate.hidden = dirty;
-    document.getElementById("views")!.hidden = dirty;
-    document.getElementById("setup")!.hidden = dirty || saved?.engine === "chrome";
+    document.getElementById("views")!.hidden = false;
+    document.body.toggleAttribute("data-editing", dirty);
+    document.getElementById("setup")!.hidden = dirty || (saved?.engine === "chrome" && !saved.enhance);
     document.getElementById("status")!.hidden = dirty && !invalid;
   }
   form.disabled = false;
@@ -116,11 +137,12 @@ export async function bindProviders(status: (text: string) => void) {
       if (!api) throw Error("Chrome Translator API unavailable.");
       const pair = { sourceLanguage: "en", targetLanguage: target.value };
       if ((await api.availability(pair)) === "unavailable") throw Error("Language pair unavailable.");
-      notice.textContent = "Preparing language pack. Keep this popup open…";
+      pack.textContent = "Preparing language pack. Keep this popup open…";
       (await api.create(pair)).destroy();
-      if (engine.value === "chrome" && language === target.value) notice.textContent = "Language pack ready.";
+      if (engine.value === "chrome" && language === target.value) pack.textContent = "Language pack ready.";
     } catch (error) {
-      if (engine.value === "chrome" && language === target.value) notice.textContent = String(error);
+      if (engine.value === "chrome" && language === target.value)
+        pack.textContent = error instanceof Error ? error.message : String(error);
     } finally {
       prepare.disabled = false;
     }
@@ -146,7 +168,7 @@ export async function bindProviders(status: (text: string) => void) {
         });
       location.reload();
     } catch (error) {
-      notice.textContent = String(error);
+      pack.textContent = error instanceof Error ? error.message : String(error);
       apply.disabled = false;
     }
   };
@@ -154,7 +176,9 @@ export async function bindProviders(status: (text: string) => void) {
   if (saved?.engine === "chrome") {
     for (const id of ["refresh-health", "enqueue-current", "enqueue-url-form", "queue-card"])
       document.getElementById(id)!.hidden = true;
-    document.getElementById("native-host")!.parentElement!.hidden = true;
+    if (!saved.enhance) document.getElementById("native-host")!.parentElement!.hidden = true;
+    if (saved.learningProfile) document.getElementById("agent")!.hidden = true;
+    document.body.toggleAttribute("data-layered", saved.enhance);
     document.getElementById("generate")!.textContent = "Start live translation";
     status("");
     return false;

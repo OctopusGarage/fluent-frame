@@ -34,6 +34,10 @@ export function createPopupTabs(deps: PopupTabsDeps) {
         deps.setStatus("No active tab.");
         return;
       }
+      if (message && (message as {type?: string}).type === "popupGenerate" && tab.url && !extractYoutubeVideoIdFromUrl(tab.url)) {
+        deps.setStatus("Open a YouTube video first.");
+        return;
+      }
       deps.setStatus(pendingMessage);
       const response = await deps.tabs.sendMessage(tab.id, message);
       const failureMessage = failedTabResponseMessage(response);
@@ -53,6 +57,10 @@ export function createPopupTabs(deps: PopupTabsDeps) {
   }
 
   return {
+    async videoTitle() {
+      const tab = await activeTab();
+      return extractYoutubeVideoIdFromUrl(tab?.url) ? tab?.title?.replace(/ - YouTube$/, "") : undefined;
+    },
     async readLiveState() {
       try {
         const tab = await activeTab();

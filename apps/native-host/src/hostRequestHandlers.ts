@@ -14,7 +14,7 @@ type HostRequestHandler<T extends HostRequest = HostRequest> = (
 type HostRequestContext = { config: HostConfig; logger: Logger; emit?: (response: HostResponse) => void };
 type CacheRequest = Extract<HostRequest, { type: "getCachedVideo" | "listCachedVideos" | "markCachedVideoWatched" | "clearVideoCache" }>;
 type NotesRequest = Extract<HostRequest, { type: "getPersonalNotes" | "savePersonalNotes" }>;
-type QueueRequest = Extract<HostRequest, { type: "enqueueVideo" | "getQueue" | "removeQueueJob" | "retryQueueJob" }>;
+type QueueRequest = Extract<HostRequest, { type: "enqueueVideo" | "getQueue" | "cancelQueueJob" | "removeQueueJob" | "retryQueueJob" }>;
 
 function handleCacheRequest(request: CacheRequest, { config }: HostRequestContext): Promise<HostResponse> {
   const handler = createCacheRequestHandler(config);
@@ -47,6 +47,8 @@ function handleQueueRequest(request: QueueRequest, { config }: HostRequestContex
       return handler.enqueueVideo(request);
     case "getQueue":
       return handler.getQueue(request);
+    case "cancelQueueJob":
+      return handler.cancelQueueJob(request);
     case "removeQueueJob":
       return handler.removeQueueJob(request);
     case "retryQueueJob":
@@ -76,6 +78,7 @@ const requestHandlers = {
   },
   enqueueVideo: handleQueueRequest,
   getQueue: handleQueueRequest,
+  cancelQueueJob: handleQueueRequest,
   removeQueueJob: handleQueueRequest,
   retryQueueJob: handleQueueRequest,
 } satisfies { [Type in HostRequest["type"]]: HostRequestHandler<Extract<HostRequest, { type: Type }>> };

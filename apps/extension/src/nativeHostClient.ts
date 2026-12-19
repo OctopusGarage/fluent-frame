@@ -62,13 +62,13 @@ export function normalizeNativeResponse(expectedId: string, response: unknown): 
 
 async function configuredRequest(request: HostRequest): Promise<NativeRequest> {
   const selected = await readTranslationPreference();
-  if (!selected) return request;
+  if (!selected || request.type === "getPersonalNotes" || request.type === "savePersonalNotes") return request;
   if (selected.engine === "chrome") {
     if (
       selected.enhance &&
-      (request.type === "processVideo" || request.type === "getPersonalNotes" || request.type === "savePersonalNotes")
+      (request.type === "processVideo" || request.type === "healthCheck" || request.type === "listCachedVideos")
     )
-      return selected.refinementProfile && request.type === "processVideo"
+      return selected.refinementProfile
         ? {
             id: request.id,
             type: "translateV2",
@@ -82,7 +82,7 @@ async function configuredRequest(request: HostRequest): Promise<NativeRequest> {
               ...(selected.learningProfile ? { learningProfile: selected.learningProfile } : {}),
             },
           }
-        : selected.learningProfile && request.type === "processVideo"
+        : selected.learningProfile
           ? {
               id: request.id,
               type: "translateV1",

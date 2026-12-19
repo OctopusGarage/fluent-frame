@@ -40,6 +40,41 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   const pageSize = 40;
   let historyLimit = pageSize;
   let historySignature = "";
+  const storage = typeof chrome !== "undefined" ? chrome.storage : undefined;
+  const mastered = new Set<string>();
+  const keyFor = (video: string, phrase: PhraseExplanation) =>
+    "mastered:" + video + ":" + JSON.stringify([phrase.phrase.trim().toLowerCase(), phrase.meaningZh.trim()]);
+  let readVersion = 0;
+  function loadMastery(video: string) {
+    const version = ++readVersion;
+    mastered.clear();
+    if (!storage?.local) return;
+    void storage.local.get(null).then(
+      (data) => {
+        if (version !== readVersion || result?.videoId !== video) return;
+        for (const key in data) if (key.startsWith("mastered:" + video + ":")) mastered.add(key);
+        if (mastered.size) refreshHistory();
+      },
+      () => {
+        if (version === readVersion) deps.setStatus("Could not load study records.");
+      },
+    );
+  }
+  function refreshHistory() {
+    historySignature = "";
+    if (result) renderPhraseList(result);
+  }
+  storage?.onChanged?.addListener((changes, area) => {
+    if (area !== "local" || !result) return;
+    let changed = false;
+    for (const [key, change] of Object.entries(changes)) {
+      if (!key.startsWith("mastered:" + result.videoId + ":")) continue;
+      if (change.newValue) mastered.add(key);
+      else mastered.delete(key);
+      changed = true;
+    }
+    if (changed) refreshHistory();
+  });
 
   function markActivePhrases(activeIds: string[]): void {
     const active = new Set(activeIds);
@@ -66,6 +101,8 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
 
   function renderLearningEvent(phrase: PhraseExplanation, variant: "current" | "history", known = false): HTMLElement {
     const cue = cueById.get(phrase.cueId);
+    const videoId = result!.videoId;
+    const key = keyFor(videoId, phrase);
     return renderLearningEventCard(deps.doc, {
       phrase,
       variant,
@@ -80,11 +117,38 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
         }
       },
       onCopy: (text) => {
-        void deps.writeClipboard(text).then(() => {
-          deps.setStatus("Phrase copied");
+        void deps.writeClipboard(text).then(
+          () => {
+            deps.setStatus("Phrase copied");
+          },
+          () => deps.setStatus("Could not copy phrase."),
+        );
+      },
+      onKnownChange: (message) => {
+        const done = message === "Known";
+        if (done) mastered.add(key);
+        else mastered.delete(key);
+        if (!storage?.local) return;
+        const save = done
+          ? storage.local.set({
+              [key]: {
+                videoId,
+                phrase: phrase.phrase,
+                meaningZh: phrase.meaningZh,
+                startMs: cue?.startMs ?? 0,
+                sentenceEnglish: cue?.english ?? "",
+                savedAt: new Date().toISOString(),
+              },
+            })
+          : storage.local.remove(key);
+        void save.catch(() => {
+          if (result?.videoId !== videoId) return;
+          if (done) mastered.delete(key);
+          else mastered.add(key);
+          refreshHistory();
+          deps.setStatus("Could not save study record.");
         });
       },
-      onKnownChange: () => {},
     });
   }
 
@@ -113,10 +177,11 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
     if (signature === historySignature) return;
     historySignature = signature;
     const list = deps.byId("ff-phrase-list");
-    const known = new Set(
-      Array.from(list.querySelectorAll<HTMLElement>('[data-known="true"]'), (el) => el.dataset.phraseId),
+    list.replaceChildren(
+      ...visible.map((phrase) =>
+        renderLearningEvent(phrase, "history", mastered.has(keyFor(nextResult.videoId, phrase))),
+      ),
     );
-    list.replaceChildren(...visible.map((phrase) => renderLearningEvent(phrase, "history", known.has(phrase.id))));
     if (more) {
       const button = deps.doc.createElement("button");
       button.type = "button";
@@ -165,6 +230,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
         historyLimit = pageSize;
         deps.byId("ff-phrase-list").replaceChildren();
       }
+      if (result?.videoId !== nextResult.videoId) loadMastery(nextResult.videoId);
       result = nextResult;
       events = indexLearningEvents(nextResult);
       cueById.clear();

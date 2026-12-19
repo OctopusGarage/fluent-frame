@@ -5,6 +5,7 @@ it("localizes generated status copy and preserves variable fields", () => {
   expect(chinese("Study notes · 148/150 ready. Generate again to retry 2.")).toBe(
     "学习笔记 · 已完成 148/150，再次生成可重试剩余 2 条。",
   );
+  expect(chinese("Saved just now · Open on YouTube ↗ · 1:07")).toBe("刚刚收藏 · 从 1:07 继续观看 ↗");
   expect(chinese("Ready · 2m ago")).toBe("就绪 · 2 分钟前");
   expect(chinese("generated Jul 21 · 3 subtitles · 1 phrase")).toBe("7月21日生成 · 3 条字幕 · 1 个短语");
   expect(chinese("Generating: History - 3/5 - just now")).toBe("正在生成：History · 3/5 · 刚刚");

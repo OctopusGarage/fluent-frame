@@ -1,5 +1,6 @@
 import type { HostRequest, HostResponse } from "@fluent-frame/shared";
 import {
+  createCancelQueueJobRequest,
   createEnqueueVideoRequest,
   createGetPersonalNotesRequest,
   createGetQueueRequest,
@@ -34,6 +35,7 @@ type NativeBackgroundMessage =
   | { type: "listCachedVideos" }
   | { type: "markCachedVideoWatched"; videoId: unknown; captionLanguage?: unknown; title?: unknown }
   | { type: "enqueueVideo"; videoId: unknown; url?: unknown; title?: unknown }
+  | { type: "cancelQueueJob"; jobId: unknown; claimId: unknown }
   | { type: "removeQueueJob"; jobId: unknown }
   | { type: "retryQueueJob"; jobId: unknown }
   | { type: "healthCheck" }
@@ -104,6 +106,9 @@ const nativeMessageHandlers = {
       }),
       sendResponse,
     );
+  },
+  cancelQueueJob: (runtime, message, sendResponse) => {
+    return forwardCreatedNativeRequest(runtime, () => createCancelQueueJobRequest(message.jobId,message.claimId), sendResponse);
   },
   removeQueueJob: (runtime, message, sendResponse) => {
     return forwardCreatedNativeRequest(runtime, () => createRemoveQueueJobRequest(message.jobId), sendResponse);

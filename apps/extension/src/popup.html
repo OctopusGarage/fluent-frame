@@ -415,6 +415,60 @@
       @media (min-width:801px) {html,body{margin:auto} #saved-list,#subtitle-library-list {max-height:55vh}}
       #ff-ui-language {font-size:12px;padding:4px 6px;min-height:30px}
       html[lang="zh-CN"] body {line-height:1.4}
+      #goals {display:flex;gap:6px;margin-bottom:12px}
+      #goals button {flex:1;font-size:12px;padding:5px 2px;min-height:32px;background:transparent;color:var(--muted)}
+      #goals [aria-pressed=true] {background:#193532;color:var(--accent);border-color:#41776b}
+      #video-context {font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:10px}
+      #open-collection {display:block;color:var(--accent);padding:4px 0 8px;text-decoration:none}
+      body:has(#video-context:not([hidden])) #goals {margin-bottom:6px}
+      body:has(#pack-status:not(:empty)) footer {display:none}
+      #pack-status:empty,body:has(#setup[open]) :is(#goals,#video-context,#generate) {display:none}
+      #pack-status {font-size:12px;overflow-wrap:anywhere}
+      body:not(.collection) {padding:14px 16px}
+      header,nav {margin-bottom:12px}
+      #providers {gap:8px}
+      #generate,#apply-provider,#discard {margin-top:10px}
+      #translate:has(#enhance:checked) #video-context {display:none}
+      #translate:has(#enhance:checked) :is(input:not([type=checkbox]),select,#prepare) {min-height:32px;padding-block:5px}
+      body:has(#enhance:checked) footer {margin-top:8px;padding-top:6px}
+      body:has(#enhance:checked) #status {margin-block:6px}
+      .collection {padding:clamp(16px,4vw,32px);font-size:14px}
+      .collection header {margin-bottom:26px}
+      .collection #saved-list,.collection #subtitle-library-list {max-height:none;overflow:visible}
+      .collection #saved-list article,.study-entry {padding:16px;background:#191f29;border:1px solid var(--line);border-radius:12px;margin:10px 0;gap:12px}
+      .collection #saved-list a {flex:1}
+      .collection #saved-list strong {font-size:15px}
+      .collection #saved-list button {min-height:32px}
+      .collection #library-views {flex-wrap:wrap;gap:14px}
+      .collection .row {flex-wrap:wrap}
+      #study-search {flex:1;min-width:130px}
+      .study-entry {display:grid;gap:8px;overflow-wrap:anywhere}
+      .study-entry textarea {background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;color:inherit;font:inherit;resize:vertical}
+      .study-entry a {color:var(--accent);text-decoration:none}
+      .study-entry p {color:var(--muted);margin:0}
+      #study-message {color:var(--muted);margin-block:10px}
+      @media (prefers-reduced-motion:reduce) {button{transition:none}}
+      #providers label.wide:has(#target:disabled) {display:flex;align-items:center;justify-content:space-between;gap:8px}
+      #providers label.wide #target:disabled {width:auto;min-height:24px;padding:0 4px;color:var(--muted);border:none;background:none;opacity:1;appearance:none}
+      body[data-layered] #setup {margin-top:4px}
+      body[data-layered] #goals {margin-bottom:6px}
+      body[data-layered] footer {margin-top:4px;padding-top:3px}
+      #providers #pack-status:not(:empty) {max-height:36px;overflow:auto}
+      body[data-layered] footer button {min-height:28px;padding-block:3px}
+      #import-links {margin-block:14px}
+      #import-links textarea {width:100%;background:#191f29;color:inherit;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line)}
+      #saved-hint {color:var(--muted);font-size:12px}
+      .collection .subtitle-library-item {display:flex;flex-wrap:wrap}
+      .collection #saved-list a {min-width:160px}
+      .collection #saved-list strong {overflow-wrap:anywhere}
+      html:has(body.collection),body.collection {min-width:0}
+      @media(max-width:400px){
+        .collection header span{display:none}
+        .collection #ff-ui-language{margin-left:auto}
+        .collection #library-views{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+        .collection #study-search {flex-basis:100%}
+        .collection .study-entry textarea{min-width:0;width:100%;box-sizing:border-box}
+      }
     </style>
   </head>
   <body>
@@ -433,6 +487,12 @@
       <button aria-controls="queue" aria-pressed="false">Queue</button>
     </nav>
     <main id="translate">
+      <div id="video-context" hidden></div>
+      <div id="goals" aria-label="Translation task">
+        <button data-goal="live">Live</button>
+        <button data-goal="full">Full video</button>
+        <button data-goal="learn">AI study</button>
+      </div>
       <fieldset id="providers" aria-label="Translation settings" disabled>
         <label class="wide"
           >Translation engine
@@ -474,10 +534,12 @@
           </select></label
         >
         <label class="wide"><input id="enhance" type="checkbox" /> Add AI learning notes</label>
-        <label class="wide">Model profile<input id="profile" maxlength="48" /></label>
-        <label class="wide" hidden>AI correction profile<input id="refinement-profile" maxlength="48" placeholder="Optional" /></label>
-        <label class="wide" hidden>Learning model profile<input id="learning-profile" maxlength="48" placeholder="Default CLI" /></label>
+        <datalist id="model-profiles"></datalist>
+        <label class="wide">Model profile<input id="profile" list="model-profiles" maxlength="48" /></label>
+        <label class="wide" hidden>AI correction profile<input id="refinement-profile" list="model-profiles" maxlength="48" placeholder="Optional" /></label>
+        <label class="wide" hidden>Learning model profile<input id="learning-profile" list="model-profiles" maxlength="48" placeholder="Default CLI" /></label>
         <div class="wide" id="notice" role="status"></div>
+        <div id="pack-status" class="wide" role="status"></div>
         <button id="prepare" type="button" class="wide">Prepare language pack</button>
       </fieldset>
       <div class="row">
@@ -509,10 +571,25 @@
       </section>
     </section>
     <section id="library" hidden>
+      <a id="open-collection" target="_blank" href="popup.html#library">Open full library ↗</a>
       <div id="library-views" class="row">
         <button id="saved-view" aria-pressed="true">Saved</button>
         <button id="history-view" aria-pressed="false">Subtitle history</button>
+        <button id="study-view" hidden aria-pressed="false">Study records</button>
+        <button id="jobs-view" hidden aria-pressed="false">Queue</button>
       </div>
+      <section id="study-card" hidden>
+        <div class="row">
+          <input id="study-search" type="search" aria-label="Find a phrase or sentence" placeholder="Find a phrase or sentence" />
+          <select id="study-filter" aria-label="Study records">
+            <option value="all">All phrases</option><option value="review">Needs review</option><option value="known">Known</option>
+          </select>
+        </div>
+        <div id="study-message" role="status"></div>
+        <div id="study-list"></div>
+        <button id="study-more" hidden>Show more</button>
+        <div class="row"><select id="study-format" aria-label="Export notes"><option value="md">Markdown</option><option value="csv">CSV</option><option value="tsv">Anki TSV</option></select><button id="study-export" disabled>Export notes</button></div>
+      </section>
       <section id="saved-card" aria-label="Saved videos">
         <button id="save-current" hidden>Save current video</button>
         <form id="save-form">
@@ -520,6 +597,12 @@
           <button type="submit">Save</button>
           <input id="save-title" aria-label="Video title" maxlength="300" placeholder="Video title (optional)" hidden />
         </form>
+        <details id="import-links" hidden>
+          <summary>Import links</summary>
+          <textarea rows="4" aria-label="One YouTube link per line" placeholder="One YouTube link per line"></textarea>
+          <button>Save links</button>
+        </details>
+        <div id="saved-hint" hidden>Saved videos are links. Removing them keeps notes and subtitles.</div>
         <div id="save-status" role="status"></div>
         <input id="saved-search" type="search" aria-label="Search saved videos" placeholder="Search saved videos" hidden />
         <div id="saved-summary"></div>

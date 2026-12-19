@@ -34,7 +34,7 @@ it("prepares the selected pack with a gesture, closes its session and hides nati
   get("prepare").click();
   await vi.waitFor(() => expect(destroy).toHaveBeenCalledOnce());
   expect(create).toHaveBeenCalledWith({ sourceLanguage: "en", targetLanguage: "ja" });
-  expect(get("notice").textContent).toContain("ready");
+  expect(get("pack-status").textContent).toContain("ready");
 });
 
 it("requires explicit enhancement consent, resets consent on provider change and validates model aliases", async () => {
@@ -45,6 +45,9 @@ it("requires explicit enhancement consent, resets consent on provider change and
   expect(get("target").disabled).toBe(true);
   expect(get("target").value).toBe("zh-Hans");
   expect(get("notice").textContent).toContain("full video");
+  get("enhance").click();
+  expect(get("target").value).toBe("ja");
+  get("enhance").click();
   change("engine", "google");
   expect(get("enhance").checked).toBe(false);
   expect(get("notice").textContent).toContain("unofficial");
@@ -56,13 +59,13 @@ it("requires explicit enhancement consent, resets consent on provider change and
   expect(get("target").disabled).toBe(false);
   get("profile").value = "https://untrusted.example";
   get("apply-provider").click();
-  expect(get("notice").textContent).toContain("Invalid");
+  expect(get("pack-status").textContent).toContain("Invalid");
   expect(set).not.toHaveBeenCalled();
   get("profile").value = "local";
   get("apply-provider").click();
-  await vi.waitFor(() => expect(get("notice").textContent).toContain("Storage unavailable"));
+  await vi.waitFor(() => expect(get("pack-status").textContent).toContain("Storage unavailable"));
   expect(set).toHaveBeenCalledWith({
-    translation: { ...selection, engine: "api", mode: "refine", profile: "local", target: "zh-Hans" },
+    translation: { ...selection, engine: "api", mode: "refine", profile: "local", target: "ja" },
   });
 });
 
@@ -73,7 +76,7 @@ it("allows recovery from broken settings without polling the host", async () => 
   expect(status).toHaveBeenCalledWith(expect.stringContaining("Invalid settings"));
   change("engine", "chrome");
   get("prepare").click();
-  expect(get("notice").textContent).toContain("unavailable");
+  expect(get("pack-status").textContent).toContain("unavailable");
 });
 
 it("uses the package default before any install event and honors explicit CLI selection", async () => {
@@ -95,7 +98,7 @@ it("keeps saved actions separate from unapplied settings", async () => {
   change("target", "fr");
   expect(get("generate").hidden).toBe(true);
   expect(get("apply-provider").hidden).toBe(false);
-  expect(get("views").hidden).toBe(true);
+  expect(get("views").hidden).toBe(false);
   change("target", "ja");
   expect(get("generate").hidden).toBe(false);
   expect(get("views").hidden).toBe(false);

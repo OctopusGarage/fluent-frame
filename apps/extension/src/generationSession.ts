@@ -17,6 +17,7 @@ type CacheProgress = {
 };
 
 export type VideoLearningSession = {
+  active(): boolean;
   start(videoId: string): void;
   cancel(): void;
   handleNavigation(videoId: string | undefined): void;
@@ -29,6 +30,10 @@ export type VideoLearningSessionDeps = {
   ui: CoachUi;
   currentVideoId(): string | undefined;
   markVideoWatched?(videoId: string, captionLanguage: string): void;
+  engine?(): string | undefined;
+  onRunning?(running: boolean): void;
+  onProgress?(ready: number, total: number): void;
+  onComplete?(state: "complete" | "partial", study: boolean): void;
   reconcilePlayerUi(): void;
 };
 
@@ -69,7 +74,13 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     }, 1000) as unknown as number;
   }
 
-  function record(videoId: string, startedMs: number, status: "success" | "failed"): number {
+  function duration() {
+    const seconds = deps.doc.querySelector("video")?.duration;
+    return seconds && Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+  }
+  function record(videoId: string, startedMs: number, status: "success" | "failed", cached = false): number {
+    const seconds = duration();
+    const engine = deps.engine?.();
     const finishedMs = Date.now();
     const elapsedMs = Math.max(0, finishedMs - startedMs);
     writeGenerationRecord(deps.win, {
@@ -77,6 +88,9 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
       startedAt: new Date(startedMs).toISOString(),
       finishedAt: new Date(finishedMs).toISOString(),
       elapsedMs,
+      ...(engine ? { engine } : {}),
+      ...(seconds ? { duration: seconds } : {}),
+      ...(cached ? { cached } : {}),
       status,
     });
     return elapsedMs;
@@ -86,9 +100,11 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     if (!activeGeneration) {
       return;
     }
+    latestRequestSequence++;
     activeGeneration.disconnecting = true;
     activeGeneration.request?.disconnect();
     activeGeneration = undefined;
+    deps.onRunning?.(false);
     stopGenerationProgress();
   }
 
@@ -103,13 +119,14 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     deps.ui.setError(message);
   }
 
-  function finishSuccess(videoId: string, startedMs: number, result: LearningSubtitleResult): void {
+  function finishSuccess(videoId: string, startedMs: number, result: LearningSubtitleResult, cached = false): void {
     cancel();
-    const elapsedMs = record(videoId, startedMs, "success");
+    const elapsedMs = record(videoId, startedMs, "success", cached);
     deps.ui.setResult(
       result,
       `${result.sourceDigest && !result.phrases.length ? "Translated" : "Learning"} subtitles ready in ${formatDuration(elapsedMs)}`,
     );
+    deps.onComplete?.("complete", result.phrases.length > 0);
     deps.markVideoWatched?.(result.videoId, result.sourceLanguage);
     deps.reconcilePlayerUi();
   }
@@ -130,6 +147,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
         ? `Source subtitles only${detail}`
         : `Partial subtitles saved${detail}`;
     deps.ui.setResult(result, message);
+    deps.onComplete?.("partial", result.phrases.length > 0);
     deps.markVideoWatched?.(result.videoId, result.sourceLanguage);
     deps.reconcilePlayerUi();
   }
@@ -177,6 +195,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
           if (!cue.chinese) gap = true;
           else until = Math.max(until, cue.endMs);
         }
+        deps.onProgress?.(ready, result.subtitles.length);
         const ahead = until > now ? formatDuration(until - now) + " ahead" : "Preparing current captions";
         if (activeGeneration)
           activeGeneration.statusPrefix = ahead + " · " + ready + "/" + result.subtitles.length + " translated";
@@ -189,7 +208,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
             finishIncomplete(videoId, startedMs, result, meta);
             return;
           }
-          finishSuccess(videoId, startedMs, result);
+          finishSuccess(videoId, startedMs, result, meta?.cacheHit);
         }
       },
       onError(message) {
@@ -219,7 +238,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
   function start(videoId: string): void {
     if (activeGeneration?.videoId === videoId) {
       deps.ui.setProgress(
-        `Already generating this video · ${statusMessage(activeGeneration.startedMs, estimateGenerationDuration(deps.win))}`,
+        `Already generating this video · ${statusMessage(activeGeneration.startedMs, estimateGenerationDuration(deps.win, deps.engine?.(), duration()))}`,
       );
       return;
     }
@@ -228,13 +247,14 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     const requestSequence = latestRequestSequence + 1;
     latestRequestSequence = requestSequence;
     const startedMs = Date.now();
-    const estimate = estimateGenerationDuration(deps.win);
+    const estimate = estimateGenerationDuration(deps.win, deps.engine?.(), duration());
     activeGeneration = { videoId, requestSequence, startedMs, disconnecting: false };
     deps.ui.clearResult(
       estimate
         ? `Generating learning subtitles... ETA about ${estimate}`
         : "Generating learning subtitles... ETA after first run",
     );
+    deps.onRunning?.(true);
     startGenerationProgress(startedMs, estimate);
     startClientRequest(videoId, requestSequence, startedMs, estimate);
   }
@@ -248,5 +268,5 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     }
   }
 
-  return { start, cancel, handleNavigation };
+  return { active: () => Boolean(activeGeneration), start, cancel, handleNavigation };
 }

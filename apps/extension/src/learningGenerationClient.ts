@@ -147,6 +147,7 @@ export function createRuntimeLearningGenerationClient(
             doc?.removeEventListener("timeupdate", tick, true);
           };
           port.onDisconnect.addListener(() => {
+            void runtime.lastError;
             detach();
             handlers.onDisconnect();
           });

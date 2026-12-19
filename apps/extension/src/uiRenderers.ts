@@ -66,11 +66,13 @@ export function renderLearningEventCard(
   explanation.className = variant === "current" ? "ff-current-phrase-explanation" : "ff-phrase-explanation";
   explanation.textContent = phrase.explanationEn;
   context.className = "ff-learning-context";
-  context.textContent = cue ? cue.english : "";
+  context.textContent = cue
+    ? Math.floor(cue.startMs / 60000) + ":" + String(Math.floor(cue.startMs / 1000) % 60).padStart(2, "0") + "  " + cue.english
+    : "";
   actions.className = variant === "current" ? "ff-current-actions" : "ff-phrase-actions";
   jump.type = "button";
   jump.dataset.action = variant === "current" ? "current-jump" : "jump";
-  jump.textContent = "Play";
+  jump.textContent = "Replay";
   jump.addEventListener("click", () => {
     if (cue) {
       input.onJump(cue.startMs);
@@ -148,7 +150,7 @@ export function renderPersonalNoteCard(
   actions.className = "ff-note-actions";
   jump.type = "button";
   jump.dataset.action = "note-jump";
-  jump.textContent = "Play";
+  jump.textContent = "Replay";
   jump.addEventListener("click", () => {
     input.onJump(note.startMs);
   });

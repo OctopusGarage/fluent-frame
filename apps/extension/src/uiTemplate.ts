@@ -54,11 +54,15 @@ export function createCoachRoot(doc: Document): HTMLElement {
           <svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 5h13M3 10h6M3 15h5M15 10v7m-3.5-3.5h7"/></svg>
         </button>
       </div>
+      <div id="ff-live-status" role="status" hidden></div>
+      <button type="button" id="ff-stop" hidden>Stop generation</button>
       <div id="ff-status" role="status">Ready</div>
-      <div id="ff-progress" aria-live="polite" hidden></div>
+      <progress id="ff-completion" hidden aria-label="Generation progress"></progress>
+      <div id="ff-progress" aria-live="off" hidden></div>
 
       <details id="ff-display">
         <summary>Display settings</summary>
+        <button type="button" id="ff-reopen" hidden>Reload subtitles</button>
         <div class="ff-control-row">
           <button id="ff-toggle-overlay" class="ff-quiet-button" type="button" aria-pressed="false">
             <span class="ff-command-title">Subtitles</span>
@@ -94,7 +98,7 @@ export function createCoachRoot(doc: Document): HTMLElement {
       <section id="ff-study">
         <nav class="ff-layout-switch" aria-label="Learning">
           <button type="button" aria-controls="ff-current-phrase" aria-pressed="true">Now</button>
-          <button type="button" aria-controls="ff-phrase-list" aria-pressed="false">History</button>
+          <button type="button" aria-controls="ff-phrase-list" aria-pressed="false">Phrases</button>
           <button type="button" aria-controls="ff-notes-list" aria-pressed="false">Notes</button>
         </nav>
         <div id="ff-current-phrase" aria-live="polite"></div>

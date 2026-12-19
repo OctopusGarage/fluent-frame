@@ -93,6 +93,11 @@ export function createEnqueueVideoRequest(input: {
   };
 }
 
+export function createCancelQueueJobRequest(jobId:unknown,claimId:unknown):HostRequest {
+  if (typeof claimId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(claimId)) throw Error("Invalid queue claim");
+  return { id:createRequestId(),type:"cancelQueueJob",jobId:parseQueueJobId(jobId),claimId };
+}
+
 export function createRemoveQueueJobRequest(jobId: unknown): HostRequest {
   return {
     id: createRequestId(),

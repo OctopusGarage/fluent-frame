@@ -373,7 +373,7 @@
   background: currentColor;
 }
 #ff-panel [hidden],
-#ff-status:has(+ #ff-progress:not([hidden])) {
+#ff-status:has(~ #ff-progress:not([hidden])) {
   display: none;
 }
 
@@ -944,3 +944,23 @@
     transition: none;
   }
 }
+
+#ff-panel #ff-live-status {color:var(--ff-accent,#86e6ca);font-size:12px;margin-top:8px}
+#ff-panel #ff-stop {color:#ffc0ab;background:transparent;border:1px solid #604341;border-radius:8px;padding:5px 12px;min-height:30px;margin-top:8px}
+#ff-panel #ff-stop[hidden],#ff-panel #ff-live-status[hidden] {display:none!important}
+#ff-panel #ff-generate[aria-busy=true] {background:#233d3b;color:#86e6ca}
+#ff-panel .ff-learning-context {line-height:1.5}
+#ff-panel button {transition:background-color .15s,color .15s}
+@media (prefers-reduced-motion:reduce) {#ff-panel button{transition:none}}
+#ff-status .ff-undo {font:inherit;background:transparent;color:#86e6ca;min-height:28px;padding:3px 8px;border:1px solid #41776b;border-radius:6px;cursor:pointer}
+#ff-panel #ff-completion {width:100%;height:5px;border:0;border-radius:5px;overflow:hidden;accent-color:#86e6ca;margin-top:8px}
+#ff-panel #ff-completion[hidden]{display:none!important}
+#ff-panel #ff-reopen:not([hidden]) {font:inherit;color:#86e6ca;background:transparent;border:0;min-height:30px;cursor:pointer}
+#ff-bookmark-inline {
+  display:inline-flex; align-items:center; padding:5px 12px; margin:6px 0;
+  font:500 13px/20px system-ui,sans-serif; background:#203939; color:#98eed6;
+  border:1px solid #356054; border-radius:18px; cursor:pointer
+}
+#ff-bookmark-inline:hover {background:#295248}
+#ff-bookmark-inline:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+#ff-bookmark-inline:disabled {opacity:.65;cursor:default}

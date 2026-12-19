@@ -1,6 +1,6 @@
 # Translation providers
 
-FluentFrame reads English YouTube captions. Open the extension popup, choose a provider and target, then press **Apply settings**. Start translation from the popup or the YouTube panel. Changing settings clears the active view. Jobs already accepted by the native host can continue in their original queue.
+FluentFrame reads English YouTube captions. Open the extension popup, choose a provider and target, then press **Apply settings**. Start translation from the popup or the YouTube panel. Settings changes during a task take effect after the current session stops. A running Chrome translator and its AI notes have separate stop controls. The popup offers shortcuts for Live (Chrome), Full video (Apple) and AI study (Magpie). Check the selected engine and data notice before applying. Switching on a Chinese-only learning mode temporarily restricts the target to Simplified Chinese. Turning it off in the same edit restores the previous target. Jobs already accepted by the native host can continue in their original queue.
 
 ## Choose an installation
 
@@ -24,7 +24,7 @@ Load `apps/extension/dist` in Chrome's extension developer mode. For native mode
 
 **Google Translate** uses an unofficial online endpoint, one request per cue. Availability and rate limits can change. **Google Cloud Translation** uses the v2 API in batches and requires a billing-enabled key named `FF_GOOGLE_API_KEY`. Both send English caption text to Google.
 
-**OpenAI-compatible model** uses Chat Completions. Merge a `models` object into `~/.fluent-frame/config.json`. Use the actual model IDs installed on your server or available to your account. Enter the corresponding profile name in the popup.
+**OpenAI-compatible model** uses Chat Completions. Merge a `models` object into `~/.fluent-frame/config.json`. Use the actual model IDs installed on your server or available to your account. Enter the corresponding profile name in the popup. A compatible local helper can suggest configured profile names after a successful health check. This check does not send model requests or verify the account balance or network reachability.
 
 ```json
 {

@@ -144,7 +144,7 @@ describe("bootstrapContentScript", () => {
 
   it("does not bind duplicate click handlers or intervals when reinjected", () => {
     const runtime = createRuntime();
-    const setInterval = vi.fn();
+    const setInterval = vi.fn(() => 1);
     const win = { setInterval } as unknown as Window;
 
     bootstrapContentScript(document, win, runtime);
@@ -619,6 +619,13 @@ describe("bootstrapContentScript", () => {
     expect(runtime.connect).toHaveBeenCalledOnce();
     expect(ports[0]?.postMessage).toHaveBeenCalledOnce();
     expect(document.getElementById("ff-progress")?.textContent).toContain("Already generating");
+    const stop = document.getElementById("ff-stop")!;
+    expect(stop.hidden).toBe(false);
+    stop.click();
+    expect(ports[0]?.disconnect).toHaveBeenCalledOnce();
+    expect(stop.hidden).toBe(true);
+    ports[0]?.emitMessage({ id:"late",ok:true,type:"result",result });
+    expect(document.getElementById("ff-status")?.textContent).toBe("Generation stopped.");
     setInterval.mockRestore();
     clearInterval.mockRestore();
     Object.defineProperty(window, "MutationObserver", {
@@ -740,6 +747,9 @@ describe("bootstrapContentScript", () => {
     expect(document.body.textContent).toContain("Nice pass.");
 
     document.getElementById("ff-generate")?.click();
+    expect(callbacks).toHaveLength(1);
+    expect(document.getElementById("ff-reopen")?.hidden).toBe(false);
+    document.getElementById("ff-reopen")?.click();
     expect(callbacks).toHaveLength(2);
     callbacks[1]?.({ id: "request-2", ok: true, type: "result", result: newerResult });
     syncLoop?.();

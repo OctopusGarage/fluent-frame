@@ -1,3 +1,4 @@
+import { bindStudyLibrary } from "./studyLibrary.js";
 import { bindSavedVideos } from "./savedVideos.js";
 import { bindProviders } from "./providerForm.js";
 import { createPopupHealth } from "./popupHealth.js";
@@ -53,6 +54,12 @@ const health = createPopupHealth({
 });
 
 document.getElementById("generate")?.addEventListener("click", async () => {
+  if (document.getElementById("generate")!.dataset.repair) {
+    const setup = document.querySelector<HTMLDetailsElement>("#setup")!;
+    setup.open = true;
+    document.getElementById("refresh-health")!.focus();
+    return;
+  }
   await tabs.generate();
 });
 
@@ -76,9 +83,21 @@ document.getElementById("refresh-health")?.addEventListener("click", () => {
 
 void bindProviders(setStatus)
   .then((native) => {
-    const openLibrary = bindSavedVideos(native, () => void library.refresh());
-    if (native) void health.refresh();
-    else {
+    const layered = document.body.hasAttribute("data-layered");
+    const helper = native || layered;
+    const openLibrary = bindSavedVideos(helper, () => void library.refresh());
+    if (helper && !location.hash) void health.refresh();
+    void tabs
+      .videoTitle()
+      .then((title) => {
+        if (!title) return;
+        const label = document.getElementById("video-context")!;
+        label.textContent = title;
+        label.title = label.textContent;
+        label.hidden = false;
+      })
+      .catch(() => {});
+    if (!native) {
       void tabs.readLiveState();
       document.querySelector<HTMLButtonElement>('[aria-controls="queue"]')!.hidden = true;
     }
@@ -90,9 +109,11 @@ void bindProviders(setStatus)
         const view = button.getAttribute("aria-controls")!;
         if (button.getAttribute("aria-pressed") === "true") return;
         setStatus("");
+        document.getElementById("status")!.hidden = view === "translate" && document.body.hasAttribute("data-editing");
         (document.getElementById("setup") as HTMLDetailsElement).open = false;
         document.querySelector("footer")!.hidden = view !== "translate";
-        document.getElementById("setup")!.hidden = !native || view !== "translate";
+        document.getElementById("setup")!.hidden =
+          !helper || view !== "translate" || document.body.hasAttribute("data-editing");
         for (const item of buttons) {
           item.setAttribute("aria-pressed", String(item === button));
           document.getElementById(item.getAttribute("aria-controls")!)!.hidden = item !== button;
@@ -101,7 +122,7 @@ void bindProviders(setStatus)
         if (view === "queue") {
           void queue.refresh();
           timer = window.setInterval(() => {
-            if (!document.hidden && !document.activeElement?.closest("#queue-list")) {
+            if (!document.hidden) {
               void queue.refresh({ preserveStatusOnFailure: true });
             }
           }, QUEUE_REFRESH_INTERVAL_MS);
@@ -111,6 +132,35 @@ void bindProviders(setStatus)
     }
     if (location.hash === "#library") {
       document.querySelector<HTMLButtonElement>('[aria-controls="library"]')!.click();
+      document.body.classList.add("collection");
+      const study = bindStudyLibrary();
+      const field = (id: string) => document.getElementById(id)!;
+      field("library-views").hidden = false;
+      field("study-view").hidden = false;
+      field("jobs-view").hidden = !native;
+      field("history-view").hidden = !helper;
+      for (const id of ["saved-view", "history-view", "study-view", "jobs-view"]) {
+        field(id).addEventListener("click", () => {
+          for (const item of Array.from(document.querySelectorAll("#library-views button")))
+            item.setAttribute("aria-pressed", String(item.id === id));
+          field("study-card").hidden = id !== "study-view";
+          field("saved-card").hidden = id !== "saved-view";
+          field("subtitle-library-card").hidden = id !== "history-view";
+          field("queue").hidden = id !== "jobs-view";
+          window.clearInterval(timer);
+          if (id === "study-view") void study();
+          setStatus("");
+          if (id === "jobs-view") {
+            field("library").after(field("queue"));
+            field("enqueue-current").hidden = true;
+            void queue.refresh();
+            timer = window.setInterval(() => {
+              if (!document.hidden) void queue.refresh({ preserveStatusOnFailure: true });
+            }, QUEUE_REFRESH_INTERVAL_MS);
+          }
+        });
+      }
+      document.getElementById("open-collection")!.hidden = true;
       document.getElementById("views")!.hidden = true;
       document.querySelector("header span")!.textContent = "Video library";
       document.title = document.documentElement.lang === "zh-CN" ? "视频库 · FluentFrame" : "Library · FluentFrame";

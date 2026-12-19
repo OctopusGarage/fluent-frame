@@ -418,3 +418,26 @@ describe("QueueStore", () => {
     });
   });
 });
+
+it("honors a stop only for the matching claim and never restarts a stopped task on recovery", async () => {
+  await withTempDir(async dir => {
+    let time = Date.now();
+    const store = createQueueStore(join(dir,"jobs.json"),{now:()=>new Date(time).toISOString(),staleRunningMs:50});
+    const {job} = await store.enqueue({videoId:"dQw4w9WgXcQ",captionLanguage:"en"});
+    const first = (await store.claimNext())!.claimId!;
+    await expect(store.requestCancellation(job.id,"older")).rejects.toThrow(/changed/);
+    expect((await store.getQueue()).jobs[0]?.cancelRequested).toBeUndefined();
+    expect((await store.requestCancellation(job.id, first)).jobs[0]?.cancelRequested).toBe(true);
+    expect((await store.markProgress(job.id,{completedBatches:1,totalBatches:2},first))?.cancelRequested).toBe(true);
+    expect((await store.markFailed(job.id,"Disconnected",first))?.error).toBe("Stopped by you");
+    await store.retry(job.id);
+    const next = (await store.claimNext())!;
+    expect(next.cancelRequested).toBeUndefined();
+    await expect(store.requestCancellation(job.id, first)).rejects.toThrow(/changed/);
+    await store.requestCancellation(job.id, next.claimId!);
+    time += 100;
+    await store.recoverStaleRunningJobs();
+    expect(await store.claimNext()).toBeUndefined();
+    expect((await store.getQueue()).jobs[0]?.error).toBe("Stopped by you");
+  });
+});

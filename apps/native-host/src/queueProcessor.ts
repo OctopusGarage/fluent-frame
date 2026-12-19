@@ -22,7 +22,9 @@ export function createQueuedJobProcessor(config: HostConfig, logger: Logger, sto
       videoId: job.videoId,
       details: { captionLanguage: job.captionLanguage, title: job.title },
     });
-    const output = await runVideoProcessingPipeline(config, {
+    const controller = new AbortController();
+    const playback = {positionMs:0,cancelled:false,signal:controller.signal};
+    const output = await runVideoProcessingPipeline({...config,playback}, {
       videoId: job.videoId,
       captionLanguage: job.captionLanguage,
       ...(job.title ? { title: job.title } : {}),
@@ -31,7 +33,11 @@ export function createQueuedJobProcessor(config: HostConfig, logger: Logger, sto
           completedBatches: progress.completedBatches,
           totalBatches: progress.totalBatches,
         }, claimId);
-        if (!updated) return;
+        if (!updated || updated.cancelRequested) {
+          playback.cancelled = true;
+          controller.abort();
+          throw Error(updated ? "Stopped by you" : "Queue claim lost");
+        }
         await logger.log({
           level: "info",
           component: "queueProcessor",

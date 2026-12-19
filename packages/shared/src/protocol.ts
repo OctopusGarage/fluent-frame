@@ -83,6 +83,7 @@ export type CachedVideoSummary = {
 export type AgentName = "codex" | "claude";
 
 export type HostHealth = {
+  modelProfiles?: string[];
   version: string;
   workflowVersion: string;
   agent: AgentName;
@@ -133,6 +134,7 @@ export type HostRequest =
   | { id: string; type: "clearVideoCache"; videoId: string; captionLanguage: string }
   | { id: string; type: "enqueueVideo"; videoId: string; captionLanguage: string; url?: string; title?: string }
   | { id: string; type: "getQueue" }
+  | { id: string; type: "cancelQueueJob"; jobId: string; claimId: string }
   | { id: string; type: "removeQueueJob"; jobId: string }
   | { id: string; type: "retryQueueJob"; jobId: string }
   | { id: string; type: "getPersonalNotes" }
@@ -218,6 +220,10 @@ export function parseHostRequest(value: unknown): HostRequest {
       ...(url ? { url } : {}),
       ...(title ? { title } : {}),
     };
+  }
+  if (raw.type === "cancelQueueJob") {
+    if (typeof raw.claimId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(raw.claimId)) throw Error("Invalid queue claim");
+    return {id, type:"cancelQueueJob",jobId:parseQueueJobId(raw.jobId),claimId:raw.claimId};
   }
   if (raw.type === "removeQueueJob") {
     return { id, type: "removeQueueJob", jobId: parseQueueJobId(raw.jobId) };

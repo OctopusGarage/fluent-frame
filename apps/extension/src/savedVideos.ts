@@ -1,7 +1,7 @@
 import { extractYoutubeVideoIdFromUrl } from "./youtubeUrl.js";
 import { formatPopupRelativeTime } from "./popupRelativeTime.js";
 
-type SavedVideo = { videoId: string; title: string; savedAt: number };
+type SavedVideo = { videoId: string; title: string; savedAt: number; position?: number };
 const prefix = "savedVideo:";
 
 export function bindSavedVideos(native: boolean, loadHistory: () => void) {
@@ -19,6 +19,34 @@ export function bindSavedVideos(native: boolean, loadHistory: () => void) {
   const list = byId("saved-list");
   const notice = byId("save-status");
   const current = button("save-current");
+  const full = location.hash === "#library";
+  if (full) {
+    byId("saved-hint").hidden = false;
+    const importer = byId("import-links");
+    importer.hidden = false;
+    const lines = importer.querySelector("textarea")!;
+    importer.querySelector("button")!.onclick = async () => {
+      const ids = [...new Set(lines.value.split(/\s+/).filter(Boolean).map(extractYoutubeVideoIdFromUrl))];
+      if (!ids.length || ids.includes(undefined)) {
+        notice.textContent = "Paste a YouTube video or Shorts link.";
+        return;
+      }
+      try {
+        const existing = await chrome.storage.local.get(ids.map((id) => prefix + id));
+        const additions = Object.fromEntries(
+          ids
+            .filter((id) => !existing[prefix + id])
+            .map((videoId) => [prefix + videoId, { videoId, title: videoId, savedAt: Date.now() }]),
+        );
+        await chrome.storage.local.set(additions);
+        lines.value = "";
+        notice.textContent = Object.keys(additions).length ? "Saved to Library." : "Already in Library.";
+        await load();
+      } catch {
+        notice.textContent = "Could not save changes.";
+      }
+    };
+  }
   let saved: SavedVideo[] = [];
   let limit = 20;
   let revision = 0;
@@ -81,7 +109,44 @@ export function bindSavedVideos(native: boolean, loadHistory: () => void) {
             notice.textContent = "Could not remove video. Try again.";
           }
         };
-        row.append(link, remove);
+        row.append(link);
+        if (full) {
+          if (v.position && Number.isFinite(v.position) && v.position > 0) {
+            link.href += "&t=" + Math.floor(v.position) + "s";
+            detail.textContent +=
+              " · " + Math.floor(v.position / 60) + ":" + String(Math.floor(v.position % 60)).padStart(2, "0");
+          }
+          const rename = document.createElement("button");
+          rename.textContent = "Rename";
+          rename.onclick = () => {
+            const editor = document.createElement("input");
+            editor.value = v.title;
+            editor.maxLength = 300;
+            editor.setAttribute("aria-label", "Enter a video title");
+            link.replaceWith(editor);
+            editor.select();
+            rename.textContent = "Save";
+            const submit = async () => {
+              const title = editor.value.trim();
+              if (!title) return editor.focus();
+              const key = prefix + v.videoId;
+              try {
+                const latest = (await chrome.storage.local.get(key))[key];
+                if (latest) await chrome.storage.local.set({ [key]: { ...latest, title, custom: true } });
+                await load();
+              } catch {
+                notice.textContent = "Could not save changes.";
+              }
+            };
+            rename.onclick = submit;
+            editor.onkeydown = (event) => {
+              if (event.key === "Enter" && !event.isComposing) void submit();
+              if (event.key === "Escape") render();
+            };
+          };
+          row.append(rename);
+        }
+        row.append(remove);
         return row;
       }),
     );
@@ -111,8 +176,10 @@ export function bindSavedVideos(native: boolean, loadHistory: () => void) {
   async function save(video: SavedVideo) {
     try {
       const key = prefix + video.videoId;
-      const exists = (await chrome.storage.local.get(key))[key];
+      const exists = (await chrome.storage.local.get(key))[key] as (SavedVideo & { custom?: boolean }) | undefined;
       if (!exists) await chrome.storage.local.set({ [key]: { ...video, savedAt: video.savedAt || Date.now() } });
+      else if (exists.title === video.videoId && video.title !== video.videoId && !exists.custom)
+        await chrome.storage.local.set({ [key]: { ...exists, title: video.title } });
       notice.textContent = exists ? "Already in Library." : "Saved to Library.";
       url.removeAttribute("aria-invalid");
       url.value = search.value = label.value = "";

@@ -74,6 +74,7 @@ export function createPopupQueue(deps: PopupQueueDeps) {
       const response = (await deps.runtime.sendMessage({ type: "getQueue" })) as HostResponse;
       if (id !== refreshId) return;
       if (response?.ok && response.type === "queue") {
+        if (current && JSON.stringify(current) === JSON.stringify(response.queue)) return;
         render(response.queue);
         return;
       }
@@ -88,6 +89,7 @@ export function createPopupQueue(deps: PopupQueueDeps) {
   }
 
   async function sendAction(message: unknown): Promise<void> {
+    refreshId++;
     let response: HostResponse;
     try {
       response = (await deps.runtime.sendMessage(message)) as HostResponse;
@@ -151,6 +153,12 @@ export function createPopupQueue(deps: PopupQueueDeps) {
         running.textContent = queue.jobs.length ? "No jobs match this filter." : "Add a video to get started.";
       else if (!runningJob || !jobs.includes(runningJob)) running.textContent = "";
     }
+    const focused = deps.doc.activeElement;
+    const previous = focused?.closest<HTMLElement>("[data-job]");
+    const actionIndex = previous
+      ? Array.from(previous.querySelectorAll("button")).indexOf(focused as HTMLButtonElement)
+      : -1;
+    const offset = list.scrollTop;
     list.replaceChildren(
       ...jobs.slice(0, limit).map((job) => {
         const item = deps.doc.createElement("article");
@@ -159,6 +167,7 @@ export function createPopupQueue(deps: PopupQueueDeps) {
         const detail = deps.doc.createElement("div");
         const actions = deps.doc.createElement("div");
         item.className = "queue-job";
+        item.dataset.job = job.id;
         item.dataset.status = job.status;
         text.className = "queue-job-text";
         title.className = "queue-job-title";
@@ -171,7 +180,12 @@ export function createPopupQueue(deps: PopupQueueDeps) {
         } else if (job.status === "queued") {
           detail.textContent = `Queued · ${formatPopupRelativeTime(job.createdAt)}`;
         } else {
-          detail.textContent = job.status === "failed" ? "Failed · " + (job.error || "Try again") : jobDetail(job);
+          detail.textContent =
+            job.error === "Stopped by you"
+              ? job.error
+              : job.status === "failed"
+                ? "Failed · " + (job.error || "Try again")
+                : jobDetail(job);
         }
         text.append(title, detail);
         actions.className = "queue-job-actions";
@@ -194,6 +208,14 @@ export function createPopupQueue(deps: PopupQueueDeps) {
           });
           actions.append(open);
         }
+        if (job.status === "running" && job.claimId) {
+          const stop = deps.doc.createElement("button");
+          stop.textContent = job.cancelRequested ? "Stopping…" : "Stop";
+          stop.disabled = Boolean(job.cancelRequested);
+          stop.title = "Stop after this batch";
+          stop.onclick = () => void sendAction({ type: "cancelQueueJob", jobId: job.id, claimId: job.claimId });
+          actions.append(stop);
+        }
         if (job.status !== "running") {
           const remove = deps.doc.createElement("button");
           remove.type = "button";
@@ -207,6 +229,13 @@ export function createPopupQueue(deps: PopupQueueDeps) {
         return item;
       }),
     );
+    if (previous && focused) {
+      const row = Array.from(list.children).find((el) => (el as HTMLElement).dataset.job === previous.dataset.job);
+      const actions = Array.from(row?.querySelectorAll("button") ?? []);
+      const next = actions[actionIndex] ?? actions[0] ?? filter;
+      next?.focus({ preventScroll: true });
+      list.scrollTop = offset;
+    }
   }
 
   function bindUrlForm(): void {

@@ -67,5 +67,32 @@ it("ignores stale reads when YouTube navigates during a lookup", async () => {
   await vi.waitFor(() => expect(button.title).toBe("Open Library"));
   expect(set).toHaveBeenCalledWith({ ["savedVideo:" + id]: expect.objectContaining({ videoId: id }) });
   sync();
-  expect(get).toHaveBeenCalledTimes(2);
+  expect(get).toHaveBeenCalledTimes(3);
+});
+
+it("shares the title shortcut with the panel and resumes only the bookmarked main player", async () => {
+  document.body.innerHTML =
+    '<div id="ff-panel" lang="zh-CN"><button id="ff-save-video"><span></span></button></div><ytd-watch-metadata><div id="title"><h1>Football match</h1></div></ytd-watch-metadata><div id="movie_player"><video></video></div><video class="preview"></video>';
+  const local: Record<string, unknown> = {};
+  const storage = {
+    local: { get: async () => ({ ...local }), set: vi.fn(async (data) => Object.assign(local, data)) },
+    onChanged: { addListener: vi.fn() },
+  };
+  let videoId: string | undefined = "dQw4w9WgXcQ";
+  const sync = bindVideoBookmark(document, () => videoId, storage as unknown as typeof chrome.storage);
+  const inline = document.querySelector<HTMLButtonElement>("#ff-bookmark-inline")!;
+  await vi.waitFor(() => expect(inline.disabled).toBe(false));
+  inline.click();
+  await vi.waitFor(() => expect(inline.textContent).toContain("已收藏"));
+  document.querySelector(".preview")!.dispatchEvent(new Event("pause"));
+  expect(storage.local.set).toHaveBeenCalledOnce();
+  const video = document.querySelector("video")!;
+  video.currentTime = 57;
+  video.dispatchEvent(new Event("pause"));
+  await vi.waitFor(() =>
+    expect(local["savedVideo:dQw4w9WgXcQ"]).toMatchObject({ title: "Football match", position: 57 }),
+  );
+  videoId = undefined;
+  sync();
+  expect(inline.isConnected).toBe(false);
 });

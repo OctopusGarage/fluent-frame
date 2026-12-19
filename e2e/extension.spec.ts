@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { extensionIdFromContext, launchExtensionContext, writeNativeHostManifests } from "./helpers.js";
 
+// The visual suite switches locales and writes two captures at each checkpoint.
+if (process.env.FF_UI_EVAL) test.setTimeout(120_000);
+
 async function installMockNativeHost(
   extensionId: string,
   dir: string,
@@ -285,6 +288,9 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await page.locator('[aria-controls="ff-phrase-list"]').click();
     await expect(page.locator("#ff-phrase-list")).toBeVisible();
     await evaluateSurface(page, "history", "#ff-panel");
+    const known = page.locator('#ff-phrase-list [data-action="known"]').first();
+    await known.click();
+    await expect(known).toHaveAttribute("aria-pressed","true");
     await page.locator('[aria-controls="ff-notes-list"]').click();
     await expect(page.locator("#ff-notes-list")).toBeVisible();
     await evaluateSurface(page, "notes-empty", "#ff-panel");
@@ -343,7 +349,21 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
       await page.locator("#ff-display summary").press("Enter");
       await evaluateSurface(page, "narrow", "#ff-panel");
     }
+    await page.goto(`chrome-extension://${extensionId}/popup.html#library`);
+    await page.locator("#study-view").click();
+    await expect(page.locator(".study-entry strong").first()).toHaveText("all-action affair");
+    await page.locator(".study-entry textarea").first().fill("Remember this one");
+    await page.locator(".study-entry button").first().click();
+    await expect(page.locator("#study-message")).toHaveText("Reflection saved.");
+    await page.reload();
+    await page.locator("#study-view").click();
+    await expect(page.locator(".study-entry textarea").first()).toHaveValue("Remember this one");
+    await evaluateSurface(page,"study-library","body");
+    await page.locator("#study-filter").selectOption("known");
+    await expect(page.locator(".study-entry")).toHaveCount(1);
+    await page.locator("#study-export").click();
     await page.goto(`chrome-extension://${extensionId}/popup.html`);
+    await page.reload();
     await expect(page.getByRole("button", { name: "Generate learning subtitles" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Hide/show page pane" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Reset page pane layout" })).toBeVisible();
@@ -474,6 +494,25 @@ test("Chrome-only captions work without a host and release the translator on nav
     const savedPage = await opened;
     await expect(savedPage.locator("#saved-list article")).toHaveCount(1);
     await evaluateSurface(savedPage, "library-tab", "body");
+    await savedPage.locator("#import-links summary").click();
+    await savedPage.locator("#import-links textarea").fill("https://youtu.be/o3RPPjzciqo");
+    await savedPage.locator("#import-links button").click();
+    await expect(savedPage.locator("#saved-list article")).toHaveCount(1);
+    await savedPage.getByRole("button",{name:"Rename"}).click();
+    await savedPage.locator("#saved-list input").fill("Football practice");
+    await savedPage.locator("#saved-list input").press("Enter");
+    await expect(savedPage.locator("#saved-list strong")).toHaveText("Football practice");
+    await savedPage.evaluate(async () => {
+      const key = "savedVideo:o3RPPjzciqo";
+      const video = (await chrome.storage.local.get(key))[key] as object;
+      await chrome.storage.local.set({[key]:{...video,position:67}});
+    });
+    await expect(savedPage.locator("#saved-list a")).toHaveAttribute("href",/t=67s/);
+    await evaluateSurface(savedPage,"library-resume","body");
+    await savedPage.locator("#ff-ui-language").selectOption("zh-CN");
+    await expect(savedPage.locator("#saved-list small")).toContainText("从 1:07 继续观看");
+    await savedPage.locator("#ff-ui-language").selectOption("en");
+    await expect(popup.locator("#ff-ui-language")).toHaveValue("en");
     await savedPage.close();
     await popup.locator('[aria-controls="library"]').click();
     await expect(popup.locator("#saved-list article")).toHaveCount(1);
@@ -588,7 +627,9 @@ test.describe("Applied translation settings", () => {
         if (engine !== "chrome") await expect(popup.locator("#status")).not.toBeEmpty();
         await evaluateSurface(popup, "popup-active-" + engine, "body");
         if (engine === "magpie") {
-          await popup.locator("#setup summary").press("Enter");
+          await expect(popup.locator("#generate")).toHaveText("Check setup");
+          await popup.locator("#generate").click();
+          await expect(popup.locator("#refresh-health")).toBeFocused();
           await evaluateSurface(popup, "popup-setup-missing", "body");
         }
       } finally {

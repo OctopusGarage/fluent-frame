@@ -32,6 +32,7 @@ export async function buildHealth(config: HostConfig): Promise<HostHealth> {
   ]);
   return {
     version: "0.1.0",
+    ...(config.models ? { modelProfiles: Object.keys(config.models).filter(key=>/^[a-zA-Z0-9_.-]{1,48}$/.test(key)) } : {}),
     workflowVersion: WORKFLOW_VERSION,
     agent: config.agent,
     cacheDir: config.cacheDir,
