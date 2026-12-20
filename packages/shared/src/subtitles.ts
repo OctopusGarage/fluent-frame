@@ -48,7 +48,11 @@ export function parseSrt(content: string): RawSubtitleCue[] {
     if (startMs === undefined || endMs === undefined || endMs <= startMs) {
       continue;
     }
-    cues.push({ id, startMs, endMs, text: lines.slice(2).join(" ") });
+    const text = lines.slice(2).join(" ");
+    // Auto captions sometimes put a sentence delimiter on screen for several seconds.
+    // Preserve pauses (...), music symbols, numbers and the original IDs of speech.
+    if (/^[.,，。]$/u.test(text)) continue;
+    cues.push({ id, startMs, endMs, text });
   }
   return cues;
 }

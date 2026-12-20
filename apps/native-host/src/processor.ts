@@ -145,6 +145,12 @@ export async function processVideo(
   let cachedPartial = await readCachedPartialResult(deps.cacheDir, videoId, captionLanguage).catch(() => undefined);
   if (cachedPartial && deps.verifySource && cachedPartial.result.sourceDigest !== digest.sourceDigest)
     cachedPartial = undefined;
+  // Older checkpoints can include cues discarded by today's parser. Resuming
+  // them would count missing IDs as completed work and stall playback.
+  if (cachedPartial) {
+    const ids = new Set(fallbackSubtitles.map((cue) => cue.id));
+    if (cachedPartial.output.subtitles.some((cue) => !ids.has(cue.id))) cachedPartial = undefined;
+  }
   const totalBatches = deps.cueProgress ? fallbackSubtitles.length : prepareCaptionBatches(captionText).length;
   await deps.onEvent?.({
     type: "cacheStatus",

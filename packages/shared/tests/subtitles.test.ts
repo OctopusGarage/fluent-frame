@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { findCueAtMs, parseSrt, parseVtt } from "../src/subtitles.js";
 
 describe("parseSrt", () => {
+  it("drops detached delimiters without renumbering speech or stripping meaningful symbols", () => {
+    const input = ["Hi.", ".", ",", "♪", "...", "3.14", "。", "，", "I"]
+      .map((text, i) => `${i + 1}\n00:00:0${i},000 --> 00:00:0${i + 1},000\n${text}`)
+      .join("\n\n");
+    expect(parseSrt(input).map(({ id, text }) => [id, text])).toEqual([
+      [1, "Hi."], [4, "♪"], [5, "..."], [6, "3.14"], [9, "I"],
+    ]);
+  });
+
   it("parses SRT cues into milliseconds", () => {
     const cues = parseSrt(`1
 00:00:01,000 --> 00:00:02,500

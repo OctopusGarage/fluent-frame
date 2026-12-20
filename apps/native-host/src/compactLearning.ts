@@ -51,7 +51,12 @@ export function collectLearning(items: unknown[], source: RawSubtitleCue[]) {
   const missing: number[] = [];
   for (const { text: original, ...cue } of source) {
     const item = byId.get(cue.id);
-    if (typeof item?.zh !== "string" || !item.zh.trim() || !Array.isArray(item.phrases)) {
+    if (
+      typeof item?.zh !== "string" ||
+      !item.zh.trim() ||
+      (/\p{L}/u.test(original) && /^[\p{P}\s]+$/u.test(item.zh)) ||
+      !Array.isArray(item.phrases)
+    ) {
       missing.push(cue.id);
       continue;
     }

@@ -17,6 +17,28 @@ afterEach(async () => {
 });
 
 describe("processVideo", () => {
+  it("ignores a checkpoint for a delimiter dropped from the new timeline", async () => {
+    const videoId = "dQw4w9WgXcQ";
+    const text = "1\n00:00:00,000 --> 00:00:01,000\n.\n\n2\n00:00:01,000 --> 00:00:02,000\nHello.";
+    const cue = { id: 1, startMs: 0, endMs: 1000, english: ".", chinese: "。", phraseIds: [] };
+    const output = { subtitles: [cue], phrases: [], translationOnly: true };
+    const { writeCachedPartialResult } = await import("../src/cache.js");
+    await writeCachedPartialResult(dir, {
+      ...output, videoId, sourceLanguage: "en", workflowVersion: WORKFLOW_VERSION, generatedAt: new Date().toISOString(),
+    }, { completedBatches: 1, totalBatches: 2, output });
+    expect(await readCachedPartialResult(dir, videoId, "en")).toBeDefined();
+    const processed = await processVideo(videoId, "en", {
+      cacheDir: dir,
+      downloadCaptions: async () => text,
+      runAgent: async (_, options) => {
+        expect(options?.resumeFrom).toBeUndefined();
+        return { ...output, subtitles: [{ ...cue, id: 2, startMs: 1000, endMs: 2000, english: "Hello.", chinese: "你好。" }] };
+      },
+    });
+    expect(processed.mode).toBe("generated");
+    expect(processed.result.subtitles.map((s) => s.id)).toEqual([2]);
+  });
+
   it("returns cached result on second call", async () => {
     let downloads = 0;
     const deps = {

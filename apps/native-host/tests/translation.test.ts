@@ -304,7 +304,7 @@ it("recovers only invalid IDs, preserving good captions, local sounds and origin
       requests.push(ids);
       const items = [...ids]
         .reverse()
-        .map((id) => ({ id: String(id), en: "", zh: id === 3 && requests.length <= 2 ? "" : "你好", phrases: [] }));
+        .map((id) => ({ id: String(id), en: "", zh: id === 3 && requests.length <= 2 ? (requests.length === 1 ? "。" : "") : "你好", phrases: [] }));
       return Response.json({ choices: [{ message: { content: JSON.stringify({ items }) } }] });
     }),
   );

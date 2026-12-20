@@ -273,3 +273,19 @@ it("completes overlapping applause debris locally, preserving real spelling and 
   expect(requested).toEqual(["I", "a", "w", "Yes!"]);
   expect(output.subtitles[1]).toMatchObject({ english: "w", chinese: "[听不清]", phraseIds: [] });
 });
+
+it("keeps nearby context for sparse retries and reaches past short fragments", async () => {
+  const { learningContext } = await import("../src/learningContext.js");
+  const cues = Array.from({ length: 40 }, (_, i) => ({
+    id: i + 1, startMs: i * 1000, endMs: i * 1000 + 900, text: "word",
+  }));
+  const context = learningContext(cues);
+  const ids = (indices: number[]) => {
+    const rows: [number, string][] = JSON.parse(context(indices.map(i => cues[i]!)).split("\n")[1]!);
+    return rows.map(([id]) => id);
+  };
+  expect(ids([6])).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]);
+  const sparse = ids([6, 18, 32]);
+  expect(sparse).toHaveLength(12);
+  expect(sparse).toEqual(expect.arrayContaining([6, 8, 18, 20, 32, 34]));
+});
