@@ -22,7 +22,7 @@
 <div class="intro"><div class="eyebrow"><i></i><span data-zh="开源 Chrome 扩展">Open-source Chrome extension</span></div>
 <h1><span data-zh="看视频，">Learn English</span> <em data-zh="学英语。">as you watch.</em></h1>
 <p data-zh="在 YouTube 上对照双语字幕，读懂短语在原句中的意思。把值得记住的表达留到下次复习。">Follow YouTube with bilingual captions. Learn phrases in context and revisit them in the videos where you heard them.</p>
-<div class="actions"><a class="cta" href="#install"><span data-zh="安装 FluentFrame">Get started</span> <span>↓</span></a><a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md" data-zh="翻译引擎指南 ↗">Provider guide ↗</a></div>
+<div class="actions"><a class="cta" href="#install"><span data-zh="下载 FluentFrame">Download</span> <span>↓</span></a><a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md" data-zh="翻译引擎指南 ↗">Provider guide ↗</a></div>
 </div>
 <div class="demo" id="demo">
 <div class="film"><div class="tag" data-zh="互动示例">Interactive sample</div>
@@ -39,16 +39,22 @@
 <article><b>02</b><h3 data-zh="挑选值得学的表达">Choose what to study</h3><p data-zh="启用 AI 学习，查看中文释义、原句和难词音标。基础模式显示全部，标准模式略过简单表达，进阶模式只看难点。">AI study adds Chinese explanations, examples and selective IPA. Standard skips basic cards. Choose Foundation for all cards or Advanced for the hardest ones.</p></article>
 <article><b>03</b><h3 data-zh="回到原句复习">Return to the moment</h3><p data-zh="右键点击 YouTube 推荐视频即可收藏。继续上次进度，标记已掌握的短语，或把复习卡导出到 Anki。">Right-click a YouTube recommendation to save it. Resume where you paused, mark phrases as known or export review cards for Anki.</p></article>
 </div></section>
-<section id="install"><div><div class="eyebrow" data-zh="本地安装 · 主分支">Local install · main branch</div>
-<h2 data-zh="选择安装方式">Choose your setup</h2>
-<p data-zh="需要桌面版 Chrome、Git、Node.js 24+ 和 pnpm 10。首次安装时，在终端运行所选命令。">You'll need desktop Chrome, Git, Node.js 24+ and pnpm 10. Run the commands for your preferred setup in a terminal.</p>
-<a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md" data-zh="查看要求与数据流向 ↗">Requirements &amp; data use ↗</a></div>
-<div class="setup"><div id="modes"><button aria-pressed="true" data-zh="实时字幕">Live</button><button aria-pressed="false" data-zh="整片翻译">Full video</button><button aria-pressed="false" data-zh="AI 学习">AI study</button></div>
-<p id="details">Use Chrome Translator for live English captions. <a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md">See all installation options</a>.</p>
-<pre><code id="command">git clone https://github.com/OctopusGarage/fluent-frame.git
-cd fluent-frame
-pnpm run setup --browser-only</code></pre><button id="copy" aria-live="polite">Copy commands</button>
-<p data-zh="在 chrome://extensions 开启开发者模式，点击「加载已解压的扩展程序」，选择 apps/extension/dist。使用本地助手时，按终端提示绑定扩展 ID。">Open chrome://extensions, enable Developer mode, click Load unpacked and select apps/extension/dist. For the native helper, link the extension ID when prompted.</p></div>
+<section id="install"><div><div class="eyebrow" data-zh="免费下载 · 桌面版 Chrome">Free download · Desktop Chrome</div>
+<h2 data-zh="从实时字幕开始">Start with live captions</h2>
+<p data-zh="轻量版无需编程环境。下载并解压到固定目录，保留该文件夹。需要整片翻译或 AI 笔记？可直接选择完整版。">No build tools needed. Unzip the extension into a permanent folder. For full videos or AI notes, choose the helper installer instead.</p>
+<a class="cta download" href="https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip" data-zh="下载 Chrome 插件 ZIP ↓">Download Chrome ZIP ↓</a>
+<p><a href="https://github.com/OctopusGarage/fluent-frame/releases/latest" data-zh="发行记录与 SHA256 校验 ↗">Release notes &amp; checksums ↗</a></p>
+<a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md" data-zh="翻译设置与数据流向 ↗">Providers &amp; data use ↗</a></div>
+<div class="setup"><div id="modes"><button aria-pressed="true" data-zh="轻量版">ZIP</button><button aria-pressed="false">macOS / Linux</button><button aria-pressed="false">Windows</button></div>
+<p id="details"></p>
+<div id="terminal" hidden><pre><code id="command"></code></pre><button id="copy" aria-live="polite">Copy commands</button></div>
+<ol><li data-zh="打开 chrome://extensions 并启用开发者模式。">Open chrome://extensions and turn on Developer mode.</li>
+<li id="folder" data-zh="点击「加载已解压的扩展程序」，选择包含 manifest.json 的文件夹。">Click Load unpacked and select the folder containing manifest.json.</li>
+<li data-zh="固定扩展，准备 Chrome 语言包。打开 YouTube 英文 CC，在面板开始翻译。">Pin the extension and prepare a Chrome language pack. Turn on English CC on YouTube and start translation.</li></ol>
+<details><summary data-zh="升级、诊断与卸载">Updates, checks and removal</summary>
+<p data-zh="轻量版用新版 ZIP 替换原目录内容，在扩展管理页点重新加载。完整版可重新运行安装命令。卸载前先从视频库导出备份。">For ZIP updates, replace the contents of the same folder and click Reload in Chrome. For the helper, rerun the installer. Export your library before removal.</p>
+<a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md" data-zh="完整操作和旧版迁移 ↗">Commands and migration ↗</a></details>
+<details><summary data-zh="从源码构建">Build from source</summary><p data-zh="开发者可以继续使用 Git、Node.js 和 pnpm。">Developers can still use Git, Node.js and pnpm.</p><a href="https://github.com/OctopusGarage/fluent-frame#quick-start">README ↗</a></details></div>
 </section>
 </main>
 <footer><strong>FluentFrame</strong><span>MIT</span><a href="https://github.com/OctopusGarage/fluent-frame/blob/main/SECURITY.md" data-zh="安全">Security</a><a href="https://github.com/OctopusGarage/fluent-frame/issues" data-zh="反馈 ↗">Issues ↗</a></footer>
