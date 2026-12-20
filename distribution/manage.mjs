@@ -148,6 +148,14 @@ else if (cmd === "doctor") {
   console.log("Chrome registration OK");
 } else if (cmd === "uninstall") {
   if (readFileSync(join(app, ".managed"), "utf8") !== name) throw Error("Unmanaged installation");
+  if (mac) {
+    const plist = join(home, "Library", "LaunchAgents", "com.fluentframe.drive-backup.plist");
+    if (existsSync(plist)) {
+      const worker = execFileSync("/usr/bin/plutil", ["-extract", "ProgramArguments.1", "raw", plist], {encoding:"utf8"}).trim();
+      if (worker === join(app, "host-runtime", "driveBackup.js"))
+        execFileSync(process.execPath, [join(app, "drive-backup-macos.mjs"), "disable"]);
+    }
+  }
   if (registered()) {
     const backup = join(app, "previous-manifest.json");
     if (win) registry("delete",reg,"/ve","/f");

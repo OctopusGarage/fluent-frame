@@ -170,7 +170,10 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
     const prefsVersion = preferenceVersion;
     mastered.clear();
     if (!storage?.local) return;
-    void storage.local.get(null).then(
+    const selected = storage.local.getKeys
+      ? storage.local.getKeys().then(keys=>storage.local.get(["learningFilters",...keys.filter(k=>k.startsWith("mastered:"+video+":"))]))
+      : storage.local.get(null);
+    void selected.then(
       (data) => {
         if (version !== readVersion || result?.videoId !== video) return;
         for (const key in data) if (key.startsWith("mastered:" + video + ":")) mastered.add(key);

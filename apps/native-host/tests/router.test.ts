@@ -646,3 +646,44 @@ writeFileSync(join(process.cwd(), "dQw4w9WgXcQ.en.srt"), "1\\n00:00:00,000 --> 0
     }
   });
 });
+
+it("applies exact local reviews on cache and playback reads without modifying the stored result", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ff-review-"));
+  const cache = join(home, "cache");
+  process.env.HOME = home;
+  process.env.FF_CACHE_DIR = cache;
+  const videoId = "dQw4w9WgXcQ";
+  const cue = { id: 7, startMs: 100, endMs: 900, english: "Good morning", chinese: "早", phraseIds: ["p"] };
+  const original: LearningSubtitleResult = {
+    videoId, sourceLanguage: "en", workflowVersion: WORKFLOW_VERSION, generatedAt: new Date().toISOString(),
+    subtitles: [cue],
+    phrases: [{ id: "p", cueId: 7, phrase: "Good morning", meaningZh: "早", explanationEn: "A morning greeting", difficulty: "basic" }],
+  };
+  try {
+    const folder = join(home, ".fluent-frame", "reviews");
+    await mkdir(folder, { recursive: true });
+    const path = join(folder, videoId + ".json");
+    await writeCachedResult(cache, original);
+    const load = (type = "getCachedVideo") => handleRequest({ id: "review", type, videoId, captionLanguage: "en" });
+    const edit = { startMs: 100, endMs: 900, english: cue.english, field: "chinese", before: "早", after: "早上好" };
+    const save = (edits: unknown[]) => writeFile(path, JSON.stringify({ version: 1, videoId, edits }));
+    await save([edit, { ...edit, field: "meaningZh", phrase: "Good morning", after: "早安" }]);
+    for (const type of ["getCachedVideo", "processVideo"]) {
+      expect(await load(type)).toMatchObject({ type: "result", result: {
+        subtitles: [{ chinese: "早上好" }], phrases: [{ meaningZh: "早安" }],
+      } });
+    }
+    expect(await readCachedResult(cache, videoId, "en")).toEqual(original);
+    for (const edits of [[{ ...edit, before: "新" }], [{ ...edit, endMs: 901 }],
+      [{ ...edit, english: "Other" }], [edit, edit], [{ ...edit, field: "id" }]]) {
+      await save(edits);
+      expect(await load()).toMatchObject({ result: original });
+    }
+    await writeFile(path, "{");
+    expect(await load()).toMatchObject({ result: original });
+    await rm(path);
+    expect(await load()).toMatchObject({ result: original });
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});

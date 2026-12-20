@@ -1,3 +1,4 @@
+import { archive, archived, archivedSummaries } from "./localLibrary.js";
 import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -152,7 +153,14 @@ export async function readCachedResult(
 
 export async function readCacheEntry(cacheDir: string, videoId: string, captionLanguage: string): Promise<CacheEntry> {
   try {
-    const content = await readFile(resultPath(cacheDir, videoId, captionLanguage), "utf8");
+    const path = resultPath(cacheDir, videoId, captionLanguage);
+    const content = await readFile(path, "utf8").catch(error => {
+      if (error.code === "ENOENT") {
+        const copy = archived(path);
+        if (copy) return copy;
+      }
+      throw error;
+    });
     const parsed = JSON.parse(content) as unknown;
     if (!hasCacheIdentity(parsed)) {
       throw new Error(INVALID_CACHE_MESSAGE);
@@ -178,6 +186,7 @@ export async function readCacheEntry(cacheDir: string, videoId: string, captionL
 
 export async function writeCachedResult(cacheDir: string, result: LearningSubtitleResult): Promise<void> {
   const path = resultPath(cacheDir, result.videoId, result.sourceLanguage);
+  archive(path, result);
   await writeJsonFileAtomically(path, result);
 }
 
@@ -209,12 +218,13 @@ export async function writeCachedVideoTitle(
 }
 
 export async function listCachedVideoSummaries(cacheDir: string): Promise<CachedVideoSummary[]> {
+  const stored=archivedSummaries(cacheDir,WORKFLOW_VERSION);
   let videoDirs;
   try {
     videoDirs = await readdir(cacheDir, { withFileTypes: true });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return [];
+      return stored;
     }
     throw error;
   }
@@ -265,6 +275,8 @@ export async function listCachedVideoSummaries(cacheDir: string): Promise<Cached
       }
     }
   }
+  const known=new Set(summaries.map(s=>s.videoId+":"+s.captionLanguage));
+  summaries.push(...stored.filter(s=>!known.has(s.videoId+":"+s.captionLanguage)));
   return summaries.sort((left, right) => Date.parse(right.sortAt) - Date.parse(left.sortAt));
 }
 

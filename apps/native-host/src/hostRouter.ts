@@ -1,3 +1,4 @@
+import { loadReviewedText } from "./reviewedText.js";
 import { parseHostRequest, type HostResponse } from "@fluent-frame/shared";
 import { scopeTranslation } from "./translationConfig.js";
 import { loadHostConfig } from "./config.js";
@@ -45,7 +46,12 @@ export async function handleRequest(input: unknown, emit?: (response: HostRespon
   });
   if (playback && request.type === "processVideo" && request.stream) config.playback = playback;
   const startedAt = Date.now();
-  const response = await handleParsedRequest(request, { config, logger, ...(emit ? { emit } : {}) });
+  const review = request.type === "getCachedVideo" || request.type === "processVideo"
+    ? await loadReviewedText(config, request.videoId)
+    : (message: HostResponse) => message;
+  const response = review(await handleParsedRequest(request, {
+    config, logger, ...(emit ? { emit: (message: HostResponse) => emit(review(message)) } : {}),
+  }));
   await logger.log({
     level: response.ok ? "info" : "error",
     component: "hostRouter",

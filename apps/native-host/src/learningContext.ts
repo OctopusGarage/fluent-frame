@@ -13,10 +13,22 @@ export function localCaption(cues: RawSubtitleCue[], index: number) {
       localSound(before.text) && localSound(after.text)) return "[听不清]";
 }
 
+const unfinished = (text: string) => /\b(?:for|to|from|by|with|of|at|the|a|an|called|named)\s*$/i.test(text);
+
 // Look up neighbours in the original timeline, never in the order workers finish.
 // Include internal gaps on sparse retries. Only target IDs can receive output.
 export function learningContext(cues: RawSubtitleCue[]) {
-  const speech = cues.filter((_, i) => !localCaption(cues, i));
+  const bridged = new Set<number>();
+  const speech = cues.filter((cue, i) => {
+    if (!localCaption(cues, i)) return true;
+    const left = cues[i - 1], right = cues[i + 1];
+    // A single crowd reaction can span an unfinished sentence. Allow small
+    // caption timing jitter but never bridge a pause or a music transition.
+    if (left && right && unfinished(left.text) && /^\[(applause|cheering)\]$/i.test(cue.text.trim()) &&
+        cue.startMs - left.endMs <= 250 && right.startMs - cue.endMs <= 250 &&
+        right.startMs - left.endMs <= 6000) bridged.add(right.id);
+    return false;
+  });
   const positions = new Map(speech.map((cue, index) => [cue.id, index]));
   return (targets: RawSubtitleCue[]) => {
     const wanted = new Set(targets.map((cue) => cue.id));
@@ -34,11 +46,14 @@ export function learningContext(cues: RawSubtitleCue[]) {
           if (!cue) break;
           const previous = speech[i - step]!;
           const gap = step > 0 ? cue.startMs - previous.endMs : previous.startMs - cue.endMs;
-          if (gap > gapLimitMs) break;
+          if (gap > gapLimitMs && !bridged.has(step > 0 ? cue.id : previous.id)) break;
           if (wanted.has(cue.id)) break;
-          context.set(i, Math.min(offset, context.get(i) ?? Infinity));
+          // An ASR line often breaks just before the object or a name.
+          // Rank that continuation ahead of unrelated outer neighbours.
+          const completes = offset > 1 && step > 0 && unfinished(previous.text);
+          context.set(i, Math.min(completes ? 1.5 : offset, context.get(i) ?? Infinity));
           words += cue.text.trim().split(/\s+/).length;
-          if (offset >= neighbourLimit && words >= 12) break;
+          if (offset >= neighbourLimit && words >= 12 && !(step > 0 && unfinished(cue.text))) break;
         }
       }
     }

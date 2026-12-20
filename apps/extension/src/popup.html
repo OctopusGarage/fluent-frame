@@ -474,6 +474,16 @@
       #study-stats strong{display:block;font-size:21px;font-variant-numeric:tabular-nums}
       #study-stats small{color:var(--muted);font-size:12px}
       #study-stats div:nth-child(3) strong{color:var(--accent)}
+      #device-library[open]{background:#191f29;border:1px solid var(--line);border-radius:12px;padding:14px}
+      #device-library summary{font-weight:600}
+      #device-library #device-status{color:#94e6ce;margin:10px 0}
+      #device-library .row{gap:8px}
+      #device-snapshots,#device-search input{flex:1;min-width:0}
+      #device-search{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+      #device-results{list-style:none;padding:0;margin:0;overflow-wrap:anywhere}
+      #device-results li{padding:10px 0;border-bottom:1px solid var(--line)}
+      #device-results a{color:#94e6ce}
+      @media(max-width:520px){#device-library .row>*{width:100%;flex:auto}}
       .collection details{margin-block:14px}
       .collection details p,#playlist-state,#transfer-state{color:var(--muted);font-size:13px;line-height:1.6}
       #playlist-url{flex:1 1 185px}
@@ -627,6 +637,21 @@
           <div id="playlist-state" role="status"></div>
           <ul id="playlist-items"></ul>
           <button id="save-playlist" hidden>Save new videos</button>
+        </details>
+        <details id="device-library" hidden>
+          <summary>On this computer</summary>
+          <p id="device-status" role="status" style="overflow-wrap:anywhere"></p>
+          <div class="row">
+            <button id="device-sync">Sync with this computer</button>
+            <button id="device-backup">Back up on this computer</button>
+          </div>
+          <p id="device-description">Device backups include personal notes and generated materials. Playback positions and credentials stay separate.</p>
+          <button id="device-conflict" hidden>Use the device copy</button>
+          <div class="row"><select id="device-snapshots" style="max-width:100%" aria-label="Backup"></select>
+          <button id="device-restore">Restore missing items</button></div>
+          <form id="device-search"><input type="search" maxlength="160" aria-label="Search generated phrases" placeholder="Search generated phrases" /><button>Search</button></form>
+          <ul id="device-results"></ul>
+          <button id="device-more" hidden>Show more</button>
         </details>
         <details id="library-transfer" hidden>
           <summary>Backup &amp; transfer</summary>

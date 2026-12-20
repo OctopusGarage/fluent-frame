@@ -42,6 +42,15 @@ test("signed-in page supplies English CC on cache miss, then reopens offline", a
       if (url.origin !== origin) return route.abort();
       if (url.pathname === "/api/timedtext") {
         downloads++;
+        if (videoId === "lateTrack01") {
+          if (url.searchParams.get("fmt") === "json3") {
+            return route.fulfill({ json: { events: [
+              { tStartMs: 0, dDurationMs: 6000, segs: [{ utf8: "Late English track." }] },
+            ] } });
+          }
+          await route.fulfill({ status: 200, body: "" });
+          return;
+        }
         if (await route.request().headerValue("cookie") !== "fixture=test-only" ||
             url.searchParams.get("fmt") !== "vtt" || url.searchParams.get("lang") !== "en") return route.abort();
         return route.fulfill({ contentType: "text/vtt", body: "WEBVTT\n\n00:00.000 --> 00:03.000\nHello world.\n\n00:03.000 --> 00:06.000\nGoodbye." });
@@ -78,6 +87,30 @@ test("signed-in page supplies English CC on cache miss, then reopens offline", a
     await expect(page.locator("#ff-english")).toHaveText("Downloaded fallback.");
     expect(downloads).toBe(2);
     expect(await readCachedCaptions(cache, videoId, "en")).toContain("Downloaded fallback.");
+    videoId = "lateTrack01";
+    await page.goto(origin + "/watch?v=" + videoId);
+    await page.locator("#movie_player").evaluate(player => {
+      const button = document.createElement("button");
+      button.className = "ytp-subtitles-button";
+      button.setAttribute("aria-pressed", "false");
+      player.append(button);
+      Object.defineProperty(player.querySelector("video")!, "readyState", { value: 4 });
+      let current = {};
+      Object.assign(player, {
+        getOption: (_: string, key: string) => key === "tracklist" ? [] : current,
+        setOption: (_: string, key: string, track: { languageCode?: string }) => {
+          current = track;
+          button.setAttribute("aria-pressed", String(Boolean(track.languageCode)));
+          if (key === "track" && track.languageCode === "en") {
+            setTimeout(() => void fetch("/api/timedtext?v=lateTrack01&lang=en&fmt=json3"), 350);
+          }
+        },
+      });
+    });
+    await page.locator("#ff-generate").click();
+    await expect(page.locator("#ff-english")).toHaveText("Late English track.");
+    expect(await readCachedCaptions(cache, videoId, "en")).toContain("Late English track.");
+    await expect(page.locator(".ytp-subtitles-button")).toHaveAttribute("aria-pressed", "false");
     expect(await readFile(join(dir, ".fluent-frame/logs/native-host.log"), "utf8")).not.toMatch(/test-marker|test-only/);
   } finally {
     await context.close();

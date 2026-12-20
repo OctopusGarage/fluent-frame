@@ -19,6 +19,7 @@ export default defineConfig({
   // Inline the validator in the classic content script. The background module
   // also uses it via the shared package's compiled personal note parser.
   resolve: { alias: {
+    "@fluent-frame/shared/dist/personalNotes.js": resolve(__dirname, "../../packages/shared/src/personalNotes.ts"),
     "@fluent-frame/shared/dist/pronunciation.js": resolve(__dirname, "../../packages/shared/src/pronunciation.ts"),
   } },
   define: {

@@ -6,6 +6,8 @@
 
 [![FluentFrame 双语字幕与短语发音示例](docs/preview-zh.png)](https://octopusgarage.github.io/fluent-frame/zh.html#demo)
 
+完整版助手将学习资料库保存在本机。macOS 用户可[启用 Google Drive 桌面版自动备份及恢复](docs/translation.md#google-drive-for-desktop-on-macos)。备份包含个人学习数据，未经加密，请使用私有目录。
+
 ## 快速安装
 
 [下载轻量版 ZIP](https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip) · [完整版安装](https://octopusgarage.github.io/fluent-frame/zh.html#install) · [升级、迁移与卸载](docs/distribution.md#中文指南)

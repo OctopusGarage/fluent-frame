@@ -1,7 +1,9 @@
+import { registerLibrarySync } from "./librarySync.js";
 import { readings } from "./offlineDictionary.js";
 import { isBackgroundMessage } from "./backgroundMessages.js";
 
 export function registerLocalMessageListener() {
+  if (chrome.runtime?.onStartup && chrome.storage?.onChanged) registerLibrarySync();
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (sender.id !== chrome.runtime.id || !isBackgroundMessage(message)) return false;
     if (message.type === "lookupPronunciations") {

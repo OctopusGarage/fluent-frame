@@ -196,7 +196,9 @@ it("decodes split SSE events and exposes a validated sentence before the final l
   const items = [1, 2].map((id) => ({
     id,
     zh: '你好 "亲爱的" }',
-    phrases: [{ phrase: "Hello", meaningZh: "你好", explanationEn: "A common greeting", difficulty: "basic" }],
+    phrases: id === 1
+      ? [["Hello", "你好", "A common greeting", "basic", { noteZh: "见面时用" }]]
+      : [{ phrase: "Hello", meaningZh: "你好", explanationEn: "A common greeting", difficulty: "basic" }],
   }));
   const json = JSON.stringify({ items });
   const wire =
@@ -226,6 +228,8 @@ it("decodes split SSE events and exposes a validated sentence before the final l
   expect(seen).toEqual([1]);
   expect(result.subtitles).toHaveLength(2);
   expect(result.subtitles[0]?.chinese).toBe(items[0]?.zh);
+  expect(result.phrases[0]).toMatchObject({ phrase: "Hello", noteZh: "见面时用" });
+  expect(result.phrases[1]).toMatchObject({ phrase: "Hello", difficulty: "basic" });
 });
 
 it("runs separate model profiles concurrently and reuses quick translation after learning fails", async () => {

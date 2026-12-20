@@ -7,6 +7,7 @@ out="$PWD/dist/public"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$out" "$stage/host-runtime/node_modules/@fluent-frame/shared"
+cp scripts/drive-backup-macos.mjs "$stage/"
 cp dist/fluent-frame-chrome.zip "$out/"
 unzip -q "$out/fluent-frame-chrome.zip" -d "$stage/extension"
 cp distribution/{manage.mjs,host,host.cmd,fluentframe,fluentframe.ps1,install.sh,install.ps1} LICENSE "$stage/"

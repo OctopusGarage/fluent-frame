@@ -77,11 +77,14 @@ export function scheduleCaptions(
         lastPosition = position;
         // Reserve a small first response. Bound later work by text size and timeline gaps.
         const max = urgent ? (plain ? 1 : 4) : windowSize;
+        // Long lecture cues can each contain several sentences. Keep the
+        // playhead request small while the second worker builds the buffer.
+        const charLimit = urgent && parallelLearning ? 240 : 1800;
         let count = 1;
         let chars = pending[start]!.text.length;
         while (count < max && pending[start + count]) {
           const next = pending[start + count]!;
-          if (next.startMs - pending[start + count - 1]!.endMs > 30000 || (chars += next.text.length) > 1800) break;
+          if (next.startMs - pending[start + count - 1]!.endMs > 30000 || (chars += next.text.length) > charLimit) break;
           count++;
         }
         const batch = pending.splice(start, count);

@@ -1,3 +1,4 @@
+import { NATIVE_HOST_NAME } from "@fluent-frame/shared";
 // Transfer only user-selected library data. Native credentials, model profiles and
 // generated subtitle caches never enter snapshots. Import is additive.
 type Data = Record<string, unknown>;
@@ -107,8 +108,85 @@ export function bindLibraryTransfer() {
   const area = document.getElementById("library-transfer")!;
   area.hidden = false;
   const status = document.getElementById("transfer-state")!;
+  type DeviceStatus = {
+    offline?: boolean;
+    conflicts?: number;
+    records?: number;
+    assets?: number;
+    backup?: string;
+    backups?: string[];
+    drive?: { saved?: number; pending?: boolean };
+  };
+  let latest: DeviceStatus | undefined;
+  function showDeviceStatus(result?: DeviceStatus, created = false) {
+    latest = result;
+    const el = document.getElementById("device-status");
+    if (!el) return;
+    const zh = document.documentElement.lang.startsWith("zh");
+    const select = document.querySelector<HTMLSelectElement>("#device-snapshots")!;
+    const conflict = document.querySelector<HTMLButtonElement>("#device-conflict")!;
+    conflict.hidden = !result?.conflicts;
+    conflict.onclick = async () => {
+      if (
+        !window.confirm(
+          zh
+            ? "将浏览器冲突记录存为本地副本，并采用本机版本？"
+            : "Keep a separate browser copy of conflicting records and use the device versions?",
+        )
+      )
+        return;
+      showDeviceStatus(await chrome.runtime.sendMessage({ type: "syncLibrary", resolveConflicts: true }));
+    };
+    const selected = created ? result?.backup : select.value;
+    const format = (name: string) => {
+      const manual = /^manual-(\d+)-/.exec(name);
+      const label = manual
+        ? (zh ? "手动备份" : "Manual") + " · " + new Date(Number(manual[1])).toLocaleString(zh ? "zh-CN" : "en-GB")
+        : (zh ? "每日备份" : "Daily") + " · " + name.slice(6, 16);
+      const option = new Option(label, name);
+      option.title = name;
+      return option;
+    };
+    select.replaceChildren(...(result?.backups ?? []).map(format));
+    if (selected && result?.backups?.includes(selected)) select.value = selected;
+    select.disabled = !select.value;
+    el.title = result?.backup ? "~/.fluent-frame/backups/" + result.backup : "";
+    el.textContent =
+      !result || result.offline
+        ? zh
+          ? "浏览器本地保存中 · 本机助手未连接，稍后重试"
+          : "Browser only · Local helper unavailable. Retry later."
+        : result.conflicts
+          ? zh
+            ? "存在未同步的修改，已保留两端数据"
+            : "Conflicts pending · Both copies kept"
+          : zh
+            ? `本机已同步 · ${result.records} 条记录，${result.assets} 份资料`
+            : `Synced · ${result.records} records, ${result.assets} materials`;
+    if (result?.drive) {
+      const { saved, pending } = result.drive;
+      el.textContent += " · Google Drive " + (pending
+        ? (zh ? "等待重试" : "Retry pending")
+        : (zh ? "已写入同步文件夹" : "Saved to sync folder")) +
+        (saved ? " · " + new Date(saved).toLocaleString(zh ? "zh-CN" : "en") : "");
+    }
+  }
+  if (document.getElementById("device-status") && chrome.runtime?.id) {
+    document.getElementById("device-library")!.hidden = false;
+    bindDeviceSearch();
+    new MutationObserver(() => showDeviceStatus(latest)).observe(document.documentElement, { attributeFilter: ["lang"] });
+    void chrome.runtime.sendMessage({ type: "syncLibrary" }).then(showDeviceStatus, () => showDeviceStatus());
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes.ffLibraryStatus)
+        showDeviceStatus(changes.ffLibraryStatus.newValue as Parameters<typeof showDeviceStatus>[0]);
+    });
+  }
   const file = area.querySelector<HTMLInputElement>("input")!;
-  const buttons = Array.from(area.querySelectorAll("button"));
+  const buttons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>(
+      "#library-transfer button,#device-sync,#device-backup,#device-restore",
+    ),
+  );
   const confirm = area.querySelector<HTMLButtonElement>("#confirm-transfer")!;
   const cancel = area.querySelector<HTMLButtonElement>("#cancel-transfer")!;
   let action: (() => Promise<void>) | undefined;
@@ -167,6 +245,24 @@ export function bindLibraryTransfer() {
   for (const button of buttons)
     button.onclick = () => {
       switch (button.id) {
+        case "device-restore": {
+          const restore = document.querySelector<HTMLSelectElement>("#device-snapshots")!.value;
+          if (restore && confirmRestore())
+            void perform(async () =>
+              showDeviceStatus(await chrome.runtime.sendMessage({ type: "syncLibrary", restore })),
+            );
+          break;
+        }
+        case "device-sync":
+        case "device-backup":
+          void perform(async () => {
+            const result = await chrome.runtime.sendMessage({
+              type: "syncLibrary",
+              backup: button.id === "device-backup",
+            });
+            showDeviceStatus(result, button.id === "device-backup");
+          });
+          break;
         case "confirm-transfer":
           if (action) void perform(action);
           break;
@@ -217,4 +313,62 @@ export function bindLibraryTransfer() {
           break;
       }
     };
+}
+
+function confirmRestore() {
+  return window.confirm(
+    document.documentElement.lang.startsWith("zh")
+      ? "先备份本机资料，再补回缺失的记录和资料。现有内容不会被替换。继续吗？"
+      : "Back up this computer, then restore missing records and materials? Current items will be kept.",
+  );
+}
+
+function bindDeviceSearch() {
+  const form = document.querySelector<HTMLFormElement>("#device-search")!;
+  const field = form.querySelector("input")!;
+  const results = document.getElementById("device-results")!;
+  const more = document.querySelector<HTMLButtonElement>("#device-more")!;
+  let query = "",
+    after = 0,
+    serial = 0;
+  async function lookup() {
+    const ticket = ++serial;
+    more.hidden = true;
+    try {
+      const reply = await chrome.runtime.sendNativeMessage(NATIVE_HOST_NAME, { type: "libraryV1", query, after });
+      if (ticket !== serial) return;
+      if (!reply?.ok || !Array.isArray(reply.cards)) throw Error();
+      for (const card of reply.cards) {
+        const item = document.createElement("li");
+        item.textContent = card.phrase + " · " + card.meaning;
+        const id = card.path.split("/").at(-4);
+        if (/^[\w-]{11}$/.test(id)) {
+          const a = document.createElement("a");
+          a.textContent = " ↗ " + id;
+          a.href = "https://www.youtube.com/watch?v=" + id;
+          a.target = "_blank";
+          a.rel = "noopener";
+          item.append(a);
+        }
+        results.append(item);
+        after = card.id;
+      }
+      more.hidden = reply.cards.length < 50;
+      if (!results.childElementCount)
+        results.textContent = document.documentElement.lang.startsWith("zh") ? "没有匹配的短语" : "No matching phrases";
+    } catch {
+      if (ticket === serial)
+        results.textContent = document.documentElement.lang.startsWith("zh")
+          ? "本机搜索不可用"
+          : "Device search unavailable";
+    }
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    query = field.value.trim();
+    after = 0;
+    results.replaceChildren();
+    void lookup();
+  };
+  more.onclick = () => void lookup();
 }

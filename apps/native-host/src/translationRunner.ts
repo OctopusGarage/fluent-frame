@@ -63,11 +63,12 @@ async function chat(
   prompt: string,
   signal?: AbortSignal,
   stream?: (items: unknown[]) => Promise<void>,
+  getCredential = credential,
 ) {
   const data = await request(
     model.baseUrl.replace(/\/+$/, "") + "/chat/completions",
     { model: model.model, ...(stream ? { stream: true } : {}), messages: [{ role: "user", content: prompt }] },
-    model.keyEnv ? { Authorization: "Bearer " + (await credential(model.keyEnv)) } : {},
+    model.keyEnv ? { Authorization: "Bearer " + (await getCredential(model.keyEnv)) } : {},
     stream,
     signal,
   );
@@ -172,6 +173,21 @@ async function translate(
 }
 
 export function createTranslationRunner(config: HostConfig, scope: TranslationScope): AgentRunner {
+  // One runner per video. Share in-flight reads between workers, never across jobs.
+  let template: Promise<string> | undefined;
+  let key: Promise<string> | undefined;
+  function learningKey(name: string) {
+    return key ??= credential(name).catch(error => {
+      key = undefined;
+      throw error;
+    });
+  }
+  function learningTemplate() {
+    return template ??= existingPromptPath().then(path => readFile(path, "utf8")).catch(error => {
+      template = undefined;
+      throw error;
+    });
+  }
   return async (text, options = {}) => {
     const { engine, mode, enhance } = scope.settings;
     const learn = async () => (await createConfiguredRunner(config.agent, config))(text, options);
@@ -192,9 +208,9 @@ export function createTranslationRunner(config: HostConfig, scope: TranslationSc
                     await options.onPreview?.({ output, completedBatches: output.subtitles.length, totalBatches: cues.length });
                   }
                 : undefined;
-            const output = expandLearning(await chat(model, prompt, config.playback?.signal, stream), captionText);
+            const output = expandLearning(await chat(model, prompt, config.playback?.signal, stream, learningKey), captionText);
             assertAgentOutput(output);
-            const expected = parseSrt(captionText);
+            const expected = cues;
             if (
               output.subtitles.length !== expected.length ||
               output.subtitles.some((cue, index) => cue.id !== expected[index]?.id || !cue.chinese.trim())
@@ -203,7 +219,7 @@ export function createTranslationRunner(config: HostConfig, scope: TranslationSc
             return output;
           },
         },
-        await readFile(await existingPromptPath(), "utf8"),
+        await learningTemplate(),
       )(text, options);
     }
     const batches = prepareCaptionBatches(text);

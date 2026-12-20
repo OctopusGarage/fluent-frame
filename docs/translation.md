@@ -16,9 +16,9 @@ Load `apps/extension/dist` in Chrome's extension developer mode. For native mode
 
 ## Where full-video captions come from
 
-When you generate subtitles on a YouTube video, the native helper checks for saved results and source captions first. On a miss it asks the initiating tab for an English track. The extension reads the player’s subtitle tracks, then checks loaded text tracks and an already open English transcript. It does not turn on CC or open transcript menus. The player may require sign-in, and its internal interfaces can change.
+When you generate subtitles on a YouTube video, the native helper checks for saved results and source captions first. On a miss it asks the initiating tab for an English track. The extension tries the active English track and the player’s advertised English tracks first. If those requests return no usable captions, it may briefly enable English CC or switch the current caption language. It asks the same player to restore its previous selection if the temporary track is still selected. Switching videos, closing the tab or interrupting the player can prevent restoration. It also checks loaded text tracks and an already open English transcript without opening menus. The player may require sign-in, and its internal interfaces can change.
 
-Only matching, time-ordered captions with plausible start and end coverage are accepted. This heuristic cannot guarantee every line is present. On failure or timeout the helper tries yt-dlp. Queue jobs and older clients can still use the downloader directly. The optional Chrome live action works on visible CC when a full track is unavailable.
+Only matching, time-ordered captions with plausible start and end coverage are accepted. This heuristic cannot guarantee every line is present. The page has an eight-second request budget. The helper falls back to yt-dlp on failure or after 9.5 seconds without a reply. If the player is still starting, wait for playback and English CC to appear before retrying. Queue jobs and older clients can still use the downloader directly. The optional Chrome live action works on visible CC when a full track is unavailable.
 
 The scripting permission runs a self-contained reader in the top frame of the requesting YouTube tab. Same-origin requests use the browser session. The helper receives only the video ID, duration, timestamps and subtitle text. The extension does not request Cookie access or pass browser credentials or track URLs to the helper. Existing provider and cache settings still apply to subtitle text.
 
@@ -81,17 +81,17 @@ Run `pnpm eval:lesson` separately to send 64 synthetic English captions to the l
 
 Clients that request caption updates receive an initial snapshot, changed cues with their notes, and a complete final result. Each connection starts fresh. Older clients continue to receive full previews.
 
-The host prioritizes the playhead, the next three minutes and recent replay gaps before backfilling. A seek changes the next dispatch. Already running batches may finish. An interactive first window uses one translation cue or up to four learning cues. Later windows contain up to 20 cues with a text budget. API and Cloud use up to two workers per layer. Parallel learning adjusts the next window cap between 8 and 20 cues, targeting 45 seconds based on the latest successful window of at least eight cues. A slow response alone does not disable parallelism. CLI and on-device host jobs run one window at a time. Each validated checkpoint stores completed cue IDs, so resuming after a seek can fill holes.
+The host prioritizes the playhead, the next three minutes and recent replay gaps before backfilling. A seek changes the next dispatch. Already running batches may finish. An interactive first window uses one translation cue or up to four learning cues. Parallel learning targets 240 characters for the first window and after a seek, always keeping the first cue intact. Later windows contain up to 20 cues with a text budget. API and Cloud use up to two workers per layer. Parallel learning adjusts the next window cap between 8 and 20 cues, targeting 45 seconds based on the latest successful window of at least eight cues. A slow response alone does not disable parallelism. CLI and on-device host jobs run one window at a time. Each validated checkpoint stores completed cue IDs, so resuming after a seek can fill holes.
 
-Learning batches can read up to three nearby speech lines on either side, including across a playback window or retry boundary. Context is limited to twelve lines of 180 characters each and never authorizes extra output IDs. The model prioritizes complete expressions over fragments, preserves useful short phrases, and distinguishes team scores from individual totals. These are prompt instructions, not factual guarantees. Existing cached generations remain available unchanged.
+Learning batches normally read three nearby speech lines on either side, including across a playback window or retry boundary. Short fragments and unfinished phrases can extend that to six lines per side within the same scene. Context is limited to twelve lines of 180 characters each and never authorizes extra output IDs. The model prioritizes complete expressions over fragments, preserves useful short phrases, and distinguishes team scores from individual totals. These are prompt instructions, not factual guarantees. Existing cached generations remain available unchanged.
 
 For cards that match adjacent corrected captions, the player and saved examples include the matching lines, skip standalone sound labels and replay from the start of the expression. Subtitle overlay timings stay unchanged. An ambiguous or missing match falls back to the assigned line.
 
-Learning mode translates recognized standalone sound labels such as `[music]` and `[cheering]` locally. A standalone Music cue also stays local. Dialogue containing a sound label stays intact. Literal sound cards are filtered during playback, including when reopening existing caches. This preserves expressions such as “face the music” and leaves saved personal notes untouched. A translated caption can have an explicit empty phrase list. Compact responses are matched by source ID, with original timing preserved. Missing, ambiguous or invalid rows get one targeted retry. Persistent gaps stay out of the completed cache while other windows continue. Select **Generate subtitles** again to fill the gaps from the saved checkpoint. Service and authentication errors still stop new requests.
+Learning mode translates recognized standalone sound labels such as `[music]` and `[cheering]` locally. A standalone Music cue also stays local. Dialogue containing a sound label stays intact. Literal sound cards are filtered during playback, including when reopening existing caches. This preserves expressions such as “face the music” and leaves saved personal notes untouched. A translated caption can have an explicit empty phrase list. The host accepts compact card arrays and legacy card objects. For both compact and full learning responses, common web addresses added by the model without an exact match in the source cue are marked unverified and excluded from study cards. This check does not verify the accuracy of the original transcription. Dubious names can appear as quoted transcript fragments with an uncertainty label. Cards containing uncertainty markers are omitted. In compact responses, an English gloss shorter than three words is also omitted without retrying the translation or losing other cards. Compact responses are matched by source ID, with original timing preserved. Missing, ambiguous or invalid rows get one targeted retry. Persistent gaps stay out of the completed cache while other windows continue. Select **Generate subtitles** again to fill the gaps from the saved checkpoint. Service and authentication errors still stop new requests.
 
 Set `"stream": true` inside a compatible model profile to enable SSE previews for interactive learning. The host accepts only complete items for preview and validates the full response before checkpointing. If the provider ignores streaming and returns JSON, the normal window path still works. Update both the host and extension before using combined profiles.
 
-Chrome local storage holds the selection, profile name and saved video IDs, titles and bookmark dates. The full library can request public playlist metadata from YouTube via the native helper. A manual backup can include saved links, positions, browser study cards with source sentences, review dates and reflections. Chrome Sync writes require confirmation and replace the previous snapshot. Deleting that snapshot leaves local records intact. File imports and Sync restores only add missing items. Pure Chrome mode processes current captions in the tab. Native modes can use the player or yt-dlp, store captions, results and queue data under the configured host paths, and share personal notes. A configured GitHub remote cache can read or publish generated content, including on-device translations. Leave it disabled for local-only storage. The unofficial Google endpoint places text in the query string. Online services may retain requests and charge for usage.
+Chrome local storage holds provider selection, profile name, playback positions, interface settings and an offline copy of library records. With the current helper, the device library is shared by Chrome profiles using the same operating system account and helper data directory. The full library can request public playlist metadata from YouTube via the native helper. A manual backup can include saved links, positions, browser study cards with source sentences, review dates and reflections. Chrome Sync writes require confirmation and replace the previous snapshot. Deleting that snapshot leaves local records intact. File imports and Sync restores only add missing items. Pure Chrome mode processes current captions in the tab. Native modes can use the player or yt-dlp, store captions, results and queue data under the configured host paths, and share personal notes. A configured GitHub remote cache can read or publish generated content, including on-device translations. Leave it disabled for local-only storage. The unofficial Google endpoint places text in the query string. Online services may retain requests and charge for usage.
 
 ## Distribution and verification
 
@@ -100,3 +100,67 @@ Run `pnpm package:chrome` to build `dist/fluent-frame-chrome.zip` with a Chrome-
 Run `pnpm run doctor --translation-only` for a host without a CLI. This checks installation and tooling. Generate a short video to check provider access. Run `FF_TEST_APPLE=1 pnpm --filter @fluent-frame/native-host exec vitest run tests/translation.test.ts` on a Mac with English and Simplified Chinese installed for an actual translation check. Browser fixtures use a simulated Translator and temporary profile.
 
 After building, run `node scripts/evals/sound-labels.mjs` to check sound-only cues, mixed speech and idioms. This opt-in test uses the configured Magpie profile with synthetic captions.
+
+
+## Device library
+
+Open **Library → On this computer** to sync, search generated phrases, make a snapshot or restore missing items. In the full installation, the helper keeps records in `~/.fluent-frame/data/library.sqlite`. The first sync imports legacy personal notes and completed subtitle and source files. Existing files stay in place. New generated versions under the standard cache path are also archived in SQLite. A custom cache directory is scanned at migration but subsequent writes there are outside the automatic archive. Partial generations, queue files, browser preferences, credentials and provider settings are outside the database.
+
+The browser keeps a working copy of saved links, notes, mastery, reflections and review dates. Local changes are submitted after a short delay. Reopening the library, starting Chrome or choosing **Sync with this computer** retries offline edits. Keep the extension installed until sync succeeds. Other profiles see changes on their next sync. If edits conflict, the browser retains its version. **Use the device copy** saves a separate copy of the conflicting browser records in extension storage before fetching the device versions. Avoid editing from an older extension after migration.
+
+**Back up on this computer** creates a verified SQLite snapshot under `~/.fluent-frame/backups/`. The first successful sync each UTC day creates a daily snapshot. Seven daily snapshots are retained. Manual snapshots are retained until removed by the user. Copy a completed snapshot to another disk for disaster recovery. These files contain private learning data in plain text. Do not copy an open database without its transaction log.
+
+To recover on a new machine, install the full helper, put the snapshot with its original filename in the backups directory, sync, select it and choose **Restore missing items**. Recovery creates a safety snapshot first, then adds missing records and material paths. Existing paths and live records take precedence. Review the device status before removing any old files. The Chrome Sync and JSON controls under **Backup & transfer** remain separate, smaller exports.
+
+### Reuse a reviewed caption or card
+
+The native helper reads optional local edits from `~/.fluent-frame/reviews/<videoId>.json` once when you request English learning subtitles. To correct a line, copy its exact timestamps and English text from the generated result. For example, a file named `abcdefghijk.json` can contain
+
+```json
+{
+  "version": 1,
+  "videoId": "abcdefghijk",
+  "edits": [
+    {
+      "startMs": 1000,
+      "endMs": 3200,
+      "english": "We called it off.",
+      "field": "chinese",
+      "before": "我们打了电话。",
+      "after": "我们取消了这件事。"
+    }
+  ]
+}
+```
+
+Use `english` or `chinese` for a caption. For `meaningZh` or `explanationEn`, also specify the exact `phrase`. Each edit requires the original field value in `before`. Changed wording, timing or video identity prevents a stale correction. A file can contain up to 500 edits and 256 KiB. Malformed or conflicting files are ignored.
+
+Edits apply to outgoing learning previews, completed results and cache reads. Reopen the video or request the cached result again to see a change. Move the file out of the directory to undo it. The helper does not send these files to providers or rewrite the original cache, library search index or previous exports. Keep a separate copy of this folder when moving computers. It is outside the SQLite snapshot.
+
+### Google Drive for desktop on macOS
+
+The full helper can publish a compressed SQLite snapshot to a private folder in Google Drive for desktop. Sign in to Drive, choose an existing folder under My Drive and keep it available offline. Avoid shared folders. The archive contains private learning data and is compressed, **not encrypted**. No Google API token is stored in FluentFrame.
+
+For the macOS full installer from v0.2.0, run the command for the action you want. Drag the destination folder from Finder into Terminal to enter its path.
+
+```sh
+~/.fluent-frame/release/fluentframe drive enable "/path/to/My Drive"
+~/.fluent-frame/release/fluentframe drive save "/path/to/My Drive"
+~/.fluent-frame/release/fluentframe drive restore "/path/to/ff-TIMESTAMP-SHA256.sqlite.gz"
+~/.fluent-frame/release/fluentframe drive disable
+```
+
+For a source checkout with the current helper installed, use the following equivalents. Replace the sample path with the actual folder or downloaded archive.
+
+```sh
+node scripts/drive-backup-macos.mjs enable "/path/to/My Drive"
+node ~/.fluent-frame/host/native-host/driveBackup.js save "/path/to/My Drive"
+node ~/.fluent-frame/host/native-host/driveBackup.js restore "/path/to/ff-TIMESTAMP-SHA256.sqlite.gz"
+node scripts/drive-backup-macos.mjs disable
+```
+
+The per-user LaunchAgent runs at login and every five minutes while signed in and awake. It checks library revisions and reviewed text even when Chrome is closed. Browser-only changes must first reach the local helper. A missing folder triggers a later retry. The Library reports local publication only. Check the Drive client or web interface for completed upload.
+
+Each library has its own folder under `FluentFrame/Backups`. Only tracked automatic archives are rotated. Keep the latest seven versions and representative daily, weekly and monthly versions for approximately six months. Local manual snapshots are separate. Disable before changing accounts or uninstalling. Disabling leaves existing backups intact.
+
+Restore only trusted archives. The checksum in the filename detects accidental damage, not malicious replacement. The helper checks SQLite integrity, makes a local safety snapshot, adds missing materials and records and preserves existing reviews. Reopen Library and sync the browser after restoring. Playback position, credentials, settings and pending jobs are excluded. This is a backup, not a two-way merge.

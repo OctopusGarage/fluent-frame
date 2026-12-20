@@ -35,6 +35,7 @@ const textFields = [
   "#playlist p",
   "#transfer-state",
   "#library-transfer p",
+  "#device-description",
   "#saved-hint",
   ".study-entry a",
   "#ff-progress",

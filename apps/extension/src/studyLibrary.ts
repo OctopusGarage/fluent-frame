@@ -184,13 +184,14 @@ export function bindStudyLibrary() {
   return async () => {
     const current = ++revision;
     try {
-      const [data, response] = await Promise.all([
-        chrome.storage.local.get(null),
-        chrome.runtime.sendMessage({ type: "getPersonalNotes" }).catch(() => undefined),
-      ]);
+      const fields=chrome.storage.local.getKeys ? (await chrome.storage.local.getKeys()).filter(k=>/^(study:|note:|reflection:|due:|reviewed:|mastered:|ffLocalLibraryV1$)/.test(k)) : null;
+      const data = await chrome.storage.local.get(fields);
+      const response = data.ffLocalLibraryV1 ? undefined :
+        await chrome.runtime.sendMessage({ type: "getPersonalNotes" }).catch(() => undefined);
       if (current !== revision) return;
       local = data;
-      missing = response?.type !== "personalNotes";
+      const migrated = Boolean(data.ffLocalLibraryV1);
+      missing = !migrated && response?.type !== "personalNotes";
       const entries = new Map<string, Entry>();
       for (const [key, raw] of Object.entries(data)) {
         const entry = raw as Entry | undefined;
@@ -207,11 +208,11 @@ export function bindStudyLibrary() {
         if (
           entry.phrase &&
           entry.meaningZh &&
-          (key === "mastered:" + identity(entry) || key === "study:" + identity(entry))
+          (key.startsWith("note:") || key === "mastered:" + identity(entry) || key === "study:" + identity(entry))
         )
           entries.set(identity(entry), entry);
       }
-      if (!missing) for (const note of response.notes) entries.set(identity(note), note);
+      if (!missing && !migrated) for (const note of response.notes) entries.set(identity(note), note);
       records = [...entries.values()].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
       render();
     } catch {

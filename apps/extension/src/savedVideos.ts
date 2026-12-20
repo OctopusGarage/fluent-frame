@@ -155,7 +155,7 @@ export function bindSavedVideos(native: boolean, loadHistory: () => void) {
   async function load() {
     const request = ++revision;
     try {
-      const data = (await chrome.storage.local.get(null)) as Record<string, SavedVideo>;
+      const data = (await chrome.storage.local.get(chrome.storage.local.getKeys ? (await chrome.storage.local.getKeys()).filter(k=>k.startsWith(prefix)) : null)) as Record<string, SavedVideo>;
       if (request !== revision) return;
       saved = Object.entries(data)
         .filter(

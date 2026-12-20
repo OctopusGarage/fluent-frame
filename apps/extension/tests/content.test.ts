@@ -159,6 +159,7 @@ describe("bootstrapContentScript", () => {
     runtime.sendMessage.mockImplementationOnce((_, callback) => callback({ ok: false, message: captionErrors.verification }));
     retry.click();
     expect(fallback.hidden).toBe(false);
+    expect(document.getElementById("ff-status")?.textContent).toContain("Turn on English CC");
     expect(create).not.toHaveBeenCalled();
     fallback.click();
     await vi.waitFor(() => expect(document.getElementById("ff-status")?.textContent).toContain("Live translation on"));

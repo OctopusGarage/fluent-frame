@@ -8,6 +8,8 @@
 
 [![FluentFrame interactive example with English and Chinese captions and a pronunciation hint](site/preview.png)](https://octopusgarage.github.io/fluent-frame/#demo)
 
+The full helper stores your learning library on this computer. On macOS you can [enable automatic Google Drive backups and restore a snapshot](docs/translation.md#google-drive-for-desktop-on-macos). Backups contain private data and are not encrypted.
+
 ## Quick start
 
 [Download Chrome ZIP](https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip) · [Full installer](https://octopusgarage.github.io/fluent-frame/#install) · [Update, migrate or uninstall](docs/distribution.md)

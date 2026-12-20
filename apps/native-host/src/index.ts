@@ -30,6 +30,11 @@ async function main(): Promise<void> {
     captionUpdates?: boolean;
     playerCaptions?: boolean;
   };
+  if (input?.type === "libraryV1") {
+    const { libraryRequest } = await import("./localLibrary.js");
+    writeNativeMessage(await libraryRequest(loadHostConfig(), input as unknown as Parameters<typeof libraryRequest>[1]));
+    return;
+  }
   if (input?.type === "updateRelease") {
     writeNativeMessage(updateRelease(input.target));
     return;

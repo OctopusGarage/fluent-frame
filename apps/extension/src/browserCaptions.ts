@@ -6,13 +6,16 @@ type PageResult = { durationMs: number; vtt?: string; cues?: BrowserCue[] };
 // Serialized by chrome.scripting. Keep this function self-contained. Only
 // the player page handles its signed track URLs, session and response headers.
 export async function readPlayerTrack(videoId: string): Promise<PageResult | null> {
-  type Track = { languageCode?: string; kind?: string; baseUrl?: string };
+  type Track = { languageCode?: string; kind?: string; baseUrl?: string; translationLanguage?: unknown; vssId?: string };
   type ResponseData = {
     videoDetails?: { videoId?: string; isLive?: boolean; lengthSeconds?: string };
     captions?: { playerCaptionsTracklistRenderer?: { captionTracks?: Track[] } };
   };
   const player = document.querySelector<HTMLElement>("#movie_player") as (HTMLElement & {
     getPlayerResponse?: () => ResponseData;
+    getOption?: { (module: "captions", key: "track"): Track | undefined;
+      (module: "captions", key: "tracklist"): Track[] | undefined };
+    setOption?: (module: "captions", key: "track", track: Track) => void;
     getVideoData?: () => { video_id?: string };
   }) | null;
   const current = () => {
@@ -35,7 +38,9 @@ export async function readPlayerTrack(videoId: string): Promise<PageResult | nul
   // The active CC track can be available even when a fresh VTT request
   // returns an empty body. Reuse only the matching same-origin player request
   // as-is. Do not copy request parameters into a different URL.
-  const active = performance.getEntriesByType?.("resource").reverse().find(({ name }) => {
+  const attempted = new Set<string>();
+  const findActive = (entries = performance.getEntriesByType?.("resource")) => entries?.reverse().find(({ name }) => {
+    if (attempted.has(name)) return false;
     if (!name.startsWith(location.origin + "/api/timedtext?")) return false;
     const params = new URL(name).searchParams;
     return params.get("v") === videoId && english(params.get("lang") ?? "") &&
@@ -43,9 +48,91 @@ export async function readPlayerTrack(videoId: string): Promise<PageResult | nul
   });
   const sources: { baseUrl: string; player: boolean }[] =
     tracks.slice(0, 2).map((t) => ({ baseUrl: t.baseUrl!, player: false }));
+  const active = findActive();
   if (active) sources.unshift({ baseUrl: active.name, player: true });
-  const signal = AbortSignal.timeout(4000);
-  for (const source of sources) {
+  const signal = AbortSignal.timeout(8000);
+  // An empty VTT response is common until YouTube loads its own CC track.
+  // Use only the current player's published choices, after passive reads fail.
+  const cc = () => player.querySelector(".ytp-subtitles-button")?.getAttribute("aria-pressed");
+  function selectEnglish() {
+    if (!player?.getOption || !player.setOption || !current()) return;
+    const enabled = cc();
+    if (enabled !== "true" && enabled !== "false") return;
+    const previous = player.getOption("captions", "track");
+    if (enabled === "true" && (!previous?.languageCode ||
+        (english(previous.languageCode) && !previous.translationLanguage))) return;
+    const list = player.getOption("captions", "tracklist");
+    const choices = Array.isArray(list) ? list : [];
+    const preferred = tracks[0]?.languageCode;
+    if (!preferred) return;
+    const choice: Track = choices.find(t => t.languageCode === preferred && !t.translationLanguage)
+      ?? choices.find(t => english(t.languageCode) && !t.translationLanguage)
+      ?? { languageCode: preferred };
+    player.setOption("captions", "track", choice);
+    return () => {
+      if (!current() || cc() === "false") return;
+      const selected = player.getOption?.("captions", "track");
+      if (!selected || selected.languageCode !== choice.languageCode || selected.translationLanguage ||
+          (selected.vssId && choice.vssId && selected.vssId !== choice.vssId)) return;
+      player.setOption?.("captions", "track", enabled === "true" ? previous! : {});
+    };
+  }
+  async function* candidates() {
+    yield* sources;
+    if (!tracks.length || signal.aborted || !current()) return;
+    let restore: (() => void) | undefined;
+    try {
+      // The player may advertise tracks before its caption controls work.
+      if (video && video.readyState < 2 && player?.setOption && !findActive()) {
+        await new Promise<void>(resolve => {
+          const done = () => {
+            clearTimeout(timer);
+            video.removeEventListener("loadeddata", done);
+            signal.removeEventListener("abort", done);
+            resolve();
+          };
+          const timer = setTimeout(done, 2000);
+          video.addEventListener("loadeddata", done, { once: true });
+          signal.addEventListener("abort", done, { once: true });
+        });
+      }
+      if (signal.aborted || !current()) return;
+      if (!findActive()) restore = selectEnglish();
+      let observed: PerformanceEntry | undefined;
+      if (!findActive() && (restore || cc() === "true")) {
+        await new Promise<void>(resolve => {
+          let observer: PerformanceObserver | undefined;
+          let timer: ReturnType<typeof setTimeout>;
+          const done = () => {
+            clearTimeout(timer);
+            observer?.disconnect();
+            signal.removeEventListener("abort", done);
+            resolve();
+          };
+          const check = () => {
+            if (signal.aborted || !current() || findActive()) done();
+            else if (!observer) timer = setTimeout(check, 200);
+          };
+          if (typeof PerformanceObserver !== "undefined") {
+            observer = new PerformanceObserver(list => {
+              observed = findActive(list.getEntries());
+              if (observed) done();
+              else check();
+            });
+            observer.observe({ type: "resource" });
+          }
+          signal.addEventListener("abort", done, { once: true });
+          check();
+        });
+      }
+      const late = observed ?? findActive();
+      if (late && !signal.aborted && current()) yield { baseUrl: late.name, player: true };
+    } catch { /* Player controls can be unavailable during navigation. */ }
+    finally {
+      try { restore?.(); } catch { /* Player was disposed. */ }
+    }
+  }
+  for await (const source of candidates()) {
     if (!current() || signal.aborted) break;
     try {
       const url = new URL(source.baseUrl, location.origin);
@@ -53,6 +140,7 @@ export async function readPlayerTrack(videoId: string): Promise<PageResult | nul
           url.searchParams.get("v") !== videoId || url.searchParams.has("tlang") ||
           !english(url.searchParams.get("lang") ?? "")) continue;
       if (!source.player) url.searchParams.set("fmt", "vtt");
+      attempted.add(url.href);
       const res = await fetch(url, { credentials: "same-origin", redirect: "error", signal });
       if (!res.ok || !res.body) continue;
       const reader = res.body.getReader();

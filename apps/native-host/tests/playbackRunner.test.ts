@@ -289,3 +289,93 @@ it("keeps nearby context for sparse retries and reaches past short fragments", a
   expect(sparse).toHaveLength(12);
   expect(sparse).toEqual(expect.arrayContaining([6, 8, 18, 20, 32, 34]));
 });
+
+it("finishes a dangling preposition across sound labels but stops at a scene break", async () => {
+  const { learningContext } = await import("../src/learningContext.js");
+  const cues = ["He scores!", "His tenth this year", "and he has now scored", "a hundred goals for",
+    "[Applause]", "City in the league"].map((text, i) => ({
+    id: i + 1, startMs: i * 1000, endMs: i * 1000 + 950, text,
+  }));
+  const context = () => learningContext(cues)([cues[0]!]);
+  expect(context()).toContain("City in the league");
+  expect(context()).not.toContain("Applause");
+  cues[5]!.startMs += 3700;
+  cues[4]!.endMs += 3700;
+  expect(context()).toContain("City in the league");
+  cues[4]!.text = "[Music]";
+  expect(context()).not.toContain("City in the league");
+  cues[4]!.text = "[Applause]";
+  cues[5]!.startMs += 1000;
+  expect(context()).not.toContain("City in the league");
+});
+
+it("keeps the first interactive lecture request small without losing the next cue", async () => {
+  const input = srt.replaceAll("Good morning", "Long lecture. ".repeat(12));
+  const sizes: number[] = [];
+  const output = await scheduleCaptions(async text => {
+    sizes.push(parseSrt(text).length);
+    return { ...await translate(text), translationOnly: false };
+  }, { positionMs: 0 }, 2, false)(input);
+  expect(sizes[0]).toBe(1);
+  expect(sizes[1]).toBeGreaterThan(4);
+  expect(output.subtitles.map(c => c.id)).toEqual(parseSrt(input).map(c => c.id));
+});
+
+it("normalizes compact cards with IPA and refuses missing or displaced fields", () => {
+  const line = srt.split("\n\n")[0]!;
+  const decode = (card: unknown[]) => expandLearning({ items: [{ id: 1, zh: "早上好", phrases: [card] }] }, line);
+  const card = ["morning", "早晨", "Early in the day", "basic"];
+  const pronunciation = { word: "morning", ipa: "ˈmɔrnɪŋ" };
+  expect(decode([...card, { pronunciation }]).phrases[0]?.pronunciation).toEqual(pronunciation);
+  expect(decode(card).phrases[0]?.difficulty).toBe("basic");
+  expect(() => decode(card.slice(1))).toThrow(/invalid learning/);
+  expect(() => decode([...card, "extra", "extra"])).toThrow(/invalid learning/);
+});
+
+it("does not promote a guessed domain or changed URL path into subtitles and cards", () => {
+  const source = srt.split("\n\n")[0]!.replace("Good morning", "See example.org/info");
+  const { subtitles, phrases } = expandLearning({ items: [{
+    id: 1, en: "See example.org/info or example.org/buy", zh: "请访问invented.com/buy。",
+    phrases: [["See", "查看", "Visit invented.com", "basic"]],
+  }] }, source);
+  expect(subtitles[0]).toMatchObject({
+    english: "See example.org/info or [unverified URL]", chinese: "请访问[网址待核实]。", phraseIds: [],
+  });
+  expect(phrases).toEqual([]);
+});
+
+it("keeps quoted paths and removes guessed URLs and their card references in legacy output", () => {
+  const source = srt.split("\n\n")[0]!.replace("Good morning", "Read example.org/start.");
+  const card = {
+    id: "safe", cueId: 1, phrase: "Read", meaningZh: "阅读",
+    explanationEn: "Look at written information", difficulty: "basic",
+  };
+  const result = expandLearning({
+    subtitles: [{ id: 1, startMs: 0, endMs: 1000, english: "Read example.org/start",
+      chinese: "请读 example.org/other。", phraseIds: ["safe", "guessed"] }],
+    phrases: [card, { ...card, id: "guessed", usageNotes: [
+      { term: "read", question: "Where?", explanation: "Read example.org/other." },
+    ] }],
+  }, source);
+  expect(result.phrases).toEqual([card]);
+  expect(result.subtitles[0]).toMatchObject({
+    english: "Read example.org/start", chinese: "请读 [网址待核实]。", phraseIds: ["safe"],
+  });
+});
+
+it("does not turn uncertain annotations into learning cards", () => {
+  const result = expandLearning({ items: [{ id: 1, zh: "早上好", phrases: [
+    ["Good morning", "早上好", "A morning greeting", "basic"],
+    ["morning", "[听不清]", "Unclear due to noise", "basic"],
+  ] }] }, srt.split("\n\n")[0]!);
+  expect(result.phrases.map(p => p.phrase)).toEqual(["Good morning"]);
+  expect(result.subtitles[0]?.phraseIds).toEqual(["p-1-0"]);
+});
+
+it("keeps the translation when the only card has an underspecified gloss", () => {
+  const result = expandLearning({ items: [{ id: 1, zh: "早上好", phrases: [
+    ["Good morning", "早上好", "Morning greeting", "basic"],
+  ] }] }, srt.split("\n\n")[0]!);
+  expect(result.phrases).toEqual([]);
+  expect(result.subtitles[0]).toMatchObject({ chinese: "早上好", phraseIds: [] });
+});

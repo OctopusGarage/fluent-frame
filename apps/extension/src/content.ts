@@ -1,4 +1,4 @@
-import { canUsePlayerCaptions } from "@fluent-frame/shared/dist/captionErrors.js";
+import { canUsePlayerCaptions, captionErrors } from "@fluent-frame/shared/dist/captionErrors.js";
 import { bindVideoBookmark } from "./videoBookmark.js";
 import type { Translation } from "@fluent-frame/shared";
 import { liveTranslator } from "./browserTranslator.js";
@@ -207,6 +207,11 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
       }
     },
     onFailure(message) {
+      if (selection?.engine !== "chrome" && (message === captionErrors.verification || message === captionErrors.missing)) {
+        ui.setError(message === captionErrors.verification
+          ? "YouTube requires verification. Turn on English CC, wait for subtitles, then generate again."
+          : "No English track received. Turn on English CC, wait for subtitles, then generate again.");
+      }
       fallback.hidden = selection?.engine === "chrome" || !("Translator" in win) || !canUsePlayerCaptions(message);
     },
     onRunning(running) {

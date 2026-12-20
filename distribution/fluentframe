@@ -2,4 +2,12 @@
 set -eu
 dir=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 if [ "${1:-}" = update ]; then exec /bin/bash "$dir/install.sh"; fi
+if [ "${1:-}" = drive ]; then
+  shift
+  case "${1:-}" in
+    enable|disable) exec "$dir/node" "$dir/drive-backup-macos.mjs" "$@" ;;
+    save|restore) exec "$dir/node" "$dir/host-runtime/driveBackup.js" "$@" ;;
+    *) echo "Expected drive enable FOLDER, disable, save FOLDER or restore FILE" >&2; exit 1 ;;
+  esac
+fi
 exec "$dir/node" "$dir/manage.mjs" "$@"

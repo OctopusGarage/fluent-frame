@@ -32,7 +32,7 @@ it("releases timers on abort and ignores late replies after a timeout", async ()
     const controller = new AbortController();
     const channel = browserCaptionChannel(controller.signal, vi.fn());
     const a = channel.request(id);
-    await vi.advanceTimersByTimeAsync(5500);
+    await vi.advanceTimersByTimeAsync(9500);
     channel.receive(track);
     expect(await a).toBeUndefined();
     const b = channel.request(id);

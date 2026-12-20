@@ -1,3 +1,4 @@
+import { archive, archived } from "./localLibrary.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { writeJsonFileAtomically } from "./jsonFile.js";
@@ -12,7 +13,11 @@ export async function readCachedCaptions(
   captionLanguage: string,
 ): Promise<string | undefined> {
   try {
-    const parsed = JSON.parse(await readFile(captionPath(cacheDir, videoId, captionLanguage), "utf8")) as unknown;
+    const path = captionPath(cacheDir, videoId, captionLanguage);
+    const parsed = JSON.parse(await readFile(path, "utf8").catch(error => {
+      if (error.code === "ENOENT") return archived(path) ?? "null";
+      throw error;
+    })) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return undefined;
     }
@@ -29,10 +34,13 @@ export async function writeCachedCaptions(
   captionLanguage: string,
   captionText: string,
 ): Promise<void> {
-  await writeJsonFileAtomically(captionPath(cacheDir, videoId, captionLanguage), {
+  const data = {
     videoId,
     captionLanguage,
     cachedAt: new Date().toISOString(),
     captionText,
-  });
+  };
+  const path = captionPath(cacheDir, videoId, captionLanguage);
+  archive(path, data);
+  await writeJsonFileAtomically(path, data);
 }

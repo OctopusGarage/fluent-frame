@@ -98,7 +98,7 @@ export function writeNativeMessage(message: unknown, stdout: NodeJS.WriteStream 
 
 // One outstanding request per interactive native connection. Never wait for
 // the page on cache hits, older extension versions or background jobs.
-export function browserCaptionChannel(signal: AbortSignal, send: (videoId: string) => void, timeoutMs = 5500) {
+export function browserCaptionChannel(signal: AbortSignal, send: (videoId: string) => void, timeoutMs = 9500) {
   let pending: ((value?: unknown) => void) | undefined;
   return {
     receive(value: unknown) { pending?.(value); },

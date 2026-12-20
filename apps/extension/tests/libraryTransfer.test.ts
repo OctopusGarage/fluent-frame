@@ -122,3 +122,61 @@ it("ignores stale previews, untrusted links and saves only missing videos", asyn
   click("preview-playlist");
   await vi.waitFor(() => expect(field("playlist-state").textContent).toContain("helper"));
 });
+
+it("shows folder publication separately from upload and restores the selected snapshot", async () => {
+  const changed = vi.fn();
+  Object.assign(chrome.runtime, { id: "ff" });
+  Object.assign(chrome.storage, { onChanged: { addListener: changed } });
+  const backup = "manual-1797756012517-abc.sqlite";
+  const result = {
+    assets: 2,
+    records: 3,
+    backup,
+    backups: ["daily-2026-12-20.sqlite", backup],
+    drive: { saved: 12345 },
+  };
+  send.mockResolvedValue(result);
+  document.documentElement.lang = "en";
+  bindLibraryTransfer();
+  await vi.waitFor(() => expect(field("device-status").textContent).toContain("Saved to sync folder"));
+  click("device-backup");
+  await vi.waitFor(() => expect(field("device-snapshots").value).toBe(backup));
+  const ask = vi.spyOn(window, "confirm").mockReturnValue(true);
+  click("device-restore");
+  expect(send).toHaveBeenCalledWith({ type: "syncLibrary", restore: backup });
+  await vi.waitFor(() => expect(field("device-restore").disabled).toBe(false));
+  changed.mock.calls[0]![0]({ ffLibraryStatus: { newValue: { ...result, drive: { pending: true } } } }, "local");
+  expect(field("device-status").textContent).toContain("Retry pending");
+  ask.mockRestore();
+});
+
+it("paginates device search with text-only labels and handles offline lookups", async () => {
+  const native = vi
+    .fn()
+    .mockResolvedValueOnce({
+      ok: true,
+      cards: Array.from({ length: 50 }, (_, i) => ({
+        id: i + 1,
+        phrase: "<b>phrase</b>",
+        meaning: "短语",
+        path: videoId + "/en/v1/result.json",
+      })),
+    })
+    .mockResolvedValueOnce({ ok: true, cards: [] })
+    .mockRejectedValueOnce(Error("offline"));
+  Object.assign(chrome.runtime, { id: "ff", sendNativeMessage: native });
+  Object.assign(chrome.storage, { onChanged: { addListener: vi.fn() } });
+  send.mockResolvedValue({ offline: true });
+  bindLibraryTransfer();
+  const form = document.querySelector<HTMLFormElement>("#device-search")!;
+  form.querySelector("input")!.value = "  phrase ";
+  form.requestSubmit();
+  await vi.waitFor(() => expect(field("device-results").childElementCount).toBe(50));
+  expect(field("device-results").querySelector("b")).toBeNull();
+  expect(field("device-results").querySelector("a")?.href).toBe("https://www.youtube.com/watch?v=" + videoId);
+  click("device-more");
+  expect(native.mock.lastCall![1]).toMatchObject({ query: "phrase", after: 50 });
+  await vi.waitFor(() => expect(field("device-more").hidden).toBe(true));
+  form.requestSubmit();
+  await vi.waitFor(() => expect(field("device-results").textContent).toContain("unavailable"));
+});
