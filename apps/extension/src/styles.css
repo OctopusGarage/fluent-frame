@@ -206,8 +206,9 @@
   z-index: 72;
   width: min(360px, 38%);
   min-width: min(220px, 82%);
-  min-height: 92px;
-  max-height: calc(100% - 92px);
+  max-width: calc(100% - 16px);
+  min-height: min(92px, calc(100% - 16px));
+  max-height: max(min(92px, calc(100% - 16px)), calc(100% - 104px));
   display: grid;
   gap: 8px;
   padding: 9px 10px;

@@ -49,7 +49,10 @@ export function createDragController({ doc, root, byId, onChange }: DragControll
       return;
     }
     const element = draggedElement(dragState.target);
-    const viewport = viewportSize();
+    const player = dragState.target === "videoNow" ? element.closest<HTMLElement>(".html5-video-player") : null;
+    const viewport = player?.clientWidth && player.clientHeight
+      ? { width: player.clientWidth, height: player.clientHeight }
+      : viewportSize();
     const nextLeft = clamp(dragState.startLeft + clientX - dragState.startMouseX, 8, viewport.width - dragState.width - 8);
     const nextTop = clamp(dragState.startTop + clientY - dragState.startMouseY, 8, viewport.height - dragState.height - 8);
     element.style.left = `${Math.round(nextLeft)}px`;
@@ -76,13 +79,17 @@ export function createDragController({ doc, root, byId, onChange }: DragControll
     if (!(event instanceof MouseEvent) || event.button !== 0) {
       return;
     }
-    const rect = draggedElement(target).getBoundingClientRect();
+    const element = draggedElement(target);
+    const rect = element.getBoundingClientRect();
+    // The in-video pane is absolutely positioned inside the player, unlike the fixed panel.
+    const player = target === "videoNow" ? element.closest<HTMLElement>(".html5-video-player") : null;
+    const bounds = player?.getBoundingClientRect();
     dragState = {
       target,
       startMouseX: event.clientX,
       startMouseY: event.clientY,
-      startLeft: rect.left,
-      startTop: rect.top,
+      startLeft: rect.left - (bounds?.left ?? 0) - (player?.clientLeft ?? 0),
+      startTop: rect.top - (bounds?.top ?? 0) - (player?.clientTop ?? 0),
       width: rect.width,
       height: rect.height,
     };

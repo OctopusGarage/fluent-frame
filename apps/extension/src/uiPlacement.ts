@@ -36,6 +36,33 @@ function hasVisibleAd(player: HTMLElement): boolean {
 
 export function createUiPlacementController(deps: UiPlacementDeps): UiPlacementController {
   let attachedPlayer: HTMLElement | undefined;
+  let panePlayer: HTMLElement | undefined;
+
+  // A saved drag offset can outlive fullscreen, a larger player, or a shorter
+  // phrase list. Recheck on geometry changes, not on every playback tick.
+  function fitPane() {
+    const pane = deps.videoNow;
+    if (!panePlayer || pane.hidden || pane.parentElement !== panePlayer) return;
+    const width = panePlayer.clientWidth;
+    const height = panePlayer.clientHeight;
+    if (!width || !height || !pane.offsetWidth || !pane.offsetHeight) return;
+    const dragged = deps.root.dataset.videoNowDragged === "true";
+    const left = Math.max(8, Math.min(dragged ? pane.offsetLeft : 14, width - pane.offsetWidth - 8));
+    const top = Math.max(8, Math.min(dragged ? pane.offsetTop : 96, height - pane.offsetHeight - 8));
+    setStyle(pane, "left", left + "px");
+    setStyle(pane, "top", top + "px");
+  }
+
+  const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(fitPane);
+  function watchPane(player?: HTMLElement) {
+    if (panePlayer === player) return;
+    observer?.disconnect();
+    panePlayer = player;
+    if (player) {
+      observer?.observe(player);
+      observer?.observe(deps.videoNow);
+    }
+  }
 
   function setNativeCaptionSuppression(player: HTMLElement | undefined, suppress: boolean): void {
     if (attachedPlayer && attachedPlayer !== player) {
@@ -93,14 +120,16 @@ export function createUiPlacementController(deps: UiPlacementDeps): UiPlacementC
         deps.videoNow.hidden = deps.root.dataset.panelCollapsed === "true"
           || deps.root.dataset.nowPaneHidden === "true"
           || !deps.videoNow.childElementCount;
-        if (deps.root.dataset.videoNowDragged !== "true") {
+        if (deps.root.dataset.videoNowDragged !== "true" && panePlayer !== player) {
           setStyle(deps.videoNow, "left", "14px");
           setStyle(deps.videoNow, "top", "96px");
           setStyle(deps.videoNow, "right", "auto");
           setStyle(deps.videoNow, "bottom", "auto");
         }
+        watchPane(player);
         return;
       }
+      watchPane();
       deps.videoNow.hidden = true;
       deps.videoNow.classList.remove("ff-video-now-in-player");
       if (deps.videoNow.parentElement !== deps.root) {

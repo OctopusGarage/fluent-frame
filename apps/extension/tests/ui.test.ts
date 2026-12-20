@@ -700,6 +700,54 @@ describe("createCoachUi", () => {
     expect(document.getElementById("ff-root")?.dataset.videoNowDragged).toBe("true");
   });
 
+  it("fits saved and dragged phrase positions inside an offset, resizable player", () => {
+    localStorage.setItem("fluentFrame.uiState.v1", JSON.stringify({
+      layout: "drawer", videoNowDragged: true, videoNowPosition: { left: "8px", top: "547px" },
+    }));
+    let resize!: () => void;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resize = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const ui = createCoachUi(document);
+      ui.mount(document.body);
+      const player = document.createElement("div");
+      player.className = "html5-video-player";
+      const video = document.createElement("video");
+      player.append(video);
+      document.body.append(player);
+      let height = 480;
+      Object.defineProperties(player, { clientWidth: { value: 850 }, clientHeight: { get: () => height } });
+      const pane = document.getElementById("ff-video-now")!;
+      Object.defineProperties(pane, {
+        offsetWidth: { value: 320 }, offsetHeight: { value: 180 },
+        offsetLeft: { get: () => parseInt(pane.style.left) },
+        offsetTop: { get: () => parseInt(pane.style.top) },
+      });
+      ui.setResult(overlappingResult);
+      ui.placeSubtitleOverlay(video);
+      resize();
+      expect(pane.style.top).toBe("292px");
+      height = 360;
+      resize();
+      expect(pane.style.top).toBe("172px");
+      vi.spyOn(player, "getBoundingClientRect").mockReturnValue(new DOMRect(70, 100, 850, height));
+      vi.spyOn(pane, "getBoundingClientRect").mockReturnValue(new DOMRect(78, 272, 320, 180));
+      pane.dispatchEvent(new MouseEvent("mousedown", { clientX: 100, clientY: 300 }));
+      document.dispatchEvent(new MouseEvent("mousemove", { clientX: 130, clientY: 280 }));
+      expect(pane.style.left).toBe("38px");
+      expect(pane.style.top).toBe("152px");
+      document.dispatchEvent(new MouseEvent("mousemove", { clientX: 1200, clientY: 900 }));
+      document.dispatchEvent(new MouseEvent("mouseup"));
+      expect(pane.style.left).toBe("522px");
+      expect(pane.style.top).toBe("172px");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("drags the panel to a custom browser position", () => {
     const ui = createCoachUi(document);
     ui.mount(document.body);
