@@ -42,7 +42,7 @@ macOS and Linux, run one command at a time:
 ~/.fluent-frame/release/fluentframe update
 ```
 
-To remove the helper deliberately, run `~/.fluent-frame/release/fluentframe uninstall`. On Windows, use `& "$HOME\.fluent-frame\release\fluentframe.cmd" doctor` in PowerShell and substitute `version`, `update` or `uninstall` as needed.
+To remove the helper deliberately, run `~/.fluent-frame/release/fluentframe uninstall`. On Windows, use `& "$HOME\.fluent-frame\release\fluentframe.ps1" doctor` in PowerShell and substitute `version`, `update` or `uninstall` as needed.
 
 ## Migrate from a source build
 
@@ -56,4 +56,4 @@ First export **Library → Saved → Backup & transfer** to a private JSON file.
 4. **首次体验**。固定扩展，选择简体中文，准备 Chrome 语言包。刷新 YouTube，开启英文 CC 并启动实时翻译。整片模式可在「安装与更新」检查助手，AI 服务需[单独配置](translation.md)。
 5. **升级**。从弹窗进入「安装与更新」，手动查询 GitHub 最新版本。轻量版替换原目录文件，完整版结束任务后重新运行安装命令。回到扩展管理页点「重新加载」，再刷新视频页。
 6. **旧版迁移**。先在视频库导出 JSON 备份，停用源码版，加载新版，导入后核对收藏与学习记录，重新选择引擎。保留原配置直至确认无误。已安装发行版 ZIP 的用户新增助手时无需重复加载。
-7. **卸载**。先备份，再从 Chrome 移除扩展。Mac 和 Linux 使用 `~/.fluent-frame/release/fluentframe uninstall`，Windows 使用 `& "$HOME\.fluent-frame\release\fluentframe.cmd" uninstall`。保留本地笔记、配置和缓存。将 `uninstall` 换为 `doctor` 可检查安装，换为 `version` 可查看版本。
+7. **卸载**。先备份，再从 Chrome 移除扩展。Mac 和 Linux 使用 `~/.fluent-frame/release/fluentframe uninstall`，Windows 使用 `& "$HOME\.fluent-frame\release\fluentframe.ps1" uninstall`。保留本地笔记、配置和缓存。将 `uninstall` 换为 `doctor` 可检查安装，换为 `version` 可查看版本。

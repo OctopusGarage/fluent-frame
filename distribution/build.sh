@@ -9,7 +9,7 @@ trap 'rm -rf "$stage"' EXIT
 mkdir -p "$out" "$stage/host-runtime/node_modules/@fluent-frame/shared"
 cp dist/fluent-frame-chrome.zip "$out/"
 unzip -q "$out/fluent-frame-chrome.zip" -d "$stage/extension"
-cp distribution/{manage.mjs,host,host.cmd,fluentframe,fluentframe.cmd,install.sh,install.ps1} LICENSE "$stage/"
+cp distribution/{manage.mjs,host,host.cmd,fluentframe,fluentframe.ps1,install.sh,install.ps1} LICENSE "$stage/"
 cp distribution/{install.sh,install.ps1} "$out/"
 cp -R apps/native-host/dist/. "$stage/host-runtime/"
 cp -R apps/native-host/prompts "$stage/host-runtime/"

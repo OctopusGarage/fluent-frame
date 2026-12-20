@@ -85,10 +85,10 @@ jobs:
             }
           }
           & .\install.ps1
-          $cli = "$HOME\.fluent-frame\release\fluentframe.cmd"
+          $cli = "$HOME\.fluent-frame\release\fluentframe.ps1"
           & $cli doctor
           if ($LASTEXITCODE) { throw 'Doctor failed' }
-          & .\install.ps1
+          & $cli update
           & $cli uninstall
           if ($LASTEXITCODE) { throw 'Uninstall returned an error' }
           $key = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.octopusgarage.fluent_frame'

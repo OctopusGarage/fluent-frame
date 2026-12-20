@@ -95,7 +95,7 @@ function install() {
   rmSync(tmp, { recursive: true, force: true });
   console.log("Chrome → chrome://extensions → Developer mode → Load unpacked (or Reload)");
   console.log(join(app, "extension"));
-  console.log("CLI:", join(app, win ? "fluentframe.cmd" : "fluentframe"), "doctor | version | update | uninstall");
+  console.log("CLI:", join(app, win ? "fluentframe.ps1" : "fluentframe"), "doctor | version | update | uninstall");
 }
 if (cmd === "install") install();
 else if (cmd === "version") console.log(descriptor(app).version);
