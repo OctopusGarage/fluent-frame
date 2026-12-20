@@ -48,3 +48,10 @@ it("switches only interface copy, with dynamic buttons and no changes to video t
     document.body.replaceChildren();
   }
 });
+
+it("translates every caption failure and the player recovery action", async () => {
+  const { captionErrors } = await import("@fluent-frame/shared/dist/captionErrors.js");
+  for (const message of Object.values(captionErrors)) expect(chinese(message)).toMatch(/\p{Script=Han}/u);
+  expect(chinese(captionErrors.verification)).toContain("验证");
+  expect(chinese("Translate English CC with Chrome")).toContain("实时翻译");
+});

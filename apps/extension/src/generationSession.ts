@@ -31,6 +31,7 @@ export type VideoLearningSessionDeps = {
   currentVideoId(): string | undefined;
   markVideoWatched?(videoId: string, captionLanguage: string): void;
   engine?(): string | undefined;
+  onFailure?(message: string): void;
   onRunning?(running: boolean): void;
   onProgress?(ready: number, total: number): void;
   onComplete?(state: "complete" | "partial", study: boolean): void;
@@ -117,6 +118,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     cancel();
     record(videoId, startedMs, "failed");
     deps.ui.setError(message);
+    deps.onFailure?.(message);
   }
 
   function finishSuccess(videoId: string, startedMs: number, result: LearningSubtitleResult, cached = false): void {

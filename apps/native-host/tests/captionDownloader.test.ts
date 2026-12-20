@@ -51,7 +51,7 @@ writeFileSync(join(process.cwd(), "dQw4w9WgXcQ.en-US.srt"), "1\\n00:00:00,000 --
     );
 
     await expect(downloadCaptions("dQw4w9WgXcQ", "en", ytDlpPath)).rejects.toThrow(
-      "No matching SRT or VTT captions found",
+      "No English subtitles were downloaded",
     );
   });
 
@@ -114,4 +114,42 @@ writeFileSync("video.en-US.vtt", "WEBVTT\\n\\n00:01.120 --> 00:04.500\\n<c>Welco
     "1\n00:00:01,120 --> 00:00:04,500\nWelcome",
   );
   await expect(downloadCaptions("dQw4w9WgXcQ", "fr", path)).rejects.toThrow("No matching");
+});
+
+it.each([
+  ["WARNING: Sign in to confirm you’re not a bot", "requires verification"],
+  ["WARNING: HTTP Error 429: Too Many Requests", "rate-limiting"],
+  ["WARNING: The page needs to be reloaded", "rejected the request"],
+])("keeps the actionable warning even with a zero exit code: %s", async (warning, message) => {
+  const path = await writeExecutable("warning.mjs", `#!/usr/bin/env node
+console.error(${JSON.stringify(warning)});
+console.error("WARNING: No video formats found!");
+`);
+  await expect(downloadCaptions("dQw4w9WgXcQ", "en", path)).rejects.toThrow(message);
+});
+
+it("uses a completed regional file even when a later track fails", async () => {
+  const path = await writeExecutable("regional.mjs", `#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+const langs = process.argv[process.argv.indexOf("--sub-lang") + 1];
+if (!langs.split(",").some(pattern => new RegExp("^" + pattern + "$").test("en-CA"))) process.exit(2);
+writeFileSync("video.en-CA.vtt", "WEBVTT\\n\\n00:01.120 --> 00:04.500\\nCanadian captions");
+writeFileSync("video.en.srt.part", "incomplete");
+console.error("ERROR: HTTP Error 429: Too Many Requests");
+process.exitCode = 1;
+`);
+  await expect(downloadCaptions("dQw4w9WgXcQ", "en", path)).resolves.toContain("Canadian captions");
+});
+
+it("distinguishes an unreadable track from no track and never displays raw diagnostics", async () => {
+  const path = await writeExecutable("bad.mjs", `#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+writeFileSync("video.en.srt", "<html>not captions</html>");
+`);
+  await expect(downloadCaptions("dQw4w9WgXcQ", "en", path)).rejects.toThrow("unreadable");
+  const failure = await writeExecutable("fail.mjs", `#!/usr/bin/env node
+console.error("ERROR: https://example.invalid/?private=1");
+process.exitCode = 1;
+`);
+  await expect(downloadCaptions("dQw4w9WgXcQ", "en", failure)).rejects.toThrow(/^Subtitle download failed\. Check your connection and retry\.$/);
 });

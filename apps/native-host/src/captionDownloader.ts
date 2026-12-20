@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { parseSrt, parseVtt } from "@fluent-frame/shared";
+import { captionErrors } from "@fluent-frame/shared/dist/captionErrors.js";
 import { formatCue } from "./agentBatcher.js";
 
 const englishTracks = ["en-US", "en-GB", "en", "en-orig"];
@@ -13,20 +14,15 @@ type CaptionDownloadOptions = {
   timeoutMs?: number;
 };
 
-function captionDownloadErrorMessage(stderr: string, command: string, code: number | null): string {
-  if (/HTTP Error 429|Too Many Requests/i.test(stderr)) {
-    return "YouTube is rate-limiting subtitle downloads. Try again later.";
-  }
-  if (/LOGIN_REQUIRED|sign in to confirm/i.test(stderr)) {
-    return "YouTube requires sign-in. Try the captions in the YouTube player.";
-  }
-  if (/page needs to be reloaded/i.test(stderr)) {
-    return "YouTube rejected the request. Check for a yt-dlp update and retry.";
-  }
-  return stderr.trim() || `${command} exited with ${code}`;
+function downloadWarning(stderr: string): string | undefined {
+  if (/HTTP Error 429|Too Many Requests/i.test(stderr)) return captionErrors.limited;
+  if (/LOGIN_REQUIRED|sign in to confirm|sign in to verify/i.test(stderr)) return captionErrors.verification;
+  if (/page needs to be reloaded/i.test(stderr)) return captionErrors.rejected;
 }
 
-function run(command: string, args: string[], cwd: string, options: CaptionDownloadOptions = {}): Promise<void> {
+// With --ignore-no-formats-error, login challenges can arrive as warnings
+// with a successful exit code. A complete track takes precedence over them.
+function run(command: string, args: string[], cwd: string, options: CaptionDownloadOptions): Promise<string | undefined> {
   return new Promise((resolve, reject) => {
     let settled = false;
     const timeoutMs = options.timeoutMs ?? CAPTION_DOWNLOAD_TIMEOUT_MS;
@@ -38,10 +34,10 @@ function run(command: string, args: string[], cwd: string, options: CaptionDownl
       }
       settled = true;
       child.kill("SIGTERM");
-      reject(new Error("Timed out while downloading captions"));
+      reject(new Error(captionErrors.timedOut));
     }, timeoutMs);
     child.stderr.on("data", (chunk) => {
-      stderr += String(chunk);
+      stderr = (stderr + String(chunk)).slice(-32768);
     });
     child.on("error", (error: NodeJS.ErrnoException) => {
       if (settled) {
@@ -57,24 +53,26 @@ function run(command: string, args: string[], cwd: string, options: CaptionDownl
       }
       settled = true;
       clearTimeout(timeout);
-      if (code === 0) {
-        resolve();
-      } else {
-        reject(new Error(captionDownloadErrorMessage(stderr, command, code)));
-      }
+      resolve(downloadWarning(stderr) ?? (code === 0 ? undefined : captionErrors.failed));
     });
   });
 }
 
-async function readCaptionTrack(dir: string, language: string): Promise<string> {
+async function readCaptionTrack(dir: string, language: string, warning?: string): Promise<string> {
   const files = await readdir(dir);
-  const tracks = language === "en" ? englishTracks : [language];
+  const regional = files.flatMap((file) => {
+    const tag = /\.(en-[A-Z]{2})\.(?:srt|vtt)$/.exec(file)?.[1];
+    return tag ? [tag] : [];
+  });
+  const tracks = language === "en" ? new Set([...englishTracks, ...regional]) : [language];
+  let found = false;
   for (const tag of tracks) {
     for (const format of ["srt", "vtt"]) {
       const matches = files.filter(file => file.endsWith(`.${tag}.${format}`));
       if (matches.length > 1) throw new Error(`Multiple caption files for ${tag}`);
       const file = matches[0];
       if (!file) continue;
+      found = true;
       const content = await readFile(join(dir, file), "utf8");
       if (format === "srt" && parseSrt(content).length) return content;
       if (format === "vtt") {
@@ -83,7 +81,9 @@ async function readCaptionTrack(dir: string, language: string): Promise<string> 
       }
     }
   }
-  throw new Error("No matching SRT or VTT captions found");
+  if (warning) throw new Error(warning);
+  if (found) throw new Error(captionErrors.unreadable);
+  throw new Error(language === "en" ? captionErrors.missing : "No matching subtitles were downloaded.");
 }
 
 export async function downloadCaptions(
@@ -94,13 +94,13 @@ export async function downloadCaptions(
 ): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "ff-captions-"));
   try {
-    await run(
+    const warning = await run(
       ytDlpPath,
       [
         "--write-auto-sub",
         "--write-sub",
         "--sub-lang",
-        captionLanguage === "en" ? englishTracks.join(",") : captionLanguage,
+        captionLanguage === "en" ? [...englishTracks, "en-[A-Z]{2}"].join(",") : captionLanguage,
         "--sub-format",
         "srt/vtt",
         "--skip-download",
@@ -114,7 +114,7 @@ export async function downloadCaptions(
       dir,
       options,
     );
-    return await readCaptionTrack(dir, captionLanguage);
+    return await readCaptionTrack(dir, captionLanguage, warning);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -1,3 +1,4 @@
+import { canUsePlayerCaptions } from "@fluent-frame/shared/dist/captionErrors.js";
 import { bindVideoBookmark } from "./videoBookmark.js";
 import type { Translation } from "@fluent-frame/shared";
 import { liveTranslator } from "./browserTranslator.js";
@@ -139,18 +140,33 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
   }
   const stopButton = doc.getElementById("ff-stop")!;
   const liveStatus = doc.getElementById("ff-live-status")!;
+  const fallback = doc.querySelector<HTMLButtonElement>("#ff-caption-fallback")!;
   const live = liveTranslator(
     doc,
     win,
     page.currentVideoId,
     (message) => {
-      if (selection?.enhance) {
+      if (selection?.engine === "chrome" && selection.enhance) {
         liveStatus.hidden = false;
         liveStatus.textContent = message;
       } else ui.setStatus(message);
     },
-    updateAction,
+    (active) => {
+      if (selection?.engine === "chrome") updateAction(active);
+      else fallback.textContent = active ? "Stop live translation" : "Translate English CC with Chrome";
+    },
   );
+  fallback.onclick = () => {
+    const id = page.currentVideoId();
+    if (!id || fallback.hidden || session.active()) return;
+    if (live.active()) {
+      live.stop();
+      ui.setStatus("Live translation stopped.");
+    } else {
+      void live.start(id, selection?.target ?? "zh-Hans");
+    }
+    updateSyncLoop();
+  };
   function reconcilePlayerUi(): void {
     const isLive = live.active();
     if (!page.currentVideoId()) {
@@ -190,7 +206,11 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
         doc.getElementById("ff-generate")!.setAttribute("aria-label", label);
       }
     },
+    onFailure(message) {
+      fallback.hidden = selection?.engine === "chrome" || !("Translator" in win) || !canUsePlayerCaptions(message);
+    },
     onRunning(running) {
+      if (running) fallback.hidden = true;
       openPhrases = false;
       completion.hidden = true;
       stopButton.hidden = !running;
@@ -233,6 +253,10 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
     pending = undefined;
   }
   function generate(videoId: string) {
+    if (!fallback.hidden && live.active()) {
+      live.stop();
+      updateSyncLoop();
+    }
     applyPending();
     if (!loaded) {
       ui.setError("Translation settings unavailable. Reload the page.");
@@ -258,6 +282,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
       raw === undefined && typeof __FF_DEFAULT_TRANSLATION__ !== "undefined"
         ? __FF_DEFAULT_TRANSLATION__
         : (raw as Translation | undefined);
+    fallback.hidden = true;
     selection = value;
     loaded = true;
     const local = value?.engine === "chrome";
@@ -456,6 +481,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
       const id = page.currentVideoId();
       if (id !== previous) {
         previous = id;
+        fallback.hidden = true;
         updateAction(false);
         live.stop();
         liveStatus.hidden = true;

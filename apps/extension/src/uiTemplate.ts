@@ -57,6 +57,7 @@ export function createCoachRoot(doc: Document): HTMLElement {
       <div id="ff-live-status" role="status" hidden></div>
       <button type="button" id="ff-stop" hidden>Stop generation</button>
       <div id="ff-status" role="status">Ready</div>
+      <button type="button" id="ff-caption-fallback" hidden>Translate English CC with Chrome</button>
       <progress id="ff-completion" hidden aria-label="Generation progress"></progress>
       <div id="ff-progress" aria-live="off" hidden></div>
 

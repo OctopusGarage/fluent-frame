@@ -985,6 +985,17 @@
 }
 
 #ff-panel #ff-live-status {color:var(--ff-accent,#86e6ca);font-size:12px;margin-top:8px}
+#ff-panel #ff-caption-fallback:not([hidden]) {
+  color: var(--ff-accent, #86e6ca);
+  background: transparent;
+  border: 1px solid #41776b;
+  border-radius: 8px;
+  min-height: 32px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  font: inherit;
+}
 #ff-panel #ff-stop {color:#ffc0ab;background:transparent;border:1px solid #604341;border-radius:8px;padding:5px 12px;min-height:30px;margin-top:8px}
 #ff-panel #ff-stop[hidden],#ff-panel #ff-live-status[hidden] {display:none!important}
 #ff-panel #ff-generate[aria-busy=true] {background:#233d3b;color:#86e6ca}

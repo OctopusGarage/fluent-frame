@@ -1,5 +1,13 @@
 // Only FluentFrame interface copy belongs here. Subtitle and saved content stay in their original language.
 const labels: Record<string, string> = {
+  "YouTube requires verification for subtitle downloads. Check English CC in the player.": "YouTube 要求验证，暂时无法下载字幕。请查看播放器的英文 CC。",
+  "YouTube is rate-limiting subtitle downloads. Try again later.": "YouTube 暂时限制了字幕下载，请稍后重试。",
+  "YouTube rejected the request. Check for a yt-dlp update and retry.": "YouTube 拒绝了请求，请更新 yt-dlp 后重试。",
+  "No English subtitles were downloaded. Check English CC in the player.": "未下载到英文字幕，请检查播放器是否有英文 CC。",
+  "The downloaded subtitles are unreadable. Try updating yt-dlp.": "下载的字幕无法解析，请尝试更新 yt-dlp。",
+  "Timed out while downloading captions": "下载字幕超时，请稍后重试。",
+  "Subtitle download failed. Check your connection and retry.": "字幕下载失败，请检查网络后重试。",
+  "Translate English CC with Chrome": "用 Chrome 实时翻译英文 CC",
   "Jump to occurrences": "跳转到出现位置",
   "Fill missing IPA offline": "离线补充难词音标",
   "Offline dictionary unavailable.": "离线词典暂不可用。",
@@ -424,7 +432,7 @@ export function chinese(text: string): string {
 
     .replace("YouTube requires sign-in. Try the captions in the YouTube player.", "YouTube 要求登录，请尝试使用播放器中的字幕。")
     .replace("YouTube rejected the request. Check for a yt-dlp update and retry.", "YouTube 拒绝了请求，请检查 yt-dlp 更新后重试。")
-    .replace("No matching SRT or VTT captions found", "未找到匹配的 SRT 或 VTT 字幕")
+    .replace("No matching SRT or VTT captions found", "未下载到可用字幕，请检查播放器是否有英文 CC。")
     .replace("yt-dlp did not produce an SRT caption file", "yt-dlp 未能获取 SRT 字幕文件")
     .replace(/^Try again$/, "请重试");
 }

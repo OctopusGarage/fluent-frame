@@ -142,6 +142,34 @@ describe("bootstrapContentScript", () => {
     vi.unstubAllGlobals();
   });
 
+  it("offers temporary Chrome translation after a blocked download and releases it on retry", async () => {
+    const { captionErrors } = await import("@fluent-frame/shared/dist/captionErrors.js");
+    const runtime = createRuntime();
+    const destroy = vi.fn();
+    const create = vi.fn(async () => ({ destroy, translate: async () => "你好" }));
+    const win = {
+      setInterval: vi.fn(() => 1),
+      clearInterval: vi.fn(),
+      Translator: { availability: async () => "available", create },
+    } as unknown as Window;
+    bootstrapContentScript(document, win, runtime);
+    const retry = document.getElementById("ff-generate")!;
+    const fallback = document.getElementById("ff-caption-fallback")!;
+    expect(fallback.hidden).toBe(true);
+    runtime.sendMessage.mockImplementationOnce((_, callback) => callback({ ok: false, message: captionErrors.verification }));
+    retry.click();
+    expect(fallback.hidden).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+    fallback.click();
+    await vi.waitFor(() => expect(document.getElementById("ff-status")?.textContent).toContain("Live translation on"));
+    expect(fallback.textContent).toBe("Stop live translation");
+    expect(processVideoMessages(runtime)).toHaveLength(1);
+    retry.click();
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(fallback.hidden).toBe(true);
+    expect(processVideoMessages(runtime)).toHaveLength(2);
+  });
+
   it("does not bind duplicate click handlers or intervals when reinjected", () => {
     const runtime = createRuntime();
     const setInterval = vi.fn(() => 1);

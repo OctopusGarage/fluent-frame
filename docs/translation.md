@@ -18,6 +18,8 @@ Load `apps/extension/dist` in Chrome's extension developer mode. For native mode
 
 **Chrome Translator** works without the native host. Select a target, click **Prepare Chrome language pack** and keep the popup open until ready. Enable English CC in the player. Click Generate on the page if Chrome requires a user gesture. Click again to stop. The extension reads visible caption segments or active English text cues, keeps one translation in flight, displays the latest line in the player and releases the translator on navigation. The Library saves bookmarks locally in all modes. Live mode has no full-video queue, generated subtitle history or offline video download. Language support and first-use downloads depend on [Chrome's Translator API](https://developer.chrome.com/docs/ai/translator-api).
 
+If YouTube asks the native helper to verify a download, the player may still have English captions. Turn on English CC and choose **Translate English CC with Chrome** in the video panel when available. This temporary session translates visible captions only. It preserves the selected provider and stops when you retry generation or switch videos. Full-video learning notes still require a readable subtitle track. If the player has no English CC, live translation cannot transcribe the audio.
+
 **Apple Translation** uses macOS 15 or newer, Xcode Command Line Tools and both languages downloaded in macOS Translation Languages. The native host retrieves captions with yt-dlp and runs the bundled Swift helper locally. Apple mode fails explicitly if a language pack is missing. No Mesh Talk installation is needed.
 
 ## Online translation and local model servers
