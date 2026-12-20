@@ -90,3 +90,15 @@ The public extension ID comes from `distribution/public-key.txt`. Keep it stable
 Run `bash distribution/build.sh` on macOS with Xcode tools. Verify `node distribution/test-browser.mjs` after installing Playwright Chromium. To test the entire Unix installation offline, set `FF_RUNTIME` to an absolute directory containing the pinned Node tarball as `node.tgz` and yt-dlp as `yt-dlp`, and run `bash distribution/test-install.sh`. The test uses a disposable home. Set `FF_BROWSER_TEST=1` and an absolute `PLAYWRIGHT_BROWSERS_PATH` to verify native messaging too.
 
 The Release workflow rehearses packaging and installation on changes to distribution files on dev. Manual workflow runs do not publish. For a stable build, match the extension manifest version to the new release, validate the main commit, and push the corresponding new `vX.Y.Z` tag on that commit. The tag workflow checks main ancestry, builds, exercises installation on three runner platforms, verifies the checksums and creates the GitHub Release. Never move a published tag. Publish the website after verifying the release links.
+
+## Dependency updates
+
+Dependabot targets `dev`. After CI and Gitleaks finish, the default branch's
+[merge policy](scripts/dependabot-merge.mjs) checks the same PR head and base.
+Only a single verified Dependabot commit in the npm minor/patch group that
+modifies existing package manifests or the pnpm lockfile can be squash-merged.
+The workflow never checks out the PR or retargets it. Review Actions updates,
+conflicts, requested changes and other exceptions manually. Promotion to
+`main` remains manual.
+
+Run `node --test scripts/tests/dependabot-merge.test.mjs` to check the policy.
