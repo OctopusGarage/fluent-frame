@@ -1,18 +1,18 @@
 # FluentFrame
 
-**在 YouTube 上看双语字幕、学英语。** 遇到值得记住的表达，可以查看原句、中文释义和难词音标，复习时再跳回当时的画面。
+**FluentFrame 是一款免费开源的 YouTube 中英双语字幕 Chrome 插件。** 用 Chrome 本地翻译英文字幕，回看短语出现的原句。搭配助手还能生成 AI 学习笔记、查看难词音标，并导出 Anki 卡片。
 
-[English](README.md) · [互动演示](https://octopusgarage.github.io/fluent-frame/?lang=zh) · [快速安装](#快速安装) · [详细手册](docs/handbook.md) · [反馈问题](https://github.com/OctopusGarage/fluent-frame/issues)
+[English](README.md) · [互动演示](https://octopusgarage.github.io/fluent-frame/zh.html) · [快速安装](#快速安装) · [常见问题](https://octopusgarage.github.io/fluent-frame/zh.html#faq) · [详细手册](docs/handbook.md) · [反馈问题](https://github.com/OctopusGarage/fluent-frame/issues)
 
-[![FluentFrame 双语字幕与短语发音示例](docs/preview-zh.png)](https://octopusgarage.github.io/fluent-frame/?lang=zh#demo)
+[![FluentFrame 双语字幕与短语发音示例](docs/preview-zh.png)](https://octopusgarage.github.io/fluent-frame/zh.html#demo)
 
 ## 快速安装
 
-[下载轻量版 ZIP](https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip) · [完整版安装](https://octopusgarage.github.io/fluent-frame/?lang=zh#install) · [升级、迁移与卸载](docs/distribution.md#中文指南)
+[下载轻量版 ZIP](https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip) · [完整版安装](https://octopusgarage.github.io/fluent-frame/zh.html#install) · [升级、迁移与卸载](docs/distribution.md#中文指南)
 
-实时翻译免编译。把 ZIP 解压到固定目录，打开 `chrome://extensions`，启用开发者模式，加载已解压的扩展程序。固定插件，按欢迎页提示准备语言包。
+实时翻译需要视频提供英文 CC，支持 Chrome 内置翻译的设备和语言组合无需 API 密钥。把 ZIP 解压到固定目录，打开 `chrome://extensions`，启用开发者模式，加载已解压的扩展程序。固定插件，按欢迎页提示准备语言包。
 
-整片翻译和 AI 学习请直接使用完整版安装器，包含插件并自动注册助手。首次仍需在 Chrome 手动加载一次。
+整片翻译和 AI 学习请直接使用完整版安装器，包含插件并自动注册助手。Mac 请先执行 `brew install yt-dlp`。首次仍需在 Chrome 手动加载一次。
 
 ## 开发者从源码安装
 

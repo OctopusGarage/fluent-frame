@@ -40,7 +40,7 @@ small{margin-left:6px}
 .switch{gap:12px;white-space:nowrap}
 .switch button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);font-size:20px}
 .switch button:hover{background:#e3f2e9;text-decoration:none}
-#study,#install,footer{border-top:1px solid var(--line)}
+#study,#install,footer{flex-wrap:wrap;border-top:1px solid var(--line)}
 h2{font-size:clamp(32px,3.6vw,52px);letter-spacing:-.05em;line-height:1.14;margin:16px 0 34px}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6%}
 b{font:italic 24px Georgia;color:var(--green)}
@@ -96,3 +96,9 @@ small{display:block;margin:0}
 #install #modes button{font-size:14px;line-height:1.4}
 #recommend{color:var(--green);text-align:left}
 #install #review{font-size:14px}
+#faq{border-top:1px solid var(--line);display:grid;grid-template-columns:.92fr 1.08fr;gap:5.5%}
+#faq a{color:var(--green)}
+#faq details{border-bottom:1px solid var(--line);padding:16px 0}
+#faq summary{cursor:pointer;font-weight:650;line-height:1.5}
+#faq p{margin:12px 0 0;color:#405b61}
+@media(max-width:850px){#faq{grid-template-columns:1fr;gap:24px}}
