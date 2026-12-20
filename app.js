@@ -11,9 +11,24 @@ const modes = [
   ['$file = Join-Path $env:TEMP ("ff-" + [guid]::NewGuid() + ".ps1"); Invoke-WebRequest -UseBasicParsing ' + base + 'install.ps1 -OutFile $file -ErrorAction Stop; & $file', "Full setup · Windows x64. Review install.ps1 before running in PowerShell. Downloads Node.js and yt-dlp. If scripts are blocked, use the ZIP version.", "完整版 · Windows x64。请先查看 install.ps1，再在 PowerShell 执行。会下载 Node.js 与 yt-dlp。若系统禁止运行脚本，请使用轻量版。"],
 ];
 let index = 0, mode = 0, timer;
-let zh = new URLSearchParams(location.search).get("lang") === "zh";
+const zh = document.documentElement.lang === "zh-CN";
+const params = new URLSearchParams(location.search);
+if (!zh && params.get("lang") === "zh") location.replace("zh.html" + location.hash);
+const instructions = $("folder").textContent;
+function linkLanguage() {
+  const url = new URL(zh ? "index.html" : "zh.html", location.href);
+  if (zh && url.protocol !== "file:") url.pathname = url.pathname.slice(0, -"index.html".length);
+  if (mode) url.searchParams.set("mode", mode);
+  if (index) url.searchParams.set("sample", index);
+  url.hash = location.hash;
+  $("language").href = url.href;
+}
+window.addEventListener("hashchange", linkLanguage);
+mode = [1, 2].includes(Number(params.get("mode"))) ? Number(params.get("mode")) : 0;
+index = [1, 2].includes(Number(params.get("sample"))) ? Number(params.get("sample")) : 0;
 function showSample(delta) {
   index = (index + delta + samples.length) % samples.length;
+  linkLanguage();
   const [before, phrase, after, translation, gloss, ipa] = samples[index];
   const mark = document.createElement("mark");
   mark.textContent = phrase;
@@ -31,6 +46,7 @@ const platform = navigator.userAgentData?.platform || navigator.platform;
 const system = /Win/i.test(platform) ? "Windows" : /Mac/i.test(platform) ? "macOS" : /Linux/i.test(platform) ? "Linux" : "";
 $("recommend").onclick = () => { mode = system === "Windows" ? 2 : 1; setup(); };
 function setup() {
+  linkLanguage();
   [...$("modes").children].forEach((button, i) => button.setAttribute("aria-pressed", String(mode === i)));
   $("details").textContent = modes[mode][zh ? 2 : 1];
   $("recommend").hidden = Boolean(mode || !system || /Android|iPhone|iPad/.test(navigator.userAgent));
@@ -39,30 +55,9 @@ function setup() {
   $("review").href = "https://github.com/OctopusGarage/fluent-frame/blob/main/distribution/install." + (mode === 2 ? "ps1" : "sh");
   $("command").textContent = modes[mode][0];
   const folder = $("folder");
-  folder.textContent = mode ? (zh ? "点击「加载已解压的扩展程序」，选择安装器输出的文件夹 " : "Click Load unpacked and select the installer’s folder ") + (mode === 2 ? "%USERPROFILE%\\.fluent-frame\\release\\extension" : "~/.fluent-frame/release/extension") : (zh ? folder.dataset.zh : folder.dataset.en);
+  folder.textContent = mode ? (zh ? "点击「加载已解压的扩展程序」，选择安装器输出的文件夹 " : "Click Load unpacked and select the installer’s folder ") + (mode === 2 ? "%USERPROFILE%\\.fluent-frame\\release\\extension" : "~/.fluent-frame/release/extension") : instructions;
   resetCopy();
 }
-function render() {
-  document.documentElement.lang = zh ? "zh-CN" : "en";
-  document.title = zh ? "FluentFrame · 在 YouTube 上学英语" : "FluentFrame · Learn English on YouTube";
-  for (const el of document.querySelectorAll("[data-zh]")) {
-    el.dataset.en ??= el.textContent;
-    el.textContent = zh ? el.dataset.zh : el.dataset.en;
-  }
-  $("language").textContent = zh ? "English" : "简体中文";
-  $("language").setAttribute("aria-label", zh ? "Switch to English" : "切换到简体中文");
-  $("prev").setAttribute("aria-label", zh ? "上一句" : "Previous example");
-  $("next").setAttribute("aria-label", zh ? "下一句" : "Next example");
-  setup();
-}
-$("language").onclick = () => {
-  zh = !zh;
-  const url = new URL(location.href);
-  if (zh) url.searchParams.set("lang", "zh");
-  else url.searchParams.delete("lang");
-  history.replaceState(null, "", url);
-  render();
-};
 $("next").onclick = () => showSample(1);
 $("prev").onclick = () => showSample(-1);
 [...$("modes").children].forEach((button, i) => button.onclick = () => { mode = i; setup(); });
@@ -81,4 +76,4 @@ $("copy").onclick = async () => {
   timer = setTimeout(resetCopy, 2500);
 };
 showSample(0);
-render();
+setup();
