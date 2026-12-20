@@ -27,13 +27,19 @@ function showSample(delta) {
 function resetCopy() {
   $("copy").textContent = zh ? "复制命令" : "Copy commands";
 }
+const platform = navigator.userAgentData?.platform || navigator.platform;
+const system = /Win/i.test(platform) ? "Windows" : /Mac/i.test(platform) ? "macOS" : /Linux/i.test(platform) ? "Linux" : "";
+$("recommend").onclick = () => { mode = system === "Windows" ? 2 : 1; setup(); };
 function setup() {
   [...$("modes").children].forEach((button, i) => button.setAttribute("aria-pressed", String(mode === i)));
   $("details").textContent = modes[mode][zh ? 2 : 1];
+  $("recommend").hidden = Boolean(mode || !system || /Android|iPhone|iPad/.test(navigator.userAgent));
+  $("recommend").textContent = zh ? "安装 " + system + " 完整版 →" : "Get the " + system + " helper →";
   $("terminal").hidden = !mode;
+  $("review").href = "https://github.com/OctopusGarage/fluent-frame/blob/main/distribution/install." + (mode === 2 ? "ps1" : "sh");
   $("command").textContent = modes[mode][0];
   const folder = $("folder");
-  folder.textContent = mode ? (zh ? "点击「加载已解压的扩展程序」，选择安装器输出的文件夹 " : "Click Load unpacked and select the installer’s folder ") + "~/.fluent-frame/release/extension" : (zh ? folder.dataset.zh : folder.dataset.en);
+  folder.textContent = mode ? (zh ? "点击「加载已解压的扩展程序」，选择安装器输出的文件夹 " : "Click Load unpacked and select the installer’s folder ") + (mode === 2 ? "%USERPROFILE%\\.fluent-frame\\release\\extension" : "~/.fluent-frame/release/extension") : (zh ? folder.dataset.zh : folder.dataset.en);
   resetCopy();
 }
 function render() {
