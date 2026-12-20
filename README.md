@@ -8,10 +8,10 @@
 
 ## Quick start
 
-Use desktop Chrome, Git, Node.js 24+ and pnpm 10. The development branch includes the latest study tools. Start with Chrome Translator for live captions on supported devices.
+Use desktop Chrome, Git, Node.js 24+ and pnpm 10. Start with Chrome Translator for live captions on supported devices.
 
 ```sh
-git clone -b dev https://github.com/OctopusGarage/fluent-frame.git
+git clone https://github.com/OctopusGarage/fluent-frame.git
 cd fluent-frame
 pnpm run setup --browser-only
 ```

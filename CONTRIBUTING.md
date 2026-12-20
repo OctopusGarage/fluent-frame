@@ -81,4 +81,4 @@ merge gates and the tmux-claude-bot review policy.
 
 The bilingual landing page lives in `site/`. Open `site/index.html` directly to preview it. Run `pnpm exec playwright test e2e/site.spec.ts` to check navigation, example cards, languages and setup commands across five viewport sizes. Keep the commands in both READMEs aligned with the installer.
 
-For a release, publish the matching development branch first so the website's install instructions resolve. Publish only the static files with `git subtree push --prefix=site origin gh-pages`. GitHub Pages serves the root of that branch. The site uses relative asset paths for project hosting under `/fluent-frame/`.
+For a release, publish the matching main branch first so the website's install instructions resolve. Publish only the static files with `git subtree push --prefix=site origin gh-pages`. GitHub Pages serves the root of that branch. The site uses relative asset paths for project hosting under `/fluent-frame/`.

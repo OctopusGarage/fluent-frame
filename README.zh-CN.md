@@ -8,10 +8,10 @@
 
 ## 快速安装
 
-准备桌面版 Chrome、Git、Node.js 24+ 和 pnpm 10。以下命令使用包含最新学习功能的开发分支，先安装 Chrome 本地实时翻译。
+准备桌面版 Chrome、Git、Node.js 24+ 和 pnpm 10。以下命令安装 Chrome 本地实时翻译。
 
 ```sh
-git clone -b dev https://github.com/OctopusGarage/fluent-frame.git
+git clone https://github.com/OctopusGarage/fluent-frame.git
 cd fluent-frame
 pnpm run setup --browser-only
 ```

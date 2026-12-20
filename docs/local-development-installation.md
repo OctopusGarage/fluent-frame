@@ -9,7 +9,7 @@ For the shortest Chrome-focused install checklist, see
 [docs/local-chrome-install.md](local-chrome-install.md).
 
 ```bash
-git clone -b dev https://github.com/OctopusGarage/fluent-frame.git
+git clone https://github.com/OctopusGarage/fluent-frame.git
 cd fluent-frame
 pnpm local:install
 ```

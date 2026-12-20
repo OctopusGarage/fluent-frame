@@ -29,7 +29,7 @@ function resetCopy() {
 function setup() {
   [...$("modes").children].forEach((button, i) => button.setAttribute("aria-pressed", String(mode === i)));
   $("details").textContent = modes[mode][zh ? 2 : 1];
-  $("command").textContent = "git clone -b dev https://github.com/OctopusGarage/fluent-frame.git\ncd fluent-frame\npnpm run setup" + modes[mode][0];
+  $("command").textContent = "git clone https://github.com/OctopusGarage/fluent-frame.git\ncd fluent-frame\npnpm run setup" + modes[mode][0];
   resetCopy();
 }
 function render() {
