@@ -48,7 +48,15 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
     if (cached) return cached;
     const index = cueIndex.get(phrase.cueId);
     if (index === undefined) return;
-    const cue = learningExample(sourceCues, index, phrase.phrase) ?? sourceCues[index];
+    let cue = learningExample(sourceCues, index, phrase.phrase) ?? sourceCues[index];
+    // An ASR cut after "wasn't" can invert the apparent meaning of the example.
+    const prev = sourceCues[index - 1];
+    if (cue && prev && cue.startMs === sourceCues[index]?.startMs &&
+        prev.id + 1 === cue.id && prev.startMs < cue.startMs && cue.startMs - prev.endMs <= 1000 &&
+        /(?:\bnot|\bnever|n['’]t)\s*$/i.test(prev.english) && /^[a-z]/.test(cue.english.trim())) {
+      cue = { ...cue, startMs: prev.startMs, english: prev.english.trimEnd() + " " + cue.english.trimStart(),
+        chinese: prev.chinese + cue.chinese };
+    }
     if (cue) examples.set(phrase.id, cue);
     return cue;
   }

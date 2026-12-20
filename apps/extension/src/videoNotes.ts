@@ -28,6 +28,10 @@ export function videoNotes(
     const hint = options.ipa && pronunciationHint(card.phrase, card.pronunciation);
     if (hint) lines.push("", "US · " + prose(hint));
     if (card.explanationEn) lines.push("", prose(card.explanationEn));
+    const tips = new Set(group.map(p => p.noteZh?.trim()));
+    for (const tip of tips) {
+      if (tip && tip !== card.meaningZh.trim()) lines.push("", prose(tip));
+    }
     if (cue) {
       lines.push("", "> " + prose(cue.english));
       if (cue.chinese) lines.push(">", "> " + prose(cue.chinese));

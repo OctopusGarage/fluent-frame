@@ -1,3 +1,4 @@
+import { createMemoryStorage } from "./memoryStorage.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parsePersonalNotes, type LearningSubtitleResult } from "@fluent-frame/shared";
 import { createCoachUi } from "../src/ui.js";
@@ -120,30 +121,6 @@ const sparsePhraseResult: LearningSubtitleResult = {
     { id: "p4", cueId: 7, phrase: "third useful phrase", meaningZh: "第三个有用短语", explanationEn: "A later phrase to study.", difficulty: "advanced" },
   ],
 };
-
-function createMemoryStorage(): Storage {
-  const values = new Map<string, string>();
-  return {
-    get length() {
-      return values.size;
-    },
-    clear() {
-      values.clear();
-    },
-    getItem(key) {
-      return values.get(key) ?? null;
-    },
-    key(index) {
-      return [...values.keys()][index] ?? null;
-    },
-    removeItem(key) {
-      values.delete(key);
-    },
-    setItem(key, value) {
-      values.set(key, value);
-    },
-  };
-}
 
 describe("createCoachUi", () => {
   beforeEach(() => {
@@ -1690,5 +1667,22 @@ it("exports the full filtered lesson, including unrendered cards, and clears on 
     vi.useRealTimers();
     click.mockRestore();
     vi.unstubAllGlobals();
+  }
+});
+
+it("keeps an adjacent negation with the example but does not bridge a long pause", () => {
+  document.body.replaceChildren();
+  const ui = createCoachUi(document);
+  ui.mount(document.body);
+  for (const [startMs, expected] of [[2000, "It wasn't very specific."], [7000, "very specific."]] as const) {
+    ui.setResult({
+      ...result,
+      subtitles: [
+        { id: 1, startMs: 0, endMs: 2100, english: "It wasn't", chinese: "说得", phraseIds: [] },
+        { id: 2, startMs, endMs: startMs + 1000, english: "very specific.", chinese: "不太具体。", phraseIds: ["p1"] },
+      ],
+      phrases: [{ ...result.phrases[0]!, cueId: 2, phrase: "very specific", meaningZh: "非常具体" }],
+    });
+    expect(document.querySelector("#ff-phrase-list .ff-learning-context")?.textContent?.split("  ")[1]).toBe(expected);
   }
 });

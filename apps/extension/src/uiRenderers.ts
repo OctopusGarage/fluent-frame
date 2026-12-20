@@ -126,6 +126,12 @@ export function renderLearningEventCard(
   item.append(phraseText);
   appendPronunciation(item, phrase);
   item.append(meaning, explanation);
+  if (phrase.noteZh?.trim() && phrase.noteZh.trim() !== phrase.meaningZh.trim()) {
+    const tip = doc.createElement("div");
+    tip.className = "ff-usage-notes";
+    tip.textContent = phrase.noteZh.trim();
+    item.append(tip);
+  }
   if (usageNotes) {
     item.append(usageNotes);
   }

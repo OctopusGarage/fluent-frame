@@ -1,7 +1,7 @@
 import { createCoachRoot } from "../apps/extension/src/uiTemplate.js";
 import { evaluateSurface } from "./uiEval.js";
 import { expect, test } from "@playwright/test";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { extensionIdFromContext, launchExtensionContext, writeNativeHostManifests } from "./helpers.js";
@@ -132,6 +132,7 @@ process.stdin.on("data", (chunk) => {
           phrase: "all-action affair",
           meaningZh: "激烈比赛",
           explanationEn: "A match with lots of action.",
+          noteZh: "这里的 affair 指一场比赛。",
           usageNotes: [
             {
               term: "affair",
@@ -266,10 +267,22 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await expect(level).toHaveValue("useful");
     await expect(page.locator("#ff-phrase-list article")).toHaveCount(2);
     await evaluateSurface(page, "level-standard", "#ff-panel");
+    const exportNotes = page.locator("#ff-export-notes");
+    const [notes] = await Promise.all([page.waitForEvent("download"), exportNotes.click()]);
+    expect(notes.suggestedFilename()).toMatch(/^FluentFrame-[\w-]{11}\.md$/);
+    const markdown = await readFile(await notes.path(), "utf8");
+    expect(markdown).toContain("all-action affair · 激烈比赛");
+    expect(markdown).toContain("Why use affair here?");
+    expect(markdown).toContain("这里的 affair 指一场比赛。");
+    await expect(page.locator("#ff-phrase-list")).toContainText("这里的 affair 指一场比赛。");
+    expect(markdown).toContain("France /fræns/");
+    expect(markdown).toContain("&t=3s)");
+    expect(markdown).not.toContain("愿强者胜");
     await level.selectOption("advanced");
     await expect(page.locator("#ff-phrase-list article")).toHaveCount(0);
     await expect(page.locator("#ff-video-now")).toBeHidden();
     await expect(page.locator("#ff-english")).toHaveText("Tonight we're in for an all-action affair,");
+    await expect(exportNotes).toBeDisabled();
     await evaluateSurface(page, "level-empty", "#ff-panel");
     await level.selectOption("basic");
     await expect(page.locator("#ff-phrase-list")).toContainText("all-action affair");
