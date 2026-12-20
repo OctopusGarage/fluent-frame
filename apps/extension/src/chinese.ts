@@ -1,5 +1,7 @@
 // Only FluentFrame interface copy belongs here. Subtitle and saved content stay in their original language.
 const labels: Record<string, string> = {
+  "Shrink phrase pane": "缩小短语面板",
+  "Enlarge phrase pane": "放大短语面板",
   "YouTube requires verification for subtitle downloads. Check English CC in the player.": "YouTube 要求验证，暂时无法下载字幕。请查看播放器的英文 CC。",
   "YouTube is rate-limiting subtitle downloads. Try again later.": "YouTube 暂时限制了字幕下载，请稍后重试。",
   "YouTube rejected the request. Check for a yt-dlp update and retry.": "YouTube 拒绝了请求，请更新 yt-dlp 后重试。",

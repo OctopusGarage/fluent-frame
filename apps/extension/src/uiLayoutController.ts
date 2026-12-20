@@ -71,7 +71,6 @@ export function createUiLayoutController(deps: UiLayoutControllerDeps): UiLayout
 
   function setPanelCollapsed(collapsed: boolean, shouldPersist = true): void {
     deps.root.dataset.panelCollapsed = String(collapsed);
-    deps.videoNow.hidden = collapsed || deps.root.dataset.nowPaneHidden === "true";
     deps.panelToggle.setAttribute("aria-label", collapsed ? "Show FluentFrame pane" : "Hide FluentFrame pane");
     deps.panelToggle.setAttribute("title", collapsed ? "Show FluentFrame" : "Hide FluentFrame");
     if (collapsed) {
@@ -104,7 +103,7 @@ export function createUiLayoutController(deps: UiLayoutControllerDeps): UiLayout
 
   function setNowPaneHidden(hidden: boolean, shouldPersist = true): void {
     deps.root.dataset.nowPaneHidden = String(hidden);
-    deps.videoNow.hidden = hidden || deps.root.dataset.panelCollapsed === "true";
+    deps.videoNow.hidden = hidden || !deps.videoNow.querySelector(".ff-video-now-item");
     const toggle = deps.root.querySelector<HTMLButtonElement>("#ff-toggle-now");
     const meta = toggle?.querySelector(".ff-command-meta");
     if (meta) {
@@ -119,7 +118,13 @@ export function createUiLayoutController(deps: UiLayoutControllerDeps): UiLayout
   function setNowSize(size: NowPaneSize, shouldPersist = true): void {
     deps.root.dataset.nowSize = size;
     deps.videoNow.dataset.nowSize = size;
-    deps.root.querySelectorAll<HTMLButtonElement>("[data-now-size]").forEach((sizeButton) => {
+    // A preset replaces any manual drag resize.
+    deps.videoNow.style.removeProperty("width");
+    deps.videoNow.style.removeProperty("height");
+    deps.videoNow.querySelectorAll<HTMLButtonElement>("[data-zoom]").forEach((button) => {
+      button.disabled = button.dataset.zoom === size;
+    });
+    deps.root.querySelectorAll<HTMLButtonElement>("button[data-now-size]").forEach((sizeButton) => {
       sizeButton.setAttribute("aria-pressed", String(sizeButton.dataset.nowSize === size));
     });
     if (shouldPersist) {

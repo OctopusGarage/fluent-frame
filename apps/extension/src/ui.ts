@@ -207,7 +207,17 @@ export function createCoachUi(doc: Document, options: CoachUiOptions = {}): Coac
     });
   });
 
-  root.querySelectorAll<HTMLButtonElement>("[data-now-size]").forEach((button) => {
+  videoNow.querySelectorAll<HTMLButtonElement>("[data-zoom]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const target = button.dataset.zoom === "small" ? "small" : "large";
+      layoutController.setNowSize(videoNow.dataset.nowSize === "medium" ? target : "medium");
+    });
+    button.addEventListener("dblclick", (event) => event.stopPropagation());
+    button.addEventListener("keydown", (event) => event.stopPropagation());
+  });
+
+  root.querySelectorAll<HTMLButtonElement>("button[data-now-size]").forEach((button) => {
     button.addEventListener("click", () => {
       const size = button.dataset.nowSize;
       if (size !== "small" && size !== "medium" && size !== "large") {

@@ -628,7 +628,8 @@ describe("createCoachUi", () => {
     expect(videoNow?.querySelectorAll(".ff-video-now-line")).toHaveLength(10);
     expect(videoNow?.querySelectorAll(".ff-video-now-english")).toHaveLength(5);
     expect(videoNow?.querySelectorAll(".ff-video-now-chinese")).toHaveLength(5);
-    expect(videoNow?.querySelectorAll("button")).toHaveLength(0);
+    expect(videoNow?.querySelectorAll(".ff-video-now-item button")).toHaveLength(0);
+    expect(videoNow?.querySelectorAll("button[data-zoom]")).toHaveLength(2);
     expect(videoNow?.style.top).toBe("96px");
     expect(document.getElementById("ff-root")?.dataset.layout).toBe("panel");
 
@@ -660,6 +661,16 @@ describe("createCoachUi", () => {
     expect(pane.parentElement).toBe(player);
     expect(pane.hidden).toBe(false);
     expect(pane.textContent).toContain("激烈比赛");
+    ui.togglePanel();
+    ui.setResult(overlappingResult);
+    ui.placeSubtitleOverlay(video);
+    expect(pane.hidden).toBe(false);
+    pane.querySelector<HTMLButtonElement>('[data-zoom="large"]')!.click();
+    expect(pane.dataset.nowSize).toBe("large");
+    expect(JSON.parse(localStorage.getItem("fluentFrame.uiState.v1")!)).toMatchObject({
+      panelCollapsed: true, nowSize: "large", nowPaneHidden: false,
+    });
+    ui.togglePanel();
     toggle.click();
     ui.placeSubtitleOverlay(video);
     ui.togglePanel();

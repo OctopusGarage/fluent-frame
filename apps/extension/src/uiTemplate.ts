@@ -22,7 +22,13 @@ export function createCoachRoot(doc: Document): HTMLElement {
         <div id="ff-chinese"></div>
       </div>
     </div>
-    <aside id="ff-video-now" aria-label="Current learning events in video" data-now-size="medium" hidden></aside>
+    <aside id="ff-video-now" aria-label="Current learning events in video" data-now-size="medium" hidden>
+      <div class="ff-now-zoom">
+        <button type="button" data-zoom="small" aria-label="Shrink phrase pane" title="Shrink phrase pane"></button>
+        <button type="button" data-zoom="large" aria-label="Enlarge phrase pane" title="Enlarge phrase pane"></button>
+      </div>
+      <div class="ff-now-cards"></div>
+    </aside>
     <aside id="ff-panel" aria-label="FluentFrame">
       <div class="ff-header">
         <div class="ff-drag-handle" aria-label="Drag panel">

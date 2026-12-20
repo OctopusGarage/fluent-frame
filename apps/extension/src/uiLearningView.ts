@@ -294,12 +294,12 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   function renderVideoNowEvents(phrases: PhraseExplanation[]): void {
     const videoNow = deps.byId("ff-video-now");
     if (phrases.length === 0) {
-      videoNow.replaceChildren();
+      videoNow.querySelector(".ff-now-cards")!.replaceChildren();
       videoNow.hidden = true;
       return;
     }
-    videoNow.hidden = deps.root.dataset.nowPaneHidden === "true" || deps.root.dataset.panelCollapsed === "true";
-    videoNow.replaceChildren(...phrases.map((phrase) => renderVideoNowCard(deps.doc, phrase)));
+    videoNow.hidden = deps.root.dataset.nowPaneHidden === "true";
+    videoNow.querySelector(".ff-now-cards")!.replaceChildren(...phrases.map((phrase) => renderVideoNowCard(deps.doc, phrase)));
     deps.applySubtitleLanguageMode();
   }
 
@@ -391,7 +391,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       deps.byId("ff-panel").dataset.hasResult = "false";
       renderCueWindow([]);
       deps.byId("ff-current-phrase").replaceChildren();
-      deps.byId("ff-video-now").replaceChildren();
+      deps.byId("ff-video-now").querySelector(".ff-now-cards")!.replaceChildren();
       deps.byId("ff-video-now").hidden = true;
       deps.byId("ff-phrase-list").replaceChildren();
       deps.setStatus(message);

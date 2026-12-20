@@ -207,7 +207,7 @@ pnpm run doctor
 1. Open a YouTube video with English captions.
 2. Click `Generate learning subtitles`.
 3. Read the corrected English subtitle and Chinese translation in the video overlay.
-4. Use the Now pane and History to review generated learning events.
+4. Use the Now pane and History to review generated learning events. Close the main panel with **×** to keep watching with phrases visible. Use **−** and **+** on the video to change the pane width and text size together. Drag the lower-right corner for a custom fit. The three size presets are saved across visits. Use the FluentFrame player button to reopen the panel and **Display settings → Now pane** to hide phrases independently.
 5. Save useful sentences and phrase explanations to Personal Notes.
 
 Results are cached by video and workflow version. The default cache location is:

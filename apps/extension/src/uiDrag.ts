@@ -110,6 +110,9 @@ export function createDragController({ doc, root, byId, onChange }: DragControll
         }
       });
       byId("ff-video-now").addEventListener("mousedown", (event) => {
+        if (event.target instanceof Element && event.target.closest("button")) return;
+        const rect = byId("ff-video-now").getBoundingClientRect();
+        if (rect.width && event.clientX >= rect.right - 16 && event.clientY >= rect.bottom - 16) return;
         if (event instanceof MouseEvent) {
           startDrag(event, "videoNow");
         }

@@ -117,9 +117,8 @@ export function createUiPlacementController(deps: UiPlacementDeps): UiPlacementC
           player.appendChild(deps.videoNow);
         }
         deps.videoNow.classList.add("ff-video-now-in-player");
-        deps.videoNow.hidden = deps.root.dataset.panelCollapsed === "true"
-          || deps.root.dataset.nowPaneHidden === "true"
-          || !deps.videoNow.childElementCount;
+        deps.videoNow.hidden = deps.root.dataset.nowPaneHidden === "true"
+          || !deps.videoNow.querySelector(".ff-video-now-item");
         if (deps.root.dataset.videoNowDragged !== "true" && panePlayer !== player) {
           setStyle(deps.videoNow, "left", "14px");
           setStyle(deps.videoNow, "top", "96px");
