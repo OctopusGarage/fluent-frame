@@ -24,7 +24,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
           await expect(page.locator(".download")).toHaveAttribute("href", /latest\/download\/fluent-frame-chrome\.zip$/);
         } else {
           await expect(page.locator("#command")).toContainText(index === 1 ? "install.sh" : "install.ps1");
-          await expect(page.locator("#folder")).toContainText("release/extension");
+          await expect(page.locator("#folder")).toContainText(index === 1 ? "release/extension" : "release\\extension");
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }

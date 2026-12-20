@@ -8,6 +8,14 @@
 
 ## Quick start
 
+[Download Chrome ZIP](https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip) · [Full installer](https://octopusgarage.github.io/fluent-frame/#install) · [Update, migrate or uninstall](docs/distribution.md)
+
+For live captions, extract the ZIP into a permanent folder. Open `chrome://extensions`, enable Developer mode and load that folder unpacked. Pin FluentFrame and follow the welcome page. No build tools required.
+
+For full videos or AI notes, use the helper installer instead. It includes the extension and registers the helper for the release ID. You still need to load the folder once in Chrome.
+
+## Build from source
+
 Use desktop Chrome, Git, Node.js 24+ and pnpm 10. Start with Chrome Translator for live captions on supported devices.
 
 ```sh

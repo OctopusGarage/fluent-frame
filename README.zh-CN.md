@@ -8,6 +8,14 @@
 
 ## 快速安装
 
+[下载轻量版 ZIP](https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip) · [完整版安装](https://octopusgarage.github.io/fluent-frame/?lang=zh#install) · [升级、迁移与卸载](docs/distribution.md#中文指南)
+
+实时翻译免编译。把 ZIP 解压到固定目录，打开 `chrome://extensions`，启用开发者模式，加载已解压的扩展程序。固定插件，按欢迎页提示准备语言包。
+
+整片翻译和 AI 学习请直接使用完整版安装器，包含插件并自动注册助手。首次仍需在 Chrome 手动加载一次。
+
+## 开发者从源码安装
+
 准备桌面版 Chrome、Git、Node.js 24+ 和 pnpm 10。以下命令安装 Chrome 本地实时翻译。
 
 ```sh
