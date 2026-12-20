@@ -7,7 +7,7 @@
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer></script>
-<noscript><style>#modes,#copy,.switch,.tag{display:none}</style></noscript>
+<noscript><style>#modes,#copy,.prompt-actions,.switch,.tag{display:none}</style></noscript>
 </head>
 <body>
 <header><a class="brand" href="#top"><img src="icon.png" width="34" height="34" alt="">FluentFrame</a>
@@ -41,11 +41,23 @@
 <p data-zh="轻量版无需编程环境。下载并解压到固定目录，保留该文件夹。需要整片翻译或 AI 笔记？可直接选择完整版。">No build tools needed. Unzip the extension into a permanent folder. For full videos or AI notes, choose the helper installer instead.</p>
 <a class="cta download" href="https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip" data-zh="下载 Chrome 插件 ZIP ↓">Download Chrome ZIP ↓</a>
 <p><a href="https://github.com/OctopusGarage/fluent-frame/releases/latest" data-zh="发行记录与 SHA256 校验 ↗">Release notes &amp; checksums ↗</a></p>
-<a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md" data-zh="翻译设置与数据流向 ↗">Providers &amp; data use ↗</a></div>
+<a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md" data-zh="翻译设置与数据流向 ↗">Providers &amp; data use ↗</a>
+<div id="ai-setup">
+<h3 data-zh="让 AI 帮你安装或更新">Install or update with AI</h3>
+<p data-zh="复制一段提示词，粘贴到能操作本机的 AI 助手中。普通聊天助手也可以逐步指导你。">Paste a prompt into an AI assistant with local access, or use a chat assistant for guided steps.</p>
+<div class="prompt-actions">
+<button data-copy="install-prompt" aria-live="polite" data-zh="复制安装提示词">Copy install prompt</button>
+<button data-copy="update-prompt" aria-live="polite" data-zh="复制更新提示词">Copy update prompt</button>
+</div>
+<details><summary data-zh="查看安装提示词">Read install prompt</summary>
+<p id="install-prompt" data-zh="请帮我在这台电脑的桌面版 Chrome 安装 FluentFrame。先检查操作系统、架构和已有安装，避免重复安装。问我需要实时双语字幕（轻量版）还是整片翻译和 AI 学习笔记（完整版）。按 https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md 操作，从 https://github.com/OctopusGarage/fluent-frame/releases/latest 下载对应稳定版，按同版 SHA256SUMS 校验，检查脚本后再运行。轻量版将 fluent-frame-chrome.zip 解压到固定目录。完整版使用 install.sh 或 install.ps1，macOS 先检查 Homebrew 的 yt-dlp。不要关闭安全防护、读取 Cookie 或索要密钥。给我包含 manifest.json 的完整目录，指导我在 chrome://extensions 开启开发者模式并加载已解压的扩展程序。用 YouTube 英文 CC 验证双语字幕，完整版再检查助手连接。没有本机权限时请逐步指导，说明哪些步骤还没完成。">Help me install FluentFrame in desktop Chrome. Check my OS, architecture and existing installation first to avoid duplicates. Ask whether I want live bilingual captions (ZIP) or full videos and AI study notes (helper). Follow https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md and use https://github.com/OctopusGarage/fluent-frame/releases/latest. Verify downloads against the same release’s SHA256SUMS and review scripts before running them. Extract fluent-frame-chrome.zip to a permanent folder or use install.sh or install.ps1 for the helper. On macOS check Homebrew yt-dlp before helper setup. Keep security controls on. Do not read cookies or request keys. Give me the absolute folder containing manifest.json and guide me through Developer mode and Load unpacked at chrome://extensions. Verify bilingual captions on YouTube with English CC and check helper connectivity if installed. If you lack local access, guide me step by step. Report any unfinished steps.</p></details>
+<details><summary data-zh="查看更新提示词">Read update prompt</summary>
+<p id="update-prompt" data-zh="请帮我把 FluentFrame 更新到最新稳定版。按 https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md 检查系统、现有版本、安装方式和 Chrome 加载目录，与 https://github.com/OctopusGarage/fluent-frame/releases/latest 比较。已是最新版就停止。路径不明、源码安装或有未完成任务时先问我。保留原目录、Chrome 配置、视频库、笔记和设置，不卸载、不清空数据。手动下载时按同版 SHA256SUMS 校验，检查脚本再执行。轻量版备份后原位替换插件文件，完整版按平台更新助手和插件，旧版 Mac 使用最新安装器和 Homebrew 的 yt-dlp。不要关闭安全防护、读取 Cookie 或索要密钥。必要时指导我在 chrome://extensions 点重新加载，刷新 YouTube 并验证字幕和助手连接。报告更新前后版本、未完成步骤和失败时的恢复办法。没有本机权限时请逐步指导。">Update FluentFrame to the latest stable release. Follow https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md. Check OS, installed versions, installation type and Chrome’s loaded folder against https://github.com/OctopusGarage/fluent-frame/releases/latest. Stop if current. Ask before proceeding if the path is unclear, this is a source build or jobs are active. Preserve the folder, Chrome profile, library, notes and settings. Do not uninstall or clear data. Verify manual downloads against the matching SHA256SUMS and review scripts first. Back up the ZIP edition and replace extension files in place. For managed installs update both helper and extension per platform. On older Mac installs use the latest installer and Homebrew yt-dlp. Keep security controls on. Do not read cookies or request keys. Guide me through Reload at chrome://extensions if needed. Refresh YouTube and verify captions and any helper. Report versions before and after, unfinished steps and recovery options on failure. If you lack local access, guide me step by step.</p></details>
+</div></div>
 <div class="setup"><div id="modes"><button aria-pressed="true" data-zh="轻量版">ZIP</button><button aria-pressed="false">macOS / Linux</button><button aria-pressed="false">Windows</button></div>
 <p id="details"></p>
 <button id="recommend" hidden></button>
-<div id="terminal" hidden><a id="review" target="_blank" rel="noopener" data-zh="查看安装脚本 ↗">Review installer ↗</a><pre><code id="command"></code></pre><button id="copy" aria-live="polite" data-zh="复制命令">Copy commands</button></div>
+<div id="terminal" hidden><a id="review" target="_blank" rel="noopener" data-zh="查看安装脚本 ↗">Review installer ↗</a><pre><code id="command"></code></pre><button id="copy" data-copy="command" aria-live="polite" data-zh="复制命令">Copy commands</button></div>
 <ol><li data-zh="打开 chrome://extensions 并启用开发者模式。">Open chrome://extensions and turn on Developer mode.</li>
 <li id="folder" data-zh="点击「加载已解压的扩展程序」，选择包含 manifest.json 的文件夹。">Click Load unpacked and select the folder containing manifest.json.</li>
 <li data-zh="固定扩展，准备 Chrome 语言包。打开 YouTube 英文 CC，在面板开始翻译。">Pin the extension and prepare a Chrome language pack. Turn on English CC on YouTube and start translation.</li></ol>

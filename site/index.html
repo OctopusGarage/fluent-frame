@@ -5,7 +5,7 @@
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer=""></script>
-<noscript><style>#modes,#copy,.switch,.tag{display:none}</style></noscript>
+<noscript><style>#modes,#copy,.prompt-actions,.switch,.tag{display:none}</style></noscript>
 <title>FluentFrame – Bilingual YouTube Subtitles for Chrome</title><link rel="canonical" href="https://octopusgarage.github.io/fluent-frame/">
 <link rel="alternate" hreflang="en" href="https://octopusgarage.github.io/fluent-frame/">
 <link rel="alternate" hreflang="zh-CN" href="https://octopusgarage.github.io/fluent-frame/zh.html">
@@ -57,11 +57,23 @@
 <p>No build tools needed. Unzip the extension into a permanent folder. For full videos or AI notes, choose the helper installer instead.</p>
 <a class="cta download" href="https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip">Download Chrome ZIP ↓</a>
 <p><a href="https://github.com/OctopusGarage/fluent-frame/releases/latest">Release notes &amp; checksums ↗</a></p>
-<a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md">Providers &amp; data use ↗</a></div>
+<a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md">Providers &amp; data use ↗</a>
+<div id="ai-setup">
+<h3>Install or update with AI</h3>
+<p>Paste a prompt into an AI assistant with local access, or use a chat assistant for guided steps.</p>
+<div class="prompt-actions">
+<button data-copy="install-prompt" aria-live="polite">Copy install prompt</button>
+<button data-copy="update-prompt" aria-live="polite">Copy update prompt</button>
+</div>
+<details><summary>Read install prompt</summary>
+<p id="install-prompt">Help me install FluentFrame in desktop Chrome. Check my OS, architecture and existing installation first to avoid duplicates. Ask whether I want live bilingual captions (ZIP) or full videos and AI study notes (helper). Follow https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md and use https://github.com/OctopusGarage/fluent-frame/releases/latest. Verify downloads against the same release’s SHA256SUMS and review scripts before running them. Extract fluent-frame-chrome.zip to a permanent folder or use install.sh or install.ps1 for the helper. On macOS check Homebrew yt-dlp before helper setup. Keep security controls on. Do not read cookies or request keys. Give me the absolute folder containing manifest.json and guide me through Developer mode and Load unpacked at chrome://extensions. Verify bilingual captions on YouTube with English CC and check helper connectivity if installed. If you lack local access, guide me step by step. Report any unfinished steps.</p></details>
+<details><summary>Read update prompt</summary>
+<p id="update-prompt">Update FluentFrame to the latest stable release. Follow https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md. Check OS, installed versions, installation type and Chrome’s loaded folder against https://github.com/OctopusGarage/fluent-frame/releases/latest. Stop if current. Ask before proceeding if the path is unclear, this is a source build or jobs are active. Preserve the folder, Chrome profile, library, notes and settings. Do not uninstall or clear data. Verify manual downloads against the matching SHA256SUMS and review scripts first. Back up the ZIP edition and replace extension files in place. For managed installs update both helper and extension per platform. On older Mac installs use the latest installer and Homebrew yt-dlp. Keep security controls on. Do not read cookies or request keys. Guide me through Reload at chrome://extensions if needed. Refresh YouTube and verify captions and any helper. Report versions before and after, unfinished steps and recovery options on failure. If you lack local access, guide me step by step.</p></details>
+</div></div>
 <div class="setup"><div id="modes"><button aria-pressed="true">ZIP</button><button aria-pressed="false">macOS / Linux</button><button aria-pressed="false">Windows</button></div>
 <p id="details"></p>
 <button id="recommend" hidden=""></button>
-<div id="terminal" hidden=""><a id="review" target="_blank" rel="noopener">Review installer ↗</a><pre><code id="command"></code></pre><button id="copy" aria-live="polite">Copy commands</button></div>
+<div id="terminal" hidden=""><a id="review" target="_blank" rel="noopener">Review installer ↗</a><pre><code id="command"></code></pre><button id="copy" data-copy="command" aria-live="polite">Copy commands</button></div>
 <ol><li>Open chrome://extensions and turn on Developer mode.</li>
 <li id="folder">Click Load unpacked and select the folder containing manifest.json.</li>
 <li>Pin the extension and prepare a Chrome language pack. Turn on English CC on YouTube and start translation.</li></ol>

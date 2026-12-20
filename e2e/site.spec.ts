@@ -73,3 +73,28 @@ test("legacy Chinese install links keep the section and locale", async ({ page }
   await expect(page.locator("#command")).toContainText("install.ps1");
   expect(new URL(page.url()).hash).toBe("#install");
 });
+
+for (const file of ["index.html", "zh.html"]) {
+  test(`AI setup prompts copy and fall back to manual selection in ${file}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", { value: {
+        writeText(text: string) {
+          if (document.body.dataset.copied) throw new Error("Clipboard blocked");
+          document.body.dataset.copied = text;
+        },
+      } });
+    });
+    await page.goto(pathToFileURL(resolve("site", file)).href + "#ai-setup");
+    const install = await page.locator("#install-prompt").textContent();
+    const update = await page.locator("#update-prompt").textContent();
+    expect(install).toContain("fluent-frame-chrome.zip");
+    expect(update).toContain(file === "zh.html" ? "保留原目录" : "Preserve the folder");
+    await page.locator('[data-copy="install-prompt"]').click();
+    await expect(page.locator("body")).toHaveAttribute("data-copied", install!);
+    await page.locator('[data-copy="update-prompt"]').click();
+    await expect(page.locator("#update-prompt")).toBeVisible();
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe(update);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
