@@ -42,6 +42,13 @@ try {
       await expect(popup.locator("a[href$='#updates']")).toContainText(target);
       expect(checks).toBe(1);
       if (path !== archive && process.env.FF_TEST_UPGRADE) {
+        // Match the user installation flow. Chrome refuses to reload an
+        // unpacked extension when the disposable profile is not in Developer mode.
+        await popup.goto("chrome://extensions/");
+        const dev = popup.locator("#devMode");
+        await dev.waitFor();
+        if (await dev.getAttribute("aria-pressed") !== "true" && await dev.getAttribute("aria-checked") !== "true") await dev.click();
+        await expect(popup.locator("#loadUnpacked")).toBeVisible();
         await popup.close();
         await welcome.evaluate(() => chrome.storage.local.set({savedTest:"preserved"}));
         await welcome.locator("#apply").click();

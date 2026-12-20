@@ -30,7 +30,7 @@ Use the normal account that runs Chrome. No administrator access is needed. The 
 In **Setup / 安装与更新**, choose **Check for updates** or opt into a GitHub check when opening the popup, at most once per 24 hours. Checks send no captions or keys. Installation always requires your action.
 
 - **Coming from 0.1.0** — update once with the installer or replace your ZIP files, then click **Reload** in `chrome://extensions`. Keep the same directory and Chrome profile.
-- **Managed macOS and Linux installations from 0.1.1** — choose **Update and reload**. Leave Setup open until it finishes. If the helper is busy, finish your jobs and retry. The installer verifies the download and checks the replacement helper before committing the registration. A failed replacement check restores the previous directory. A browser reload failure requires a manual Reload or reinstall.
+- **Managed macOS and Linux installations from 0.1.1** — choose **Update and reload**. Keep Developer mode enabled and leave Setup open until it finishes. If the helper is busy, finish your jobs and retry. The installer verifies the download and checks the replacement helper before committing the registration. A failed replacement check restores the previous directory. A browser reload failure requires a manual Reload or reinstall.
 - **Windows** — copy the PowerShell update command from Setup. Finish active jobs and run it outside the installation folder. Click **Reload** afterwards.
 - **ZIP users** — replace files in the same folder, then click **Reload**. If you also installed a helper, update it separately with the installer.
 - Refresh open YouTube tabs after any update. You can always rerun the full installer from the download center.
@@ -56,6 +56,6 @@ First export **Library → Saved → Backup & transfer** to a private JSON file.
 2. **需要整片翻译或 AI 笔记**。直接在[下载中心](https://octopusgarage.github.io/fluent-frame/?lang=zh#install)选择系统并查看安装脚本。完整版包含同一个插件，会校验并下载独立的 Node.js 和 yt-dlp。无需管理员权限。系统限制运行时请使用轻量版，勿关闭安全防护。Apple 翻译需要 macOS 15+ 与已下载的语言包。在线服务会收到字幕文本，可能收费。
 3. **加载插件**。打开 `chrome://extensions`，启用开发者模式，点击「加载已解压的扩展程序」。轻量版选择包含 `manifest.json` 的目录。完整版在 Mac 上按 ⌘⇧G 输入 `~/.fluent-frame/release/extension`，Linux 使用同一路径，Windows 使用 `%USERPROFILE%\.fluent-frame\release\extension`。
 4. **首次体验**。固定扩展，选择简体中文，准备 Chrome 语言包。刷新 YouTube，开启英文 CC 并启动实时翻译。整片模式可在「安装与更新」检查助手，AI 服务需[单独配置](translation.md)。
-5. **升级**。在「安装与更新」手动检查，或开启每日检查，打开弹窗时最多每 24 小时查询一次 GitHub。0.1.0 用户请先重新运行安装命令或覆盖原 ZIP 目录，再在扩展管理页点「重新加载」。从 0.1.1 起，macOS 和 Linux 完整版可点「更新并重新加载」，保持页面打开，若提示忙碌请等任务完成后重试。Windows 用户复制并运行 PowerShell 命令，轻量版用户覆盖原目录，两者均需手动重新加载。最后刷新 YouTube 页面。
+5. **升级**。在「安装与更新」手动检查，或开启每日检查，打开弹窗时最多每 24 小时查询一次 GitHub。0.1.0 用户请先重新运行安装命令或覆盖原 ZIP 目录，再在扩展管理页点「重新加载」。从 0.1.1 起，macOS 和 Linux 完整版可点「更新并重新加载」，保持开发者模式开启和页面打开，若提示忙碌请等任务完成后重试。Windows 用户复制并运行 PowerShell 命令，轻量版用户覆盖原目录，两者均需手动重新加载。最后刷新 YouTube 页面。
 6. **旧版迁移**。先在视频库导出 JSON 备份，停用源码版，加载新版，导入后核对收藏与学习记录，重新选择引擎。保留原配置直至确认无误。已安装发行版 ZIP 的用户新增助手时无需重复加载。
 7. **卸载**。先备份，再从 Chrome 移除扩展。Mac 和 Linux 使用 `~/.fluent-frame/release/fluentframe uninstall`，Windows 使用 `& "$HOME\.fluent-frame\release\fluentframe.ps1" uninstall`。保留本地笔记、配置和缓存。将 `uninstall` 换为 `doctor` 可检查安装，换为 `version` 可查看版本。

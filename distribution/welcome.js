@@ -57,7 +57,7 @@ function show() {
   el("help").textContent = !managed
     ? (zh ? "解压并替换原目录内容，在扩展管理页点重新加载。不要移除扩展。" : "Extract over the original folder and click Reload in Extensions. Keep the extension installed.")
     : windows ? (zh ? "在 PowerShell 中运行命令，然后在扩展管理页点重新加载。" : "Run in PowerShell, then click Reload in Extensions.")
-    : (zh ? "将从 GitHub 下载并安装完整版，重新加载会暂停实时翻译。完成后刷新 YouTube 页面。" : "Downloads and installs the GitHub release. Reload pauses live translation. Refresh YouTube afterwards.");
+    : (zh ? "保持 Chrome 开发者模式开启。将从 GitHub 安装完整版，重新加载会暂停实时翻译。完成后刷新 YouTube。" : "Keep Chrome Developer mode enabled. Installs the GitHub release and pauses live translation. Refresh YouTube afterwards.");
 }
 el("copy").onclick = async () => {
   try {
