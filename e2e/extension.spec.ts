@@ -458,12 +458,23 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await evaluateSurface(page, "popup-queue-empty", "body");
     await page.locator("#queue-filter").selectOption("ready");
     await evaluateSurface(page, "popup-queue-ready", "body");
-    // Chrome can start a tabs.create navigation before Playwright attaches its
-    // route. This fixture checks the destination, not YouTube's redirect policy.
-    await context.setOffline(true);
+    // Attach Playwright's YouTube fixture before Chrome starts navigating.
+    // A tabs.create({url}) first request can escape context.route on Linux.
+    await page.evaluate(() => {
+      const create = chrome.tabs.create.bind(chrome.tabs);
+      chrome.tabs.create = (async (options: chrome.tabs.CreateProperties) => {
+        const tab = await create({ ...options, url: "about:blank" });
+        if (!options.url || tab.id === undefined) throw Error("Missing queue destination");
+        Object.assign(window, { navigateQueueTab: () => chrome.tabs.update(tab.id!, { url: options.url }) });
+        return tab;
+      }) as typeof chrome.tabs.create;
+    });
     const newTabPromise = context.waitForEvent("page");
     await page.getByRole("button", { name: "Open" }).click();
     const newTab = await newTabPromise;
+    await page.waitForFunction(() => "navigateQueueTab" in window);
+    await page.evaluate(() => Reflect.get(window, "navigateQueueTab")());
+    await expect(newTab).toHaveTitle("YouTube fixture");
     await expect(newTab).toHaveURL("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
   } finally {
     await restoreNativeHost();
