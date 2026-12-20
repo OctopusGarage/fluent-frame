@@ -7,7 +7,7 @@ import { captionEncoder } from "@fluent-frame/shared/dist/captionUpdates.js";
 import type { HostResponse } from "@fluent-frame/shared";
 import { loadHostConfig } from "./config.js";
 import { handleRequest } from "./hostRouter.js";
-import { NativeFrameReader, readFrame, writeNativeMessage } from "./nativeMessaging.js";
+import { browserCaptionChannel, NativeFrameReader, readFrame, writeNativeMessage } from "./nativeMessaging.js";
 import { runQueueWorker } from "./queueRuntime.js";
 
 export { handleRequest };
@@ -28,23 +28,31 @@ async function main(): Promise<void> {
     stream?: boolean;
     positionMs?: number;
     captionUpdates?: boolean;
+    playerCaptions?: boolean;
   };
   if (input?.type === "updateRelease") {
     writeNativeMessage(updateRelease(input.target));
     return;
   }
   const controller = new AbortController();
-  const playback = { positionMs: 0, cancelled: false, signal: controller.signal };
+  const channel = input?.playerCaptions === true
+    ? browserCaptionChannel(controller.signal, (videoId) => writeNativeMessage({ type: "requestPlayerCaptions", videoId }))
+    : undefined;
+  const playback = {
+    positionMs: 0, cancelled: false, signal: controller.signal,
+    ...(channel ? { requestCaptions: channel.request } : {}),
+  };
   const stream = input?.request?.stream || input?.stream;
   if (stream) {
     const update = (ms: unknown) => {
       if (typeof ms === "number" && Number.isSafeInteger(ms) && ms >= 0) playback.positionMs = ms;
     };
     update(input?.positionMs);
-    // Only this connection's playback cursor may change after dispatch.
+    // Caption replies and seeks belong only to this playback connection.
     void (async () => {
       while (!playback.cancelled) {
-        const message = (await readFrame(reader)) as { type?: string; positionMs?: number };
+        const message = (await readFrame(reader)) as { type?: string; positionMs?: number; track?: unknown };
+        if (message?.type === "playerCaptions") channel?.receive(message.track);
         if (message?.type === "seek") update(message.positionMs);
         if (message?.type === "cancel") {
           playback.cancelled = true;
@@ -52,7 +60,12 @@ async function main(): Promise<void> {
         }
       }
     })().catch(() => {
-      /* one-shot callers may close stdin after sending a request */
+      // Only interactive, negotiated clients need stdin for the reply.
+      // Legacy one-shot callers may close it immediately after dispatch.
+      if (channel) {
+        playback.cancelled = true;
+        controller.abort();
+      }
     });
   }
   const encode = input?.captionUpdates === true && stream ? captionEncoder() : undefined;

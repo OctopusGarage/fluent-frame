@@ -1,3 +1,4 @@
+import { formatCue } from "./agentBatcher.js";
 import type { LearningSubtitleResult } from "@fluent-frame/shared";
 import { scopeTranslation } from "./translationConfig.js";
 import { scheduleCaptions } from "./playbackRunner.js";
@@ -92,7 +93,13 @@ export async function runVideoProcessingPipeline(
       readCachedCaptions(config.translation?.captions ?? config.cacheDir, videoId, captionLanguage),
     writeCachedCaptions: (videoId, captionLanguage, captionText) =>
       writeCachedCaptions(config.translation?.captions ?? config.cacheDir, videoId, captionLanguage, captionText),
-    downloadCaptions: (videoId, captionLanguage) => downloadCaptions(videoId, captionLanguage, config.ytDlpPath),
+    async downloadCaptions(videoId, captionLanguage) {
+      const playback = config.playback;
+      const track = captionLanguage === "en" ? await playback?.requestCaptions?.(videoId) : undefined;
+      playback?.signal?.throwIfAborted();
+      if (track) return track.cues.map((cue, i) => formatCue({ ...cue, id: i + 1 })).join("\n\n");
+      return downloadCaptions(videoId, captionLanguage, config.ytDlpPath);
+    },
     runAgent,
     ...(input.onEvent ? { onEvent: input.onEvent } : {}),
     ...(input.onPartialResult ? { onPartialResult: input.onPartialResult } : {}),

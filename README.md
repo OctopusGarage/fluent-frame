@@ -36,6 +36,8 @@ Switch the interface between English and 简体中文 in the popup. This leaves 
 
 ## Choose a setup
 
+On the current YouTube tab, FluentFrame checks the cache and then tries English captions from the player using the browser session. The local helper receives timed text without cookies. Keep yt-dlp installed for queued videos and as a fallback. [How caption sources work](docs/translation.md#where-full-video-captions-come-from)
+
 Run **one** setup command from the repository root. Full-video modes require the local helper and `yt-dlp`. Follow the installer to link the Chrome extension ID.
 
 | Goal | Command | How it works |

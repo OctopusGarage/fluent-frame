@@ -1,3 +1,4 @@
+import type { BrowserTrack } from "@fluent-frame/shared/dist/browserCaptions.js";
 import { IncompleteLearning } from "./compactLearning.js";
 import { learningContext, localCaption } from "./learningContext.js";
 import { withoutSoundCards } from "@fluent-frame/shared/dist/soundLabels.js";
@@ -5,7 +6,12 @@ import { assertBatchOutput, parseSrt, type AgentOutput } from "@fluent-frame/sha
 import { formatCue, mergeAgentOutputs } from "./agentBatcher.js";
 import type { AgentRunner } from "./agentTypes.js";
 
-export type Playback = { positionMs: number; cancelled?: boolean; signal?: AbortSignal };
+export type Playback = {
+  positionMs: number;
+  cancelled?: boolean;
+  signal?: AbortSignal;
+  requestCaptions?: (videoId: string) => Promise<BrowserTrack | undefined>;
+};
 export function scheduleCaptions(
   run: AgentRunner,
   playback: Playback | undefined,

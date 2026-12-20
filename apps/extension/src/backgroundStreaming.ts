@@ -1,3 +1,4 @@
+import { getBrowserCaptions } from "./browserCaptions.js";
 import type { HostRequest, HostResponse } from "@fluent-frame/shared";
 import { createProcessVideoRequest } from "./backgroundRequests.js";
 import {
@@ -46,10 +47,18 @@ export function registerStreamingPortListener(runtime: StreamingRuntime): void {
         postToContentPort(contentPort, createExtensionErrorResponse(error));
         return;
       }
+      const sender = contentPort.sender;
+      const tabId = sender?.tab?.id;
+      const videoId = request.type === "processVideo" ? request.videoId : undefined;
+      const playerCaptions = videoId && tabId !== undefined && sender?.frameId === 0 &&
+        sender.url?.startsWith("https://www.youtube.com/") && typeof chrome !== "undefined" && chrome.scripting
+        ? async (id: string) => id === videoId ? getBrowserCaptions(tabId, id) : undefined
+        : undefined;
       nativeStream = streamNativeRequest(
         runtime,
         request,
         {
+          ...(playerCaptions ? { playerCaptions } : {}),
           onMessage(response) {
             if (!postToContentPort(contentPort, response)) {
               nativeStream?.disconnect();

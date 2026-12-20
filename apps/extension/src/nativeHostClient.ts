@@ -15,6 +15,7 @@ export type ExtensionError = {
 
 export type RuntimePort = {
   name: string;
+  sender?: chrome.runtime.MessageSender;
   postMessage(message: unknown): void;
   disconnect(): void;
   onMessage: {
@@ -32,6 +33,7 @@ export type NativeClientRuntime = {
 };
 
 export type NativeStreamSink = {
+  playerCaptions?: (videoId: string) => Promise<unknown>;
   onMessage(response: HostResponse): void;
   onDisconnectBeforeTerminal(requestId: string, reason?: string): void;
 };
@@ -181,8 +183,27 @@ function openStream(
   let terminalResponseReceived = false;
   let closedByClient = false;
   let chunks = "";
+  let asked = false;
   nativePort.onMessage.addListener((nativeMessage: unknown) => {
-    const frame = nativeMessage as { type?: string; data?: string; last?: boolean };
+    const frame = nativeMessage as { type?: string; data?: string; last?: boolean; videoId?: string };
+    if (frame?.type === "requestPlayerCaptions" && sink.playerCaptions) {
+      if (asked || closedByClient || terminalResponseReceived || !frame.videoId) return;
+      asked = true;
+      sink.onMessage({
+        id: request.id, ok: true, type: "progress",
+        progress: { stage: "download", message: "Reading English captions from the player" },
+      });
+      void sink.playerCaptions(frame.videoId).catch(() => undefined).then((track) => {
+        if (closedByClient || terminalResponseReceived) return;
+        sink.onMessage({
+          id: request.id, ok: true, type: "progress",
+          progress: { stage: "download", message: track ? "Player captions ready" : "Trying the local subtitle downloader" },
+        });
+        try { nativePort.postMessage({ type: "playerCaptions", track: track ?? null }); }
+        catch { /* The native deadline releases a disconnected or oversized reply. */ }
+      });
+      return;
+    }
     if (frame?.type === "captionChunk" && typeof frame.data === "string") {
       chunks += frame.data;
       if (chunks.length > 32 * 1024 * 1024) {
@@ -217,7 +238,7 @@ function openStream(
     nativePort.postMessage(
       positionMs === undefined
         ? request
-        : { ...request, positionMs, ...(captionUpdates ? { captionUpdates: true } : {}) },
+        : { ...request, positionMs, ...(captionUpdates ? { captionUpdates: true } : {}), ...(sink.playerCaptions ? { playerCaptions: true } : {}) },
     );
   } catch (error) {
     terminalResponseReceived = true;
