@@ -77,11 +77,11 @@ jobs:
         run: |
           $assets = $PWD.Path
           function Invoke-WebRequest {
-            param([string]$Uri, [string]$OutFile, [switch]$UseBasicParsing)
+            param([string]$Uri, [string]$OutFile, [switch]$UseBasicParsing, [int]$TimeoutSec)
             if ($Uri -like '*/fluent-frame/releases/latest/download/*') {
               Copy-Item (Join-Path $assets ($Uri.Split('/')[-1])) $OutFile
             } else {
-              Microsoft.PowerShell.Utility\Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $OutFile
+              Microsoft.PowerShell.Utility\Invoke-WebRequest -UseBasicParsing -TimeoutSec $TimeoutSec -Uri $Uri -OutFile $OutFile
             }
           }
           & .\install.ps1

@@ -19,7 +19,7 @@ cd "$root"
 work=$(mktemp -d "$root/.install.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 cd "$work"
-download() { curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 "$1" -o "$2"; }
+download() { curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 300 "$1" -o "$2"; }
 verify() {
   if command -v sha256sum >/dev/null; then echo "$1  $2" | sha256sum -c -
   else echo "$1  $2" | shasum -a 256 -c -; fi
