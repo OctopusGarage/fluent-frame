@@ -84,20 +84,15 @@ export function createUiPlacementController(deps: UiPlacementDeps): UiPlacementC
       return player;
     },
     placeVideoNow(player) {
-      const showInVideo = Boolean(
-        player
-          && deps.hasResult()
-          && deps.root.dataset.layout !== "drawer"
-          && deps.root.dataset.panelCollapsed !== "true"
-          && deps.root.dataset.nowPaneHidden !== "true"
-          && deps.videoNow.childElementCount > 0,
-      );
-      if (showInVideo && player) {
+      // Keep the pane attached while hidden so toggling it works on a paused frame.
+      if (player && deps.hasResult()) {
         if (deps.videoNow.parentElement !== player) {
           player.appendChild(deps.videoNow);
         }
         deps.videoNow.classList.add("ff-video-now-in-player");
-        deps.videoNow.hidden = false;
+        deps.videoNow.hidden = deps.root.dataset.panelCollapsed === "true"
+          || deps.root.dataset.nowPaneHidden === "true"
+          || !deps.videoNow.childElementCount;
         if (deps.root.dataset.videoNowDragged !== "true") {
           setStyle(deps.videoNow, "left", "14px");
           setStyle(deps.videoNow, "top", "96px");
@@ -113,11 +108,12 @@ export function createUiPlacementController(deps: UiPlacementDeps): UiPlacementC
       }
     },
     placeSubtitleOverlay(video) {
-      if (!video || deps.root.dataset.subtitleDragged === "true") {
+      if (!video) {
         return;
       }
       const player = this.updatePlayerState(video);
       this.placeVideoNow(player);
+      if (deps.root.dataset.subtitleDragged === "true") return;
       deps.overlay.hidden = deps.root.dataset.overlayHidden === "true";
       if (player) {
         if (deps.overlay.parentElement !== player) {

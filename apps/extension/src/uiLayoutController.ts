@@ -69,7 +69,7 @@ export function createUiLayoutController(deps: UiLayoutControllerDeps): UiLayout
 
   function setPanelCollapsed(collapsed: boolean, shouldPersist = true): void {
     deps.root.dataset.panelCollapsed = String(collapsed);
-    deps.videoNow.hidden = collapsed;
+    deps.videoNow.hidden = collapsed || deps.root.dataset.nowPaneHidden === "true";
     deps.panelToggle.setAttribute("aria-label", collapsed ? "Show FluentFrame pane" : "Hide FluentFrame pane");
     deps.panelToggle.setAttribute("title", collapsed ? "Show FluentFrame" : "Hide FluentFrame");
     if (collapsed) {
@@ -102,7 +102,7 @@ export function createUiLayoutController(deps: UiLayoutControllerDeps): UiLayout
 
   function setNowPaneHidden(hidden: boolean, shouldPersist = true): void {
     deps.root.dataset.nowPaneHidden = String(hidden);
-    deps.videoNow.hidden = hidden;
+    deps.videoNow.hidden = hidden || deps.root.dataset.panelCollapsed === "true";
     const toggle = deps.root.querySelector<HTMLButtonElement>("#ff-toggle-now");
     const meta = toggle?.querySelector(".ff-command-meta");
     if (meta) {

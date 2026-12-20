@@ -341,6 +341,7 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await expect(page.locator(".html5-video-player > #ff-video-now")).toHaveAttribute("data-now-size", "large");
     await page.locator('[data-layout-option="drawer"]').press("Enter");
     await page.locator("#ff-display summary").press("Enter");
+    await expect(page.locator(".html5-video-player > #ff-video-now")).toBeVisible();
     await evaluateSurface(page, "drawer", "#ff-panel");
     await page.locator("#ff-display summary").press("Enter");
     await page.locator('#ff-root [data-layout-option="toolbar"]').click();

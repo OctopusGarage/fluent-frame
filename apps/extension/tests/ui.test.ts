@@ -621,6 +621,49 @@ describe("createCoachUi", () => {
     expect(document.getElementById("ff-root")?.dataset.layout).toBe("drawer");
   });
 
+  it("keeps the in-video phrases available in the study drawer, even while paused", () => {
+    localStorage.setItem("fluentFrame.uiState.v1", JSON.stringify({ layout: "drawer", nowPaneHidden: false }));
+    const player = document.createElement("div");
+    const video = document.createElement("video");
+    player.className = "html5-video-player paused-mode";
+    player.append(video);
+    document.body.append(player);
+    const ui = createCoachUi(document);
+    ui.mount(document.body);
+    ui.setResult(overlappingResult);
+    ui.placeSubtitleOverlay(video);
+    const pane = document.getElementById("ff-video-now")!;
+    const toggle = document.getElementById("ff-toggle-now")!;
+    expect(pane.parentElement).toBe(player);
+    expect(pane.hidden).toBe(false);
+    expect(pane.textContent).toContain("激烈比赛");
+    toggle.click();
+    ui.placeSubtitleOverlay(video);
+    ui.togglePanel();
+    ui.togglePanel();
+    expect(pane.hidden).toBe(true);
+    toggle.click();
+    expect(pane.hidden).toBe(false);
+    expect(pane.parentElement).toBe(player);
+  });
+
+  it("places phrases independently of a dragged subtitle after restoring the layout", () => {
+    localStorage.setItem("fluentFrame.uiState.v1", JSON.stringify({
+      layout: "drawer", subtitleDragged: true, overlayPosition: { top: "44px" },
+    }));
+    const player = document.createElement("div");
+    player.className = "html5-video-player";
+    const video = document.createElement("video");
+    player.append(video);
+    document.body.append(player);
+    const ui = createCoachUi(document);
+    ui.mount(document.body);
+    ui.setResult(result);
+    ui.placeSubtitleOverlay(video);
+    expect(player.querySelector("#ff-video-now")?.textContent).toContain("nice pass");
+    expect(document.getElementById("ff-overlay")?.style.top).toBe("44px");
+  });
+
   it("drags the in-video Now panel without being reset by automatic placement", () => {
     const ui = createCoachUi(document);
     const player = document.createElement("div");
