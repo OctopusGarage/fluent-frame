@@ -1,0 +1,92 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="alternate" type="text/plain" href="llms.txt" title="FluentFrame project guide">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer=""></script>
+<noscript><style>#modes,#copy,.switch,.tag{display:none}</style></noscript>
+<title>FluentFrame – YouTube 中英双语字幕翻译与英语学习 Chrome 插件</title><link rel="canonical" href="https://octopusgarage.github.io/fluent-frame/zh.html">
+<link rel="alternate" hreflang="en" href="https://octopusgarage.github.io/fluent-frame/">
+<link rel="alternate" hreflang="zh-CN" href="https://octopusgarage.github.io/fluent-frame/zh.html">
+<link rel="alternate" hreflang="x-default" href="https://octopusgarage.github.io/fluent-frame/">
+<meta name="description" content="免费开源的 YouTube 双语字幕插件，支持 Chrome 本地实时翻译英文字幕。搭配本地助手可生成 AI 短语笔记、查看难词音标、回放原句并导出 Anki 卡片。">
+<meta property="og:title" content="FluentFrame – YouTube 中英双语字幕翻译与英语学习 Chrome 插件">
+<meta property="og:description" content="免费开源的 YouTube 双语字幕插件，支持 Chrome 本地实时翻译英文字幕。搭配本地助手可生成 AI 短语笔记、查看难词音标、回放原句并导出 Anki 卡片。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://octopusgarage.github.io/fluent-frame/zh.html">
+<meta property="og:site_name" content="FluentFrame">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://octopusgarage.github.io/fluent-frame/preview.png">
+<meta property="og:image:alt" content="FluentFrame 双语字幕与短语学习示例">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="FluentFrame – YouTube 中英双语字幕翻译与英语学习 Chrome 插件">
+<meta name="twitter:description" content="免费开源的 YouTube 双语字幕插件，支持 Chrome 本地实时翻译英文字幕。搭配本地助手可生成 AI 短语笔记、查看难词音标、回放原句并导出 Anki 卡片。">
+<meta name="twitter:image" content="https://octopusgarage.github.io/fluent-frame/preview.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","@id":"https://octopusgarage.github.io/fluent-frame/#extension","name":"FluentFrame","url":"https://octopusgarage.github.io/fluent-frame/zh.html","description":"免费开源的 YouTube 双语字幕插件，支持 Chrome 本地实时翻译英文字幕。搭配本地助手可生成 AI 短语笔记、查看难词音标、回放原句并导出 Anki 卡片。","image":"https://octopusgarage.github.io/fluent-frame/preview.png","applicationCategory":"EducationalApplication","operatingSystem":"Windows, macOS, Linux","softwareRequirements":"Desktop Google Chrome","inLanguage":["en","zh-CN"],"isAccessibleForFree":true,"license":"https://github.com/OctopusGarage/fluent-frame/blob/main/LICENSE","author":{"@type":"Organization","name":"OctopusGarage","url":"https://github.com/OctopusGarage"},"sameAs":"https://github.com/OctopusGarage/fluent-frame","downloadUrl":"https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip","offers":{"@type":"Offer","price":"0","priceCurrency":"USD","url":"https://octopusgarage.github.io/fluent-frame/zh.html#install"}}</script>
+</head>
+<body>
+<header><a class="brand" href="#top"><img src="icon.png" width="34" height="34" alt="">FluentFrame</a>
+<nav><a href="#study">学习方式</a><a href="#install">安装</a><a href="#faq">常见问题</a></nav>
+<a id="language" hreflang="en" lang="en" href="./">English</a>
+<a class="repo" href="https://github.com/OctopusGarage/fluent-frame">GitHub ↗</a></header>
+<main id="top">
+<section class="hero">
+<div class="intro"><div class="eyebrow"><i></i><span>开源 Chrome 扩展</span></div>
+<h1><span>看视频，</span> <em>学英语。</em></h1>
+<p>FluentFrame 是一款开源 Chrome 插件，把 YouTube 英文字幕实时翻译成中文。对照双语字幕学短语，复习时一键回到原句。</p>
+<div class="actions"><a class="cta" href="#install"><span>下载 FluentFrame</span> <span>↓</span></a><a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md">翻译引擎指南 ↗</a></div>
+</div>
+<div class="demo" id="demo">
+<div class="film"><div class="tag">互动示例</div>
+<div class="sub" aria-live="polite"><div id="line">We took the <mark>scenic route</mark> home.</div><div id="translation">我们绕了条风景优美的路回家。</div></div></div>
+<div class="deck"><div><strong id="phrase">scenic route</strong> <small id="ipa">/ˈsiːnɪk/</small>
+<div id="gloss">风景优美的路线</div></div>
+<div class="switch"><button id="prev" aria-label="上一句">←</button><span id="count">1 / 3</span><button id="next" aria-label="下一句">→</button></div></div>
+</div>
+</section>
+<section id="study"><div class="eyebrow">从观看到复习</div>
+<h2>把一句话学透。</h2>
+<div class="steps">
+<article><b>01</b><h3>跟上每一句</h3><p>打开英文 CC，用 Chrome 在设备上实时翻译。想提前处理整片，可选择 Apple、Google 或兼容的模型服务。</p></article>
+<article><b>02</b><h3>挑选值得学的表达</h3><p>启用 AI 学习，查看中文释义、原句和难词音标。基础模式显示全部，标准模式略过简单表达，进阶模式只看难点。</p></article>
+<article><b>03</b><h3>回到原句复习</h3><p>右键点击 YouTube 推荐视频即可收藏。继续上次进度，标记已掌握的短语，或把复习卡导出到 Anki。</p></article>
+</div></section>
+<section id="install"><div><div class="eyebrow">免费下载 · 桌面版 Chrome</div>
+<h2>从实时字幕开始</h2>
+<p>轻量版无需编程环境。下载并解压到固定目录，保留该文件夹。需要整片翻译或 AI 笔记？可直接选择完整版。</p>
+<a class="cta download" href="https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip">下载 Chrome 插件 ZIP ↓</a>
+<p><a href="https://github.com/OctopusGarage/fluent-frame/releases/latest">发行记录与 SHA256 校验 ↗</a></p>
+<a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md">翻译设置与数据流向 ↗</a></div>
+<div class="setup"><div id="modes"><button aria-pressed="true">轻量版</button><button aria-pressed="false">macOS / Linux</button><button aria-pressed="false">Windows</button></div>
+<p id="details"></p>
+<button id="recommend" hidden=""></button>
+<div id="terminal" hidden=""><a id="review" target="_blank" rel="noopener">查看安装脚本 ↗</a><pre><code id="command"></code></pre><button id="copy" aria-live="polite">复制命令</button></div>
+<ol><li>打开 chrome://extensions 并启用开发者模式。</li>
+<li id="folder">点击「加载已解压的扩展程序」，选择包含 manifest.json 的文件夹。</li>
+<li>固定扩展，准备 Chrome 语言包。打开 YouTube 英文 CC，在面板开始翻译。</li></ol>
+<details><summary>升级、诊断与卸载</summary>
+<p>在「安装与更新」开启每日提醒。自 0.1.1 起，Mac 和 Linux 完整版可直接更新并重新加载。Windows 复制更新命令，轻量版覆盖原目录，然后在扩展管理页点重新加载。0.1.0 完整版先重新运行安装命令。</p>
+<a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md">完整操作和旧版迁移 ↗</a></details>
+<details><summary>从源码构建</summary><p>开发者可以继续使用 Git、Node.js 和 pnpm。</p><a href="https://github.com/OctopusGarage/fluent-frame#build-from-source">README ↗</a></details></div>
+</section>
+<section id="faq">
+<div><div class="eyebrow">常见问题</div>
+<h2>开始看视频前</h2>
+<a href="#install">选择安装方式 ↑</a></div>
+<div>
+<details open=""><summary>怎样在 YouTube 同时显示英文和中文字幕？</summary>
+<p>在桌面版 Chrome 加载 FluentFrame，选择 Chrome 实时翻译和简体中文，准备好语言包。在 YouTube 打开英文 CC，点击开始翻译，并在显示设置中选择双语。</p></details>
+<details><summary>没有英文字幕的视频能翻译吗？</summary>
+<p>需要可用的英文字幕轨道。先检查 YouTube 字幕菜单。FluentFrame 翻译现有字幕，不能从音频生成缺失的字幕。</p></details>
+<details><summary>实时翻译需要付费或 API 密钥吗？</summary>
+<p>FluentFrame 免费开源。轻量版使用 Chrome 内置翻译，支持的设备和语言组合无需 API 密钥。AI 学习笔记需要完整版助手和自行配置的模型，服务商可能收费。</p></details>
+<details><summary>字幕会发送到哪里？</summary>
+<p>Chrome 翻译和 Apple 翻译在设备上处理字幕，观看视频和获取字幕仍需联网。使用 Google 在线翻译或云端模型时，字幕文本会发送给所选服务商。</p></details>
+<details><summary>如何把视频里的短语做成 Anki 卡片？</summary>
+<p>使用完整版生成 AI 学习笔记，在视频库的学习记录中按难度筛选短语，导出 Anki 兼容的 TSV 文件后导入 Anki。也可以导出 Markdown 或 CSV。</p></details>
+</div></section>
+</main>
+<footer><strong>FluentFrame</strong><span>MIT</span><a href="https://github.com/OctopusGarage/fluent-frame/blob/main/SECURITY.md">安全</a><a href="https://github.com/OctopusGarage/fluent-frame/issues">反馈 ↗</a><a href="sitemap.xml">站点地图</a></footer>
+
+</body></html>

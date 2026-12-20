@@ -1,6 +1,8 @@
 # FluentFrame
 
-**Learn English with bilingual YouTube captions.** Follow a conversation, explore a phrase in context and come back to the exact moment you heard it.
+**FluentFrame is an open-source Chrome extension for bilingual YouTube subtitles.** Translate English captions on device, replay a phrase in context and export your study notes to Anki.
+
+[YouTube 中英双语字幕与英语学习插件 · 中文官网](https://octopusgarage.github.io/fluent-frame/zh.html) · [Do I need an API key or a helper?](https://octopusgarage.github.io/fluent-frame/#faq)
 
 [简体中文](README.zh-CN.md) · [Interactive demo](https://octopusgarage.github.io/fluent-frame/) · [Quick start](#quick-start) · [Handbook](docs/handbook.md) · [Report an issue](https://github.com/OctopusGarage/fluent-frame/issues)
 
@@ -10,9 +12,9 @@
 
 [Download Chrome ZIP](https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip) · [Full installer](https://octopusgarage.github.io/fluent-frame/#install) · [Update, migrate or uninstall](docs/distribution.md)
 
-For live captions, extract the ZIP into a permanent folder. Open `chrome://extensions`, enable Developer mode and load that folder unpacked. Pin FluentFrame and follow the welcome page. No build tools required.
+For live captions, choose a video with English CC. No API key is needed for Chrome Translator on supported devices. Extract the ZIP into a permanent folder. Open `chrome://extensions`, enable Developer mode and load that folder unpacked. Pin FluentFrame and follow the welcome page. No build tools required.
 
-For full videos or AI notes, use the helper installer instead. It includes the extension and registers the helper for the release ID. You still need to load the folder once in Chrome.
+For full videos or AI notes, use the helper installer. On macOS, first install yt-dlp with Homebrew (`brew install yt-dlp`). The installer includes the extension and registers the helper for the release ID. You still need to load the folder once in Chrome.
 
 ## Build from source
 
@@ -51,6 +53,8 @@ Apple requires macOS 15+, Xcode Command Line Tools and downloaded languages. Onl
 Bookmarks and progress stay in the Chrome profile by default. Export a backup before uninstalling. The [handbook](docs/handbook.md#review-and-resume) explains what backups include.
 
 ## Development
+
+Edit [the bilingual website template](scripts/site/home.html) and run `node scripts/site/build.mjs` to refresh both pages and the sitemap.
 
 ```sh
 pnpm install --frozen-lockfile
