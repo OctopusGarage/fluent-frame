@@ -868,3 +868,43 @@ Source only.
     expect(uploads).toBe(0);
   });
 });
+
+it("keeps sparse previews on the original timeline without persisting speculative translations", async () => {
+  const video = "dQw4w9WgXcQ";
+  const frames: string[][] = [];
+  const frame = (id: number, chinese: string) => ({
+    completedBatches: 1,
+    totalBatches: 3,
+    output: {
+      translationOnly: true,
+      subtitles: [{ id, startMs: 0, endMs: 1, english: "Hello", chinese, phraseIds: [] }],
+      phrases: [],
+    },
+  });
+  const output = await processVideo(video, "en", {
+    cacheDir: dir,
+    cueProgress: true,
+    downloadCaptions: async () => [1, 2, 3].map(id =>
+      id + "\n00:00:0" + id + ",000 --> 00:00:0" + (id + 1) + ",000\nHello").join("\n\n"),
+    async runAgent(_, options) {
+      await options?.onBatch?.(frame(2, "已确认"));
+      await options?.onPreview?.(frame(3, "第三句"));
+      await options?.onPreview?.(frame(1, "第一句"));
+      await options?.onPreview?.(frame(2, "不能覆盖"));
+      throw Error("offline");
+    },
+    onEvent(event) {
+      if (event.type === "partialResult") frames.push(event.result.subtitles.map(c => c.chinese));
+    },
+  });
+  expect(frames).toEqual([
+    ["", "已确认", ""],
+    ["", "已确认", "第三句"],
+    ["第一句", "已确认", "第三句"],
+    ["第一句", "已确认", "第三句"],
+  ]);
+  expect(output.mode).toBe("partialFallback");
+  expect(output.result.subtitles.map(c => c.startMs)).toEqual([1000, 2000, 3000]);
+  const checkpoint = await readCachedPartialResult(dir, video, "en");
+  expect(checkpoint?.output.subtitles.map(c => c.id)).toEqual([2]);
+});

@@ -164,13 +164,19 @@ export async function processVideo(
       totalBatches: cachedPartial.totalBatches,
     });
   }
+  // Reuse the last committed timeline while the next batch streams. Never write
+  // a speculative preview into this snapshot or the on-disk checkpoint.
+  let committed = lastSuccessfulAgentOutput
+    ? buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, lastSuccessfulAgentOutput)
+    : undefined;
   let preview: LearningSubtitleResult | undefined;
   function withPreview(result: LearningSubtitleResult, preferLearning = false) {
     if (!preview) return result;
-    const byId = new Map(preview.subtitles.map((c) => [c.id, c]));
+    // Both arrays were projected onto the same source order, even for sparse IDs.
+    const prior = preview.subtitles;
     const retained = new Set<number>();
-    const subtitles = result.subtitles.map((cue) => {
-      const old = byId.get(cue.id);
+    const subtitles = result.subtitles.map((cue, index) => {
+      const old = prior[index];
       if (!old?.chinese || (cue.chinese && !(preferLearning && old.phraseIds.length && !cue.phraseIds.length))) return cue;
       retained.add(cue.id);
       return old;
@@ -184,9 +190,7 @@ export async function processVideo(
       preview = withPreview(update,true);
       await deps.onEvent?.({
         type: "partialResult",
-        result: lastSuccessfulAgentOutput
-          ? withPreview(buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, lastSuccessfulAgentOutput))
-          : preview,
+        result: committed ? withPreview(committed) : preview,
         completedBatches,
         totalBatches,
       });
@@ -197,6 +201,7 @@ export async function processVideo(
         ...buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, progress.output),
         ...digest,
       };
+      committed = partialResult;
       await writeCachedPartialResult(deps.cacheDir, partialResult, progress).catch(() => undefined);
       await deps.onEvent?.({
         type: "partialResult",

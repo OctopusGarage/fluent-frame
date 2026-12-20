@@ -17,6 +17,16 @@ it("preserves senses, explanations and replay times without embedding markup", (
   }), { ipa, zh: true, title: "<img> [link](url)" });
   const text = render(true);
   expect(text).toContain("2 条学习笔记");
+  expect(text).toContain("标准 2");
+  expect(text).not.toContain("按时间复习");
+  const long = videoNotes(result, p => ({
+    id: p.cueId, startMs: p.cueId * 1805000, endMs: p.cueId * 1805000 + 500,
+    english: "A private affair.", chinese: "一件私事。", phraseIds: [p.id],
+  }), { ipa: false, zh: false, title: "Lesson" });
+  expect(long).toContain("Review by time");
+  expect(long).toContain("Standard 2");
+  expect(long).toContain("- [1:00:10](https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3610s) · 2 · affair");
+  expect(long).not.toContain("- [30:05]");
   expect(text).toContain("US · /əˈfɛr/");
   expect(render(false)).not.toContain("US ·");
   expect(text).toContain("> 一件私事。");
