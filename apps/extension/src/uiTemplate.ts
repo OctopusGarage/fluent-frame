@@ -105,6 +105,7 @@ export function createCoachRoot(doc: Document): HTMLElement {
             <option value="advanced">Advanced</option>
           </select></label>
           <label><input id="ff-hide-known" type="checkbox" />Hide known</label>
+          <button id="ff-export-notes" type="button" disabled title="Download filtered phrases as Markdown">Export notes</button>
         </section>
         <nav class="ff-layout-switch" aria-label="Learning">
           <button type="button" aria-controls="ff-current-phrase" aria-pressed="true">Now</button>

@@ -1,3 +1,4 @@
+import { videoNotes } from "./videoNotes.js";
 import { requestedWords, enrich } from "./studyPronunciation.js";
 import { consistentLevels, groupCards, senseKey } from "./learningGroups.js";
 import { learningExample } from "@fluent-frame/shared/dist/learningSpan.js";
@@ -97,6 +98,28 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
   const showIpa = deps.byId<HTMLInputElement>("ff-ipa");
   const hideKnown = deps.byId<HTMLInputElement>("ff-hide-known");
   const filters = deps.byId("ff-filters");
+  const download = deps.byId<HTMLButtonElement>("ff-export-notes");
+  download.onclick = () => {
+    if (!result?.phrases.length) return;
+    try {
+      const text = videoNotes(result, example, {
+        title: deps.doc.querySelector("ytd-watch-metadata h1")?.textContent ?? "",
+        zh: deps.byId("ff-panel").lang === "zh-CN",
+        ipa: showIpa.checked,
+      });
+      const link = deps.doc.createElement("a");
+      link.download = "FluentFrame-" + result.videoId + ".md";
+      const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+      try {
+        link.href = url;
+        link.click();
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch {
+      deps.setStatus("Could not export notes.");
+    }
+  };
   let currentTime = 0;
   let allCards: LearningSubtitleResult | undefined;
   let preferenceVersion = 0;
@@ -120,6 +143,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
     void updateDictionary();
     events = indexLearningEvents(result);
     filters.hidden = !phrases.length;
+    download.disabled = !visible.length;
     deps.byId("ff-study").dataset.filtered = String(phrases.length > 0 && !visible.length);
   }
   function savePreferences() {
@@ -348,6 +372,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       busy = false;
       allCards = result = undefined;
       filters.hidden = true;
+      download.disabled = true;
       deps.byId("ff-study").dataset.filtered = "false";
       sourceCues = [];
       activeWindowKey = "";

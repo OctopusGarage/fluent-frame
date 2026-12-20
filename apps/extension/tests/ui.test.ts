@@ -1651,3 +1651,44 @@ it("retains keyboard focus after a dictionary check with no visible change", asy
     expect(document.activeElement).toBe(replay);
   } finally { vi.unstubAllGlobals(); }
 });
+
+it("exports the full filtered lesson, including unrendered cards, and clears on navigation", () => {
+  document.body.replaceChildren();
+  const ui = createCoachUi(document);
+  ui.mount(document.body);
+  const button = document.querySelector<HTMLButtonElement>("#ff-export-notes")!;
+  expect(button.disabled).toBe(true);
+  const cards = Array.from({ length: 45 }, (_, i) => ({
+    ...result.phrases[0]!, id: "card" + i, phrase: "example " + i, difficulty: "useful" as const,
+  }));
+  ui.setResult({ ...result, phrases: [...cards, { ...result.phrases[0]!, difficulty: "basic" }] });
+  expect(button.disabled).toBe(false);
+  expect(document.querySelectorAll("#ff-phrase-list article")).toHaveLength(40);
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const blobs: BlobPart[][] = [];
+  const NativeBlob = Blob;
+  vi.stubGlobal("Blob", class extends NativeBlob {
+    constructor(parts: BlobPart[], options: BlobPropertyBag) {
+      super(parts, options);
+      blobs.push(parts);
+    }
+  });
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL() { return "blob:test"; }
+    static revokeObjectURL() {}
+  });
+  vi.useFakeTimers();
+  try {
+    button.click();
+    expect(click.mock.instances[0]).toMatchObject({ download: "FluentFrame-dQw4w9WgXcQ.md" });
+    expect(blobs[0]?.[0]).toContain("example 44");
+    expect(blobs[0]?.[0]).not.toContain("nice pass");
+    ui.clearResult();
+    expect(button.disabled).toBe(true);
+  } finally {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    click.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

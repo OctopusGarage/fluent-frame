@@ -85,6 +85,8 @@ const labels: Record<string, string> = {
   "Needs review": "待复习",
   "Review": "复习",
   "Show answer": "查看释义",
+  "Download filtered phrases as Markdown": "将筛选后的全部短语导出为 Markdown",
+  "Could not export notes.": "导出笔记失败。",
   "Export notes": "导出笔记",
   "Import links": "批量收藏",
   "One YouTube link per line": "每行一条 YouTube 链接",
