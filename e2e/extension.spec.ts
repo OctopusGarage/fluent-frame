@@ -458,6 +458,9 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await evaluateSurface(page, "popup-queue-empty", "body");
     await page.locator("#queue-filter").selectOption("ready");
     await evaluateSurface(page, "popup-queue-ready", "body");
+    // Chrome can start a tabs.create navigation before Playwright attaches its
+    // route. This fixture checks the destination, not YouTube's redirect policy.
+    await context.setOffline(true);
     const newTabPromise = context.waitForEvent("page");
     await page.getByRole("button", { name: "Open" }).click();
     const newTab = await newTabPromise;
