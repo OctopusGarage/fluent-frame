@@ -19,6 +19,9 @@ manifest.key = (await readFile("distribution/public-key.txt", "utf8")).trim();
 await writeFile(resolve(cwd, "manifest.json"), JSON.stringify(manifest, null, 2));
 await cp("distribution/welcome.html", resolve(cwd, "welcome.html"));
 await cp("distribution/welcome.js", resolve(cwd, "welcome.js"));
+await cp("distribution/updates.js", resolve(cwd, "updates.js"));
+const popup = resolve(cwd, "popup.html");
+await writeFile(popup, (await readFile(popup, "utf8")).replace("</body>", '<script type="module" src="updates.js"></script></body>'));
 await cp("LICENSE", resolve(cwd, "LICENSE"));
 await rm(output, { force: true });
 execFileSync(
@@ -29,7 +32,7 @@ execFileSync(
     "-r",
     output,
     "manifest.json",
-    "welcome.html", "welcome.js", "LICENSE",
+    "welcome.html", "welcome.js", "updates.js", "LICENSE",
     "background.js",
     "popup.html",
     "popup.js",

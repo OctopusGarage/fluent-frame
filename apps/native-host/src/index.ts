@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { enterRelease, updateRelease } from "./releaseUpdate.js";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,7 @@ import { runQueueWorker } from "./queueRuntime.js";
 export { handleRequest };
 
 async function main(): Promise<void> {
+  enterRelease();
   if (process.env.FF_QUEUE_WORKER === "1") {
     const config = loadHostConfig();
     if (process.env.FF_TRANSLATION) config.translation = JSON.parse(process.env.FF_TRANSLATION);
@@ -20,11 +22,17 @@ async function main(): Promise<void> {
   }
   const reader = new NativeFrameReader(process.stdin);
   const input = (await readFrame(reader)) as {
+    type?: string;
+    target?: unknown;
     request?: { stream?: boolean };
     stream?: boolean;
     positionMs?: number;
     captionUpdates?: boolean;
   };
+  if (input?.type === "updateRelease") {
+    writeNativeMessage(updateRelease(input.target));
+    return;
+  }
   const controller = new AbortController();
   const playback = { positionMs: 0, cancelled: false, signal: controller.signal };
   const stream = input?.request?.stream || input?.stream;

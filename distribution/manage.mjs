@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync, mkdtempSync, copyFileSync } from "node:fs";
+import { readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync, mkdtempSync, copyFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -33,7 +33,7 @@ function registered() {
   if (!win) return existsSync(manifest) && read(manifest).path === join(app, launcher);
   try { return registry("query", reg, "/ve").includes(manifest); } catch { return false; }
 }
-function health(dir) {
+function health(dir, checkRuntime = true) {
   const node = join(dir, "node" + suffix);
   const yt = join(dir, "yt-dlp" + suffix);
   const msg = Buffer.from(JSON.stringify({ id: "doctor", type: "healthCheck" }));
@@ -44,15 +44,30 @@ function health(dir) {
   });
   const reply = JSON.parse(out.subarray(4, 4 + out.readUInt32LE()).toString());
   if (!reply.health?.checks?.ytDlp) throw Error("Helper health check failed");
-  const version = execFileSync(yt, ["--version"], { encoding: "utf8", timeout: 30000 }).trim();
-  console.log("FluentFrame", descriptor(dir).version, "· yt-dlp", version, "· optional tools", reply.health.checks);
   origin(dir);
+  if (!checkRuntime) return;
+  const version = execFileSync(yt, ["--version"], { encoding: "utf8", timeout: 60000 }).trim();
+  console.log("FluentFrame", descriptor(dir).version, "· yt-dlp", version, "· optional tools", reply.health.checks);
 }
 function writeAtomic(file, value) {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = file + "." + process.pid;
   writeFileSync(tmp, value, { mode: 0o600, flag: "wx" });
   renameSync(tmp, file);
+}
+function ensureIdle() {
+  const users = join(root, ".host-users");
+  if (!existsSync(users)) return;
+  for (const pid of readdirSync(users)) {
+    if (!/^[1-9]\d*$/.test(pid)) continue;
+    try { process.kill(Number(pid), 0); }
+    catch (error) {
+      if (error.code !== "ESRCH") throw error;
+      rmSync(join(users, pid), { force: true });
+      continue;
+    }
+    throw Error("FF_HOST_BUSY: finish active jobs and retry.");
+  }
 }
 function install() {
   const stage = import.meta.dirname;
@@ -62,7 +77,9 @@ function install() {
     const prior = spawnSync("reg.exe", ["query",reg,"/ve"]);
     if (prior.status === 0) throw Error("Another host is registered. Unlink it before installing.");
   }
-  health(stage);
+  const version = descriptor(stage).version;
+  if (process.env.FF_TARGET_VERSION && version !== process.env.FF_TARGET_VERSION) throw Error("Release changed. Check again.");
+  if (old && version.localeCompare(descriptor(app).version, "en", { numeric: true }) < 0) throw Error("Downgrade refused");
   const host = join(app, launcher);
   const origins = [origin(stage)];
   const backup = join(app, "previous-manifest.json");
@@ -85,6 +102,7 @@ function install() {
   if (old) renameSync(app, before);
   try {
     renameSync(stage, app);
+    if (old) health(app, false);
     if (win) registry("add",reg,"/ve","/t","REG_SZ","/d",manifest,"/f");
     else writeAtomic(manifest, content);
   } catch (error) {
@@ -97,7 +115,22 @@ function install() {
   console.log(join(app, "extension"));
   console.log("CLI:", join(app, win ? "fluentframe.ps1" : "fluentframe"), "doctor | version | update | uninstall");
 }
-if (cmd === "install") install();
+if (cmd === "install") {
+  const stage = import.meta.dirname;
+  ensureIdle();
+  health(stage, process.env.FF_REUSED_RUNTIME !== "1");
+  if (!win) {
+    const hashes = ["node", "yt-dlp"].map(file =>
+      createHash("sha256").update(readFileSync(join(stage, file))).digest("hex") + "  " + file);
+    writeFileSync(join(stage, "runtime.sha256"), hashes.join("\n") + "\n");
+  }
+  const lock = join(root, ".commit-lock");
+  mkdirSync(lock);
+  try {
+    ensureIdle();
+    install();
+  } finally { rmSync(lock, { recursive: true, force: true }); }
+}
 else if (cmd === "version") console.log(descriptor(app).version);
 else if (cmd === "doctor") {
   health(app);

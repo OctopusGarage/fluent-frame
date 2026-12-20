@@ -4,6 +4,7 @@ set -euo pipefail
 export FF_ASSETS="$PWD/dist/public" FF_NO_OPEN=1
 base=$(mktemp -d)
 trap 'rm -rf "$base"' EXIT
+if [[ $(uname) == Darwin ]]; then export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/Library/Caches/ms-playwright}"; fi
 export HOME="$base/test home" XDG_CONFIG_HOME="$base/config"
 root="$HOME/.fluent-frame"
 mkdir -p "$root" "$base/bin"
@@ -37,7 +38,19 @@ cli="$root/release/fluentframe"
 "$cli" version
 "$cli" doctor
 grep -q 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' "$manifest"
-if [[ -n ${FF_BROWSER_TEST:-} ]]; then node distribution/test-browser.mjs "$root/release/extension" "$manifest"; fi
+if [[ -n ${FF_BROWSER_TEST:-} ]]; then
+  target=$("$cli" version)
+  node -e 'const fs=require("fs"),p=process.argv[1],m=JSON.parse(fs.readFileSync(p));m.version="0.0.1";fs.writeFileSync(p,JSON.stringify(m))' "$root/release/extension/manifest.json"
+  cp "$base/bin/curl" "$root/release/curl"
+  FF_TEST_UPGRADE="$target" node distribution/test-browser.mjs "$root/release/extension" "$manifest"
+fi
+mkdir -p "$root/.host-users"
+touch "$root/.host-users/$$"
+if "$cli" update > "$base/busy.log" 2>&1; then exit 1; fi
+grep -q FF_HOST_BUSY "$base/busy.log"
+rm "$root/.host-users/$$"
+script="$PWD/distribution/test-rollback.sh"
+(cd "$FF_ASSETS" && FF_DISPOSABLE=1 bash "$script")
 if CORRUPT=helper.zip "$cli" update; then exit 1; fi
 "$cli" doctor
 "$cli" update

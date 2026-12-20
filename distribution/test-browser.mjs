@@ -25,10 +25,33 @@ try {
       const welcome = context.pages().find(p=>p.url() === url+"welcome.html");
       await welcome.locator("#check").click();
       await expect(welcome.locator("#result")).toHaveText(path===archive ? /unavailable|未连接/ : /ytDlp ✓/, {timeout:20000});
+      let checks = 0;
+      const target = process.env.FF_TEST_UPGRADE && path !== archive ? process.env.FF_TEST_UPGRADE : "99.0.0";
+      await context.route("https://api.github.com/**", route => {
+        checks++;
+        return route.fulfill({json:{tag_name:"v"+target}, headers:{"access-control-allow-origin":"*"}});
+      });
+      await welcome.locator("#daily").check();
+      await welcome.locator("#update").click();
+      await expect(welcome.locator("#latest")).toContainText(target);
+      await expect(welcome.locator(path === archive ? "#zip" : "#apply")).toBeVisible();
       const popup = await context.newPage();
       await popup.goto(url+"popup.html");
       await expect(popup.locator("#engine")).toHaveValue("chrome");
       await expect(popup.locator("#enhance")).not.toBeChecked();
+      await expect(popup.locator("a[href$='#updates']")).toContainText(target);
+      expect(checks).toBe(1);
+      if (path !== archive && process.env.FF_TEST_UPGRADE) {
+        await popup.close();
+        await welcome.evaluate(() => chrome.storage.local.set({savedTest:"preserved"}));
+        await welcome.locator("#apply").click();
+        const updated = () => context.pages().find(page => page.url().startsWith(url+"welcome.html?updated="+target));
+        await expect.poll(() => !!updated(), {timeout:45000}).toBe(true);
+        await expect(updated().locator("#version")).toHaveText(target);
+        expect(await updated().evaluate(() => chrome.storage.local.get("savedTest"))).toEqual({savedTest:"preserved"});
+        await expect(updated().locator("#result")).toContainText("ytDlp ✓", {timeout:20000});
+        console.log("Upgrade, reload, storage and reconnection passed");
+      }
       console.log(path===archive ? "Chrome ZIP ready" : "Helper connected");
     } finally { await context.close(); }
   }

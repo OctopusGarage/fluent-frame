@@ -30,21 +30,26 @@ download "$base/SHA256SUMS" sums
 download "$base/fluent-frame-helper.zip" helper.zip
 verify "$(awk '$2=="fluent-frame-helper.zip" {print $1}' sums)" helper.zip
 unzip -q helper.zip -d stage
-echo "Downloading Node.js for $platform..."
-node=node-v24.24.0-$platform
-download "https://nodejs.org/dist/v24.24.0/$node.tar.gz" node.tgz
-verify "$node_hash" node.tgz
-tar -xzf node.tgz "$node/bin/node" "$node/LICENSE"
-mv "$node/bin/node" stage/node
-mv "$node/LICENSE" stage/NODE-LICENSE
-echo 'Downloading yt-dlp...'
-download "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/$yt" yt-dlp
-verify "$yt_hash" yt-dlp
-mv yt-dlp stage/
+unset FF_REUSED_RUNTIME
+if cmp -s stage/install.sh "$root/release/install.sh" && [[ -f "$root/release/runtime.sha256" ]] && (cd "$root/release" && shasum -a 256 -c runtime.sha256); then
+  export FF_REUSED_RUNTIME=1
+  cp "$root/release/"{node,NODE-LICENSE,yt-dlp} stage/
+else
+  echo "Downloading Node.js for $platform..."
+  node=node-v24.24.0-$platform
+  download "https://nodejs.org/dist/v24.24.0/$node.tar.gz" node.tgz
+  verify "$node_hash" node.tgz
+  tar -xzf node.tgz "$node/bin/node" "$node/LICENSE"
+  mv "$node/bin/node" stage/node
+  mv "$node/LICENSE" stage/NODE-LICENSE
+  echo 'Downloading yt-dlp...'
+  download "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/$yt" yt-dlp
+  verify "$yt_hash" yt-dlp
+  mv yt-dlp stage/
+fi
 chmod 755 stage/{host,fluentframe,node,yt-dlp}
 if [[ $platform == darwin-* ]]; then chmod 755 stage/host-runtime/prompts/AppleTranslate; fi
-mkdir "$root/.install-lock" || { echo 'Another installation is active.' >&2; exit 1; }
-trap 'rmdir "$root/.install-lock"; rm -rf "$work"' EXIT
+
 stage/node stage/manage.mjs install
 cd "$root"
 if [[ $platform == darwin-* && -z ${FF_NO_OPEN:-} ]]; then

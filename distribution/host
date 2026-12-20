@@ -3,4 +3,5 @@ set -eu
 dir=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 export PATH="$dir:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 export FF_YTDLP_PATH="$dir/yt-dlp"
-exec "$dir/node" "$dir/host-runtime/index.js"
+export FF_MANAGED_HOST=1
+exec "$dir/node" "$dir/host-runtime/index.js" "${1:-}"

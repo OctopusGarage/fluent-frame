@@ -377,6 +377,7 @@ test("native host executable entrypoint composes only runtime boundary modules",
     "./hostRouter.js",
     "./nativeMessaging.js",
     "./queueRuntime.js",
+    "./releaseUpdate.js",
   ]);
 });
 

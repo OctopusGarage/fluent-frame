@@ -1,3 +1,4 @@
+import { check, current, newer } from "./updates.js";
 const el = id => document.getElementById(id);
 let zh = navigator.language.startsWith("zh");
 el("version").textContent = chrome.runtime.getManifest().version;
@@ -9,7 +10,7 @@ function render() {
   }
   el("lang").textContent = zh ? "English" : "简体中文";
   el("result").textContent = "";
-  el("latest").textContent = "";
+  show();
   el("install").href = "https://octopusgarage.github.io/fluent-frame/" + (zh ? "?lang=zh" : "") + "#install";
 }
 el("lang").onclick = () => { zh = !zh; render(); };
@@ -24,20 +25,72 @@ el("check").onclick = async () => {
     el("result").textContent = zh ? "未连接助手，实时字幕仍可用。" : "Helper unavailable. Live captions still work.";
   } finally { el("check").disabled = false; }
 };
-render();
-
-el("update").onclick = async () => {
-  el("update").disabled = true;
-  try {
-    const response = await fetch("https://api.github.com/repos/OctopusGarage/fluent-frame/releases/latest", {
-      credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(8000),
-    });
-    const version = (await response.json()).tag_name;
-    if (!response.ok || !/^v\d+\.\d+\.\d+$/.test(version)) throw Error();
-    const newer = version.slice(1).localeCompare(chrome.runtime.getManifest().version, "en", {numeric:true}) > 0;
-    el("latest").textContent = newer ? (zh ? "发现新版本 " : "Update available ") + version
-      : (zh ? "已是最新版本" : "Up to date");
-  } catch {
-    el("latest").textContent = zh ? "请在 GitHub 查看发行版本。" : "Check releases on GitHub.";
-  } finally { el("update").disabled = false; }
+const managed = document.documentElement.hasAttribute("data-managed");
+const windows = (await chrome.runtime.getPlatformInfo()).os === "win";
+const prefs = await chrome.storage.local.get(["checkDaily", "releaseNotice"]);
+el("daily").checked = Boolean(prefs.checkDaily);
+el("daily").onchange = () => chrome.storage.local.set({ checkDaily: el("daily").checked });
+let version = prefs.releaseNotice?.version;
+let status = new URLSearchParams(location.search).get("updated") === current ? "done" : "";
+const messages = {
+  done: ["Updated. Refresh your YouTube tabs.", "已更新，请刷新已打开的 YouTube 页面。"],
+  checking: ["Checking GitHub…", "正在检查 GitHub…"],
+  current: ["Up to date", "已是最新版本"],
+  error: ["Cannot check GitHub. Try again later.", "暂时无法检查 GitHub，请稍后重试。"],
+  loading: ["Downloading and verifying. Keep this tab open…", "正在下载并校验，请保持此页面打开…"],
+  busy: ["Finish active jobs and retry.", "请等待正在运行的字幕任务结束后再试。"],
+  failed: ["Update incomplete. Check the helper and retry or use the installer.", "更新未完成，请检查助手后重试，或使用官网安装命令。"],
+  reload: ["Reloading… Refresh open YouTube tabs.", "正在重新加载，请刷新已打开的 YouTube 页面。"],
 };
+function show() {
+  const available = newer(version);
+  const pending = status === "checking" || status === "loading" || status === "reload";
+  el("latest").textContent = messages[status]?.[zh ? 1 : 0] ??
+    (available ? (zh ? "发现新版本 " : "Update available ") + version : "");
+  el("actions").hidden = !available || pending;
+  el("update").disabled = pending;
+  el("check").disabled = pending;
+  el("apply").hidden = !managed || windows;
+  el("zip").hidden = managed;
+  el("copy").hidden = el("command").hidden = !managed || !windows;
+  el("command").textContent = '& "$HOME\\.fluent-frame\\release\\fluentframe.ps1" update';
+  el("help").textContent = !managed
+    ? (zh ? "解压并替换原目录内容，在扩展管理页点重新加载。不要移除扩展。" : "Extract over the original folder and click Reload in Extensions. Keep the extension installed.")
+    : windows ? (zh ? "在 PowerShell 中运行命令，然后在扩展管理页点重新加载。" : "Run in PowerShell, then click Reload in Extensions.")
+    : (zh ? "将从 GitHub 下载并安装完整版，重新加载会暂停实时翻译。完成后刷新 YouTube 页面。" : "Downloads and installs the GitHub release. Reload pauses live translation. Refresh YouTube afterwards.");
+}
+el("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(el("command").textContent);
+    el("latest").textContent = zh ? "已复制命令" : "Command copied";
+  } catch { el("command").focus(); }
+};
+el("update").onclick = async () => {
+  status = "checking";
+  show();
+  try {
+    version = await check(true);
+    status = newer(version) ? "" : "current";
+  } catch { status = "error"; }
+  show();
+};
+el("apply").onclick = async () => {
+  if (!managed || windows || !newer(version)) return;
+  status = "loading";
+  show();
+  try {
+    const reply = await chrome.runtime.sendNativeMessage("com.octopusgarage.fluent_frame", { type: "updateRelease", target: version });
+    if (reply?.status === "reload" && reply.version === version) {
+      status = "reload";
+      show();
+      const tab = await chrome.tabs.getCurrent();
+      await chrome.storage.local.set({ pendingReload: { tabId: tab?.id, version, time: Date.now() } });
+      chrome.runtime.reload();
+      return;
+    }
+    status = reply?.status === "busy" ? "busy" : "failed";
+  } catch { status = "failed"; }
+  show();
+};
+render();
+if (status === "done") el("check").click();

@@ -44,6 +44,11 @@ jobs:
     env:
       FF_NO_OPEN: '1'
     steps:
+      - uses: actions/checkout@v7
+        if: runner.os != 'Windows'
+        with:
+          path: source
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: packages
@@ -68,6 +73,7 @@ jobs:
           bash install.sh
           cli="$HOME/.fluent-frame/release/fluentframe"
           "$cli" doctor
+          FF_DISPOSABLE=1 bash source/distribution/test-rollback.sh
           "$cli" update
           "$cli" uninstall
           test ! -d "$HOME/.fluent-frame/release"
