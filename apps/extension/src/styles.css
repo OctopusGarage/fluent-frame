@@ -428,7 +428,13 @@
   gap: 5px;
   padding: 8px;
 }
-#ff-save-video {font-size:12px;flex:0 0 127px}
+/* Keep two lines of bookmark text inside the 46px action row on wider system fonts. */
+#ff-save-video:not([hidden]) {
+  flex: 0 0 127px;
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 5px 4px;
+}
 #ff-panel .ff-actions #ff-generate {padding-inline:6px}
 #ff-panel .ff-actions:has(#ff-save-video:not([hidden])) #ff-generate {font-size:12px}
 @media (max-width:350px) {
