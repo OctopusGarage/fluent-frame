@@ -104,6 +104,8 @@ export async function downloadCaptions(
         "--sub-format",
         "srt/vtt",
         "--skip-download",
+        // Subtitle tracks can be available even when no video format is playable.
+        "--ignore-no-formats-error",
         "--no-playlist",
         "--output",
         "%(id)s.%(ext)s",

@@ -22,13 +22,17 @@ afterEach(async () => {
 });
 
 describe("downloadCaptions", () => {
-  it("discovers regional SRT output for requested caption language", async () => {
+  it("accepts regional subtitles even when no video format is available", async () => {
     const ytDlpPath = await writeExecutable(
       "fake-yt-dlp.mjs",
       `#!/usr/bin/env node
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 const args = process.argv.slice(2);
+if (!args.includes("--skip-download") || !args.includes("--ignore-no-formats-error")) {
+  console.error("Requested format is not available");
+  process.exit(1);
+}
 if (!args.includes("--sub-format") || !args.includes("srt/vtt") || args.includes("--convert-subs")) {
   process.exit(2);
 }
