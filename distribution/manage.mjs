@@ -1,4 +1,4 @@
-import { readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync, mkdtempSync, copyFileSync } from "node:fs";
+import { accessSync, constants, symlinkSync, readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync, mkdtempSync, copyFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -102,7 +102,7 @@ function install() {
   if (old) renameSync(app, before);
   try {
     renameSync(stage, app);
-    if (old) health(app, mac);
+    if (old) health(app, false);
     if (win) registry("add",reg,"/ve","/t","REG_SZ","/d",manifest,"/f");
     else writeAtomic(manifest, content);
   } catch (error) {
@@ -119,12 +119,18 @@ if (cmd === "install") {
   const stage = import.meta.dirname;
   ensureIdle();
   if (mac) {
-    const { prepareMacRuntime } = await import("./mac-runtime.mjs");
-    prepareMacRuntime(stage, app);
+    // 0.1.0/1 installers stage a standalone binary. Never execute that copy.
+    const prefixes = process.arch === "arm64" ? ["/opt/homebrew", "/usr/local"] : ["/usr/local"];
+    const yt = prefixes.map(prefix => join(prefix, "bin/yt-dlp")).find(file => {
+      try { accessSync(file, constants.X_OK); return true; } catch { return false; }
+    });
+    if (!yt) throw Error("Install yt-dlp with Homebrew first (brew install yt-dlp), then rerun setup.");
+    rmSync(join(stage, "yt-dlp"), { force: true });
+    symlinkSync(yt, join(stage, "yt-dlp"));
   }
-  health(stage, mac || process.env.FF_REUSED_RUNTIME !== "1");
+  health(stage, !mac && process.env.FF_REUSED_RUNTIME !== "1");
   if (!win) {
-    const hashes = ["node", "yt-dlp"].map(file =>
+    const hashes = (mac ? ["node"] : ["node", "yt-dlp"]).map(file =>
       createHash("sha256").update(readFileSync(join(stage, file))).digest("hex") + "  " + file);
     writeFileSync(join(stage, "runtime.sha256"), hashes.join("\n") + "\n");
   }

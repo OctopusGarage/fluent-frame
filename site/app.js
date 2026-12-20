@@ -7,7 +7,7 @@ const samples = [
 const base = "https://github.com/OctopusGarage/fluent-frame/releases/latest/download/";
 const modes = [
   ["", "Chrome translates English CC on device. Use a supported desktop browser and language pair. Unpacked extensions need manual updates.", "Chrome 在设备上实时翻译英文 CC。请使用支持相应语言的桌面版 Chrome。解压加载的插件需要手动升级。"],
-  ['file=$(mktemp) && curl -fsSL ' + base + 'install.sh -o "$file" && bash "$file" && rm "$file"', "Full setup · macOS or Linux, x64 and ARM64. Review install.sh before running in Terminal. Includes the extension and helper. Downloads Node.js and yt-dlp. Apple needs macOS 15+ and language packs.", "完整版 · macOS 或 Linux，支持 x64 与 ARM64。请先查看 install.sh，再在终端执行。包含插件和助手，另下载 Node.js 与 yt-dlp。Apple 翻译需要 macOS 15+ 和语言包。"],
+  ['file=$(mktemp) && curl -fsSL ' + base + 'install.sh -o "$file" && bash "$file" && rm "$file"', "Full setup · macOS or Linux, x64 and ARM64. Review install.sh before running in Terminal. On Mac first run brew install yt-dlp with Homebrew. Includes the extension, helper and Node.js. Linux also downloads yt-dlp. Apple needs macOS 15+ and language packs.", "完整版 · macOS 或 Linux，支持 x64 与 ARM64。请先查看 install.sh，再在终端执行。Mac 请先在终端执行 brew install yt-dlp。包含插件、助手及 Node.js，Linux 另下载 yt-dlp。Apple 翻译需要 macOS 15+ 和语言包。"],
   ['$file = Join-Path $env:TEMP ("ff-" + [guid]::NewGuid() + ".ps1"); Invoke-WebRequest -UseBasicParsing ' + base + 'install.ps1 -OutFile $file -ErrorAction Stop; & $file', "Full setup · Windows x64. Review install.ps1 before running in PowerShell. Downloads Node.js and yt-dlp. If scripts are blocked, use the ZIP version.", "完整版 · Windows x64。请先查看 install.ps1，再在 PowerShell 执行。会下载 Node.js 与 yt-dlp。若系统禁止运行脚本，请使用轻量版。"],
 ];
 let index = 0, mode = 0, timer;

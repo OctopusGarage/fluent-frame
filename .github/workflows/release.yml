@@ -70,6 +70,7 @@ jobs:
           SH
           chmod +x mock/curl
           export PATH="$PWD/mock:$PATH"
+          if [[ "$RUNNER_OS" == macOS ]]; then brew install yt-dlp; fi
           bash install.sh
           cli="$HOME/.fluent-frame/release/fluentframe"
           "$cli" doctor
@@ -83,7 +84,7 @@ jobs:
           "$cli" update
           "$cli" doctor
           if [[ "$RUNNER_OS" == macOS ]]; then
-            test -f "$HOME/.fluent-frame/release/_internal/base_library.zip"
+            test -L "$HOME/.fluent-frame/release/yt-dlp"
             "$HOME/.fluent-frame/release/yt-dlp" --ignore-config --list-extractors > extractors
             grep -qi '^youtube' extractors
           fi

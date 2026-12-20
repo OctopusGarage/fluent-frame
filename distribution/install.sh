@@ -9,6 +9,11 @@ case "$(uname -s)-$(uname -m)" in
   *) echo "Unsupported platform. Use the Chrome ZIP." >&2; exit 1 ;;
 esac
 case "$platform" in
+  darwin-*)
+    if [[ ! -x /usr/local/bin/yt-dlp && ( "$platform" != darwin-arm64 || ! -x /opt/homebrew/bin/yt-dlp ) ]]; then
+      echo "Install yt-dlp first (brew install yt-dlp), then rerun setup." >&2
+      exit 1
+    fi ;;
   linux-arm64) yt=yt-dlp_linux_aarch64; yt_hash=13bfe554bc33a4c476a57f95484ddc3003a67d57381002ce2193005b84cbb81a ;;
   linux-x64) yt=yt-dlp_linux; yt_hash=57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a ;;
 esac
