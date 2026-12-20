@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FluentFrame · Setup</title>
+<style>
+body{font:17px/1.65 system-ui;background:#f8f9f4;color:#14343a;max-width:720px;margin:6vh auto;padding:0 5%}
+header{display:flex;align-items:center;gap:12px}strong{margin-right:auto}h1{line-height:1.15;font-size:clamp(32px,5vw,52px);letter-spacing:-.04em}a{color:#006858;font-weight:600}
+section{background:white;border:1px solid #d1ded9;padding:12px 24px;border-radius:16px;margin:20px 0}
+button{font:inherit;background:#066555;color:white;padding:8px 15px;border:0;border-radius:10px;cursor:pointer}
+output{display:block;margin:12px 0;overflow-wrap:anywhere}small{color:#4b6265}
+</style>
+<header><img src="icons/icon48.png" alt=""><strong>FluentFrame <small id="version"></small></strong><button id="lang">简体中文</button></header>
+<h1 data-zh="从第一句字幕开始。">Start with one sentence.</h1>
+<ol>
+<li data-zh="从 Chrome 的扩展菜单固定 FluentFrame，打开扩展弹窗。">Pin FluentFrame from Chrome’s Extensions menu and open the popup.</li>
+<li data-zh="选择 Chrome 实时翻译和目标语言，应用设置。准备语言包时保持弹窗打开。">Choose Chrome Translator and a target. Apply settings and keep the popup open while preparing the language pack.</li>
+<li data-zh="打开带英文字幕的 YouTube 视频，启用英文 CC，在面板启动翻译。">Open a captioned YouTube video, enable English CC and start live translation in the panel.</li>
+</ol>
+<a href="https://www.youtube.com/watch?v=rfscVS0vtbw" data-zh="打开示例课程 ↗">Try a captioned course ↗</a>
+<section><h2 data-zh="可选 · 整片翻译和 AI 学习">Optional helper</h2>
+<p data-zh="实时字幕无需助手。整片和 AI 模式需要本地助手及相应服务。在线引擎会接收字幕，可能产生费用。">Live captions work without a helper. Full videos and AI study require the helper and a configured provider. Online providers receive captions and may charge.</p>
+<button id="check" data-zh="检查助手">Check helper</button>
+<output id="result"></output>
+<a id="install" href="https://octopusgarage.github.io/fluent-frame/#install" data-zh="安装、升级与迁移指南 ↗">Install, update or migrate ↗</a></section>
+<button id="update" data-zh="检查更新">Check for updates</button>
+<output id="latest"></output>
+<a href="https://github.com/OctopusGarage/fluent-frame/releases/latest" data-zh="查看最新版本 ↗">View latest release ↗</a>
+<script src="welcome.js"></script></html>

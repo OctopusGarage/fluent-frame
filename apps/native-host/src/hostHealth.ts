@@ -8,7 +8,15 @@ import type { HostConfig } from "./config.js";
 const execFileAsync = promisify(execFile);
 
 async function executableExists(path: string): Promise<boolean> {
-  if (!path.includes("/")) {
+  if (process.platform === "win32" && !/[\\/]/.test(path)) {
+    try {
+      await execFileAsync("where.exe", [path]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (!/[\\/]/.test(path)) {
     try {
       await execFileAsync("/usr/bin/env", ["sh", "-c", "command -v -- \"$1\"", "sh", path]);
       return true;

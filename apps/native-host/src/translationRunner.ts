@@ -2,6 +2,7 @@ import { readChatStream } from "./chatStream.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { expandLearning, collectLearning } from "./compactLearning.js";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
@@ -80,10 +81,12 @@ async function chat(
 async function apple(lines: string[], target: string) {
   if (process.platform !== "darwin") throw Error("Apple Translation requires macOS 15+");
   const script = join(dirname(await existingPromptPath()), "AppleTranslate.swift");
+  const binary = join(dirname(script), "AppleTranslate");
+  const compiled = existsSync(binary);
   return new Promise<unknown>((resolve, reject) => {
     const child = execFile(
-      "/usr/bin/xcrun",
-      ["swift", script, target],
+      compiled ? binary : "/usr/bin/xcrun",
+      compiled ? [target] : ["swift", script, target],
       { timeout: 90000, killSignal: "SIGKILL" },
       (err, out, stderr) => {
         if (err)

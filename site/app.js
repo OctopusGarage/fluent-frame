@@ -4,10 +4,11 @@ const samples = [
   ["We arrived ", "just in time", ".", "我们刚好赶上了。", "刚好来得及", ""],
   ["I could ", "make out", " the mountains.", "我依稀能看见群山。", "勉强辨认出", ""],
 ];
+const base = "https://github.com/OctopusGarage/fluent-frame/releases/latest/download/";
 const modes = [
-  [" --browser-only", "Translate visible English CC on device. Prepare a supported Chrome language pack in the popup. No native helper required.", "在本机翻译播放器中的英文 CC。在扩展弹窗准备 Chrome 支持的语言包，无需本地助手。"],
-  [" --translation-only", "Install yt-dlp first. Apple requires macOS 15+, Xcode Command Line Tools and downloaded languages. Online providers receive caption text.", "先安装 yt-dlp。Apple 翻译需要 macOS 15+、Xcode 命令行工具和已下载的语言包。在线服务会接收字幕文本。"],
-  ["", "Install yt-dlp and sign in to Codex or Claude CLI. For an OpenAI-compatible API instead, use Full video and configure a model profile. Your provider may charge for processing captions.", "安装 yt-dlp 并登录 Codex 或 Claude CLI。使用兼容 OpenAI 的 API 时，选择整片翻译安装方式并配置模型。服务商处理字幕可能收费。"],
+  ["", "Chrome translates English CC on device. Use a supported desktop browser and language pair. Unpacked extensions need manual updates.", "Chrome 在设备上实时翻译英文 CC。请使用支持相应语言的桌面版 Chrome。解压加载的插件需要手动升级。"],
+  ['file=$(mktemp) && curl -fsSL ' + base + 'install.sh -o "$file" && bash "$file" && rm "$file"', "Full setup · macOS or Linux, x64 and ARM64. Review install.sh before running in Terminal. Includes the extension and helper. Downloads Node.js and yt-dlp. Apple needs macOS 15+ and language packs.", "完整版 · macOS 或 Linux，支持 x64 与 ARM64。请先查看 install.sh，再在终端执行。包含插件和助手，另下载 Node.js 与 yt-dlp。Apple 翻译需要 macOS 15+ 和语言包。"],
+  ['$file = Join-Path $env:TEMP ("ff-" + [guid]::NewGuid() + ".ps1"); Invoke-WebRequest -UseBasicParsing ' + base + 'install.ps1 -OutFile $file -ErrorAction Stop; & $file', "Full setup · Windows x64. Review install.ps1 before running in PowerShell. Downloads Node.js and yt-dlp. If scripts are blocked, use the ZIP version.", "完整版 · Windows x64。请先查看 install.ps1，再在 PowerShell 执行。会下载 Node.js 与 yt-dlp。若系统禁止运行脚本，请使用轻量版。"],
 ];
 let index = 0, mode = 0, timer;
 let zh = new URLSearchParams(location.search).get("lang") === "zh";
@@ -29,7 +30,10 @@ function resetCopy() {
 function setup() {
   [...$("modes").children].forEach((button, i) => button.setAttribute("aria-pressed", String(mode === i)));
   $("details").textContent = modes[mode][zh ? 2 : 1];
-  $("command").textContent = "git clone https://github.com/OctopusGarage/fluent-frame.git\ncd fluent-frame\npnpm run setup" + modes[mode][0];
+  $("terminal").hidden = !mode;
+  $("command").textContent = modes[mode][0];
+  const folder = $("folder");
+  folder.textContent = mode ? (zh ? "点击「加载已解压的扩展程序」，选择安装器输出的文件夹 " : "Click Load unpacked and select the installer’s folder ") + "~/.fluent-frame/release/extension" : (zh ? folder.dataset.zh : folder.dataset.en);
   resetCopy();
 }
 function render() {

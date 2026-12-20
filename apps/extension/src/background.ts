@@ -22,3 +22,9 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
   registerLocalMessageListener();
   registerQueueContextMenus(chrome as ExtensionChromeApi);
 }
+
+if (typeof chrome !== "undefined" && chrome.runtime?.getManifest?.().key) {
+  chrome.runtime.onInstalled.addListener(({ reason }) => {
+    if (reason === "install") void chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+  });
+}

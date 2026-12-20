@@ -65,6 +65,7 @@ async function configuredRequest(request: HostRequest): Promise<NativeRequest> {
   const selected = await readTranslationPreference();
   if (!selected || request.type === "getPersonalNotes" || request.type === "savePersonalNotes") return request;
   if (selected.engine === "chrome") {
+    if (request.type === "healthCheck" && !selected.enhance) return request;
     if (
       selected.enhance &&
       (request.type === "processVideo" || request.type === "healthCheck" || request.type === "listCachedVideos")

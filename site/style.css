@@ -88,3 +88,9 @@ small{display:block;margin:0}
 }
 @media(max-width:370px){.repo{border:0;padding:0}.switch{gap:3px}.switch button{width:34px;height:34px}header,footer{gap:9px}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
+#install .download{display:inline-block;color:white;margin-top:8px}
+#install ol{padding-left:22px;overflow-wrap:anywhere}
+#install li{padding:4px}
+#install details{border-top:1px solid var(--line);padding:14px 0}
+#install summary{cursor:pointer;font-weight:600}
+#install #modes button{font-size:14px;line-height:1.4}

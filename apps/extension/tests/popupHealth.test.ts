@@ -54,7 +54,7 @@ describe("createPopupHealth", () => {
 
     expect(document.getElementById("native-host")?.textContent).toBe("Needs setup - Native host: not connected");
     expect(document.getElementById("yt-dlp")?.dataset.state).toBe("missing");
-    expect(document.getElementById("agent")?.textContent).toBe("Needs setup - Agent: run pnpm setup");
+    expect(document.getElementById("agent")?.textContent).toBe("Needs setup - Agent: check helper installation");
     expect(setStatus).toHaveBeenCalledWith("Local helper unavailable. Open Setup & diagnostics.");
   });
 

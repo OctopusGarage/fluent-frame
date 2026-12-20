@@ -70,7 +70,7 @@ export function createPopupHealth(deps: PopupHealthDeps) {
         }
         setHealthLine("native-host", "Native host", false, response?.message ?? "not connected");
         setHealthLine("yt-dlp", "yt-dlp", false, "");
-        setHealthLine("agent", "Agent", false, "run pnpm setup");
+        setHealthLine("agent", "Agent", false, "check helper installation");
         deps.setStatus("Local helper unavailable. Open Setup & diagnostics.");
         return;
       }
@@ -105,7 +105,7 @@ export function createPopupHealth(deps: PopupHealthDeps) {
             ) || deps.doc.body?.hasAttribute("data-layered")
             ? "Local setup ready. Online service not tested."
             : "FluentFrame is ready."
-          : "Run pnpm run doctor for local setup fixes.",
+          : "Check the helper and selected provider.",
       );
     } catch {
       readiness(false);

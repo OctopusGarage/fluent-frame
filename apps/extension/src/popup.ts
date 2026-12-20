@@ -171,3 +171,13 @@ void bindProviders(setStatus)
     }
   })
   .catch(() => setStatus("Cannot read translation settings."));
+
+if (chrome.runtime.getManifest?.().key) {
+  const guide = document.createElement("a");
+  guide.href = chrome.runtime.getURL("welcome.html");
+  guide.target = "_blank";
+  guide.textContent = "FluentFrame " + chrome.runtime.getManifest().version + " · Setup / 安装与更新 ↗";
+  guide.style.cssText = "display:block;text-align:center;color:#86e6ca;font-size:12px;padding:6px";
+  document.body.append(guide);
+  document.getElementById("setup-guide")?.replaceChildren(guide.cloneNode(true));
+}

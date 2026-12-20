@@ -19,8 +19,13 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         const option = page.locator("#modes button").nth(index);
         await option.click();
         await expect(option).toHaveAttribute("aria-pressed", "true");
-        const flag = [" --browser-only", " --translation-only", ""][index];
-        expect((await page.locator("#command").innerText()).split("\n").at(-1)).toBe("pnpm run setup" + flag);
+        if (index === 0) {
+          await expect(page.locator("#terminal")).toBeHidden();
+          await expect(page.locator(".download")).toHaveAttribute("href", /latest\/download\/fluent-frame-chrome\.zip$/);
+        } else {
+          await expect(page.locator("#command")).toContainText(index === 1 ? "install.sh" : "install.ps1");
+          await expect(page.locator("#folder")).toContainText("release/extension");
+        }
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }
       await page.locator("#language").click();

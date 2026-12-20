@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-const cwd = resolve("apps/extension/dist");
+const cwd = resolve("dist/release-extension");
 const output = resolve("dist/fluent-frame-chrome.zip");
 for (const name of ["shared", "extension"]) {
   execFileSync("pnpm", ["--filter", "@fluent-frame/" + name, "build"], {
@@ -10,10 +10,16 @@ for (const name of ["shared", "extension"]) {
     env: { ...process.env, FF_BROWSER_DEFAULT: "1" },
   });
 }
+await rm(cwd, { recursive: true, force: true });
+await cp("apps/extension/dist", cwd, { recursive: true });
 const manifest = JSON.parse(await readFile(resolve(cwd, "manifest.json"), "utf8"));
 if (manifest.manifest_version !== 3 || manifest.key || manifest.update_url)
   throw Error("Unexpected development manifest");
-await mkdir("dist", { recursive: true });
+manifest.key = (await readFile("distribution/public-key.txt", "utf8")).trim();
+await writeFile(resolve(cwd, "manifest.json"), JSON.stringify(manifest, null, 2));
+await cp("distribution/welcome.html", resolve(cwd, "welcome.html"));
+await cp("distribution/welcome.js", resolve(cwd, "welcome.js"));
+await cp("LICENSE", resolve(cwd, "LICENSE"));
 await rm(output, { force: true });
 execFileSync(
   "zip",
@@ -23,6 +29,7 @@ execFileSync(
     "-r",
     output,
     "manifest.json",
+    "welcome.html", "welcome.js", "LICENSE",
     "background.js",
     "popup.html",
     "popup.js",

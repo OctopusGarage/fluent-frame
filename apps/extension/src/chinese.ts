@@ -102,7 +102,7 @@ const labels: Record<string, string> = {
   "Generating learning subtitles... ETA after first run": "正在生成学习字幕，首次完成后可预估时间",
   "Translation settings unavailable. Reload the page.": "无法读取翻译设置，请刷新页面。",
   "Subtitle stream out of sync. Start again.": "字幕流不同步，请重新开始。",
-  "Run pnpm run doctor for local setup fixes.": "请运行 pnpm run doctor 检查本机设置。",
+  "Check the helper and selected provider.": "请检查本地助手和所选翻译引擎。",
   "Error: Invalid translation settings": "翻译设置无效，请检查模型配置名称。",
   "Error: Invalid learning profile": "学习模型配置名称无效。",
   "Error: Invalid correction profile": "纠错模型配置名称无效。",
@@ -384,7 +384,7 @@ export function chinese(text: string): string {
       .replace("not connected", "未连接")
       .replace("Agent", "生成工具")
       .replace(" agent", " 工具")
-      .replace("run pnpm setup", "运行 pnpm setup");
+      .replace("check helper installation", "检查助手安装");
   if (text.includes(" · ")) return text.split(" · ").map(chinese).join(" · ");
   if (text.includes(". ")) {
     const prefix = Object.keys(labels).find((label) => label.endsWith(".") && text.startsWith(label + " "));
