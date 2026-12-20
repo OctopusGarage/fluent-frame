@@ -96,3 +96,41 @@ it("shares the title shortcut with the panel and resumes only the bookmarked mai
   sync();
   expect(inline.isConnected).toBe(false);
 });
+
+it("imports mixed YouTube links without losing timestamps or overwriting saved progress", async () => {
+  document.open();
+  document.write(await readFile(resolve(import.meta.dirname, "../src/popup.html"), "utf8"));
+  document.close();
+  const original = location.href;
+  window.history.replaceState(null, "", "#library");
+  try {
+    const prior = { videoId: "aaaaaaaaaaa", title: "Custom", position: 94, savedAt: 1 };
+    const data: Record<string, unknown> = { "savedVideo:aaaaaaaaaaa": prior };
+    const set = vi.fn(async (values) => { Object.assign(data, values); });
+    vi.stubGlobal("chrome", {
+      tabs: { query: async () => [] },
+      storage: { local: { set, get: async () => data }, onChanged: { addListener: vi.fn() } },
+    });
+    await bindSavedVideos(false, vi.fn())();
+    const lines = document.querySelector<HTMLTextAreaElement>("#import-links textarea")!;
+    const submit = document.querySelector<HTMLButtonElement>("#import-links button")!;
+    lines.value = "youtube.com.evil.test/watch?v=bbbbbbbbbbb";
+    submit.click();
+    expect(set).not.toHaveBeenCalled();
+    lines.value = [
+      "https://www.youtube.com/watch?v=aaaaaaaaaaa&t=4s",
+      "youtube.com/watch?v=bbbbbbbbbbb&list=WL&index=10&t=2273s",
+      "youtu.be/bbbbbbbbbbb?t=5",
+      "m.youtube.com/shorts/ccccccccccc?t=1h2m3s",
+    ].join("\n");
+    submit.click();
+    await vi.waitFor(() => expect(document.querySelectorAll("#saved-list a")).toHaveLength(3));
+    expect(data["savedVideo:aaaaaaaaaaa"]).toEqual(prior);
+    expect(data["savedVideo:ccccccccccc"]).toMatchObject({ position: 3723 });
+    const link = document.querySelector<HTMLAnchorElement>('#saved-list a[href*="bbbbbbbbbbb"]')!;
+    expect(link.href).toBe("https://www.youtube.com/watch?v=bbbbbbbbbbb&t=2273s");
+    expect(link.textContent).toContain("37:53");
+  } finally {
+    window.history.replaceState(null, "", original);
+  }
+});

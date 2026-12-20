@@ -195,7 +195,7 @@ describe("createPopupQueue", () => {
     });
     const form = document.getElementById("enqueue-url-form") as HTMLFormElement;
     const input = document.getElementById("enqueue-url") as HTMLInputElement;
-    input.value = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    input.value = "youtube.com/watch?v=dQw4w9WgXcQ&list=WL&index=2";
 
     popupQueue.bindUrlForm();
     form.requestSubmit();

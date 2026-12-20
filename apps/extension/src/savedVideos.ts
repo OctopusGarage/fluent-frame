@@ -1,4 +1,4 @@
-import { extractYoutubeVideoIdFromUrl } from "./youtubeUrl.js";
+import { extractYoutubeVideoIdFromUrl, parseYoutubeLink } from "./youtubeUrl.js";
 import { formatPopupRelativeTime } from "./popupRelativeTime.js";
 
 type SavedVideo = { videoId: string; title: string; savedAt: number; position?: number };
@@ -26,18 +26,18 @@ export function bindSavedVideos(native: boolean, loadHistory: () => void) {
     importer.hidden = false;
     const lines = importer.querySelector("textarea")!;
     importer.querySelector("button")!.onclick = async () => {
-      const ids = [...new Set(lines.value.split(/\s+/).filter(Boolean).map(extractYoutubeVideoIdFromUrl))];
-      if (!ids.length || ids.includes(undefined)) {
+      const links = lines.value.trim().split(/\s+/).map(parseYoutubeLink);
+      if (!links.every((link) => link !== undefined)) {
         notice.textContent = "Paste a YouTube video or Shorts link.";
         return;
       }
       try {
-        const existing = await chrome.storage.local.get(ids.map((id) => prefix + id));
-        const additions = Object.fromEntries(
-          ids
-            .filter((id) => !existing[prefix + id])
-            .map((videoId) => [prefix + videoId, { videoId, title: videoId, savedAt: Date.now() }]),
-        );
+        const additions: Record<string, SavedVideo> = {};
+        const existing = await chrome.storage.local.get(links.map(({ videoId }) => prefix + videoId));
+        for (const link of links) {
+          const key = prefix + link.videoId;
+          if (!existing[key]) additions[key] ??= { ...link, title: link.videoId, savedAt: Date.now() };
+        }
         await chrome.storage.local.set(additions);
         lines.value = "";
         notice.textContent = Object.keys(additions).length ? "Saved to Library." : "Already in Library.";
@@ -110,12 +110,13 @@ export function bindSavedVideos(native: boolean, loadHistory: () => void) {
           }
         };
         row.append(link);
-        if (full) {
-          if (v.position && Number.isFinite(v.position) && v.position > 0) {
-            link.href += "&t=" + Math.floor(v.position) + "s";
+        if (v.position && Number.isFinite(v.position) && v.position > 0) {
+          link.href += "&t=" + Math.floor(v.position) + "s";
+          if (full)
             detail.textContent +=
               " · " + Math.floor(v.position / 60) + ":" + String(Math.floor(v.position % 60)).padStart(2, "0");
-          }
+        }
+        if (full) {
           const rename = document.createElement("button");
           rename.textContent = "Rename";
           rename.onclick = () => {
@@ -192,15 +193,16 @@ export function bindSavedVideos(native: boolean, loadHistory: () => void) {
   }
   byId("save-form").onsubmit = (event) => {
     event.preventDefault();
-    const videoId = extractYoutubeVideoIdFromUrl(url.value.trim());
-    if (!videoId) {
+    const link = parseYoutubeLink(url.value);
+    if (!link) {
       notice.textContent = "Paste a YouTube video or Shorts link.";
       url.setAttribute("aria-invalid", "true");
       url.select();
       return;
     }
+    const { videoId } = link;
     void save({
-      videoId,
+      ...link,
       title: label.value.trim() || (active?.videoId === videoId ? active.title : videoId),
       savedAt: 0,
     });

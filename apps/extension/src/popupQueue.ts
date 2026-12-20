@@ -252,7 +252,7 @@ export function createPopupQueue(deps: PopupQueueDeps) {
         deps.setStatus("Paste a valid YouTube video URL.");
         return;
       }
-      void sendAction({ type: "enqueueVideo", videoId, url: value });
+      void sendAction({ type: "enqueueVideo", videoId, url: "https://www.youtube.com/watch?v=" + videoId });
       input.value = "";
     });
   }
