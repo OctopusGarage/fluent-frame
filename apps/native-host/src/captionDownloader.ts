@@ -3,6 +3,10 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { parseSrt, parseVtt } from "@fluent-frame/shared";
+import { formatCue } from "./agentBatcher.js";
+
+const englishTracks = ["en-US", "en-GB", "en", "en-orig"];
 const CAPTION_DOWNLOAD_TIMEOUT_MS = 120_000;
 
 type CaptionDownloadOptions = {
@@ -13,6 +17,12 @@ function captionDownloadErrorMessage(stderr: string, command: string, code: numb
   if (/HTTP Error 429|Too Many Requests/i.test(stderr)) {
     return "YouTube is rate-limiting subtitle downloads. Try again later.";
   }
+  if (/LOGIN_REQUIRED|sign in to confirm/i.test(stderr)) {
+    return "YouTube requires sign-in. Try the captions in the YouTube player.";
+  }
+  if (/page needs to be reloaded/i.test(stderr)) {
+    return "YouTube rejected the request. Check for a yt-dlp update and retry.";
+  }
   return stderr.trim() || `${command} exited with ${code}`;
 }
 
@@ -20,7 +30,7 @@ function run(command: string, args: string[], cwd: string, options: CaptionDownl
   return new Promise((resolve, reject) => {
     let settled = false;
     const timeoutMs = options.timeoutMs ?? CAPTION_DOWNLOAD_TIMEOUT_MS;
-    const child = spawn(command, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(command, args, { cwd, stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
     const timeout = setTimeout(() => {
       if (settled) {
@@ -56,31 +66,24 @@ function run(command: string, args: string[], cwd: string, options: CaptionDownl
   });
 }
 
-function onlyFile(files: string[]): string {
-  const [file] = files;
-  if (file === undefined) {
-    throw new Error("Expected one SRT caption file");
+async function readCaptionTrack(dir: string, language: string): Promise<string> {
+  const files = await readdir(dir);
+  const tracks = language === "en" ? englishTracks : [language];
+  for (const tag of tracks) {
+    for (const format of ["srt", "vtt"]) {
+      const matches = files.filter(file => file.endsWith(`.${tag}.${format}`));
+      if (matches.length > 1) throw new Error(`Multiple caption files for ${tag}`);
+      const file = matches[0];
+      if (!file) continue;
+      const content = await readFile(join(dir, file), "utf8");
+      if (format === "srt" && parseSrt(content).length) return content;
+      if (format === "vtt") {
+        const cues = parseVtt(content);
+        if (cues.length) return cues.map(formatCue).join("\n\n");
+      }
+    }
   }
-  return file;
-}
-
-async function findSrtPath(dir: string, captionLanguage: string): Promise<string> {
-  const srtFiles = (await readdir(dir)).filter((file) => file.endsWith(".srt"));
-  if (srtFiles.length === 0) {
-    throw new Error("yt-dlp did not produce an SRT caption file");
-  }
-
-  const languageMatches = srtFiles.filter((file) => file.includes(`.${captionLanguage}`));
-  if (languageMatches.length === 1) {
-    return join(dir, onlyFile(languageMatches));
-  }
-  if (languageMatches.length > 1) {
-    throw new Error(`yt-dlp produced multiple SRT caption files for ${captionLanguage}`);
-  }
-  if (srtFiles.length === 1) {
-    return join(dir, onlyFile(srtFiles));
-  }
-  throw new Error("yt-dlp produced multiple SRT caption files and none matched the requested language");
+  throw new Error("No matching SRT or VTT captions found");
 }
 
 export async function downloadCaptions(
@@ -97,10 +100,13 @@ export async function downloadCaptions(
         "--write-auto-sub",
         "--write-sub",
         "--sub-lang",
-        captionLanguage,
+        captionLanguage === "en" ? englishTracks.join(",") : captionLanguage,
         "--sub-format",
-        "srt",
+        "srt/vtt",
         "--skip-download",
+        // Subtitle tracks can be available even when no video format is playable.
+        "--ignore-no-formats-error",
+        "--no-playlist",
         "--output",
         "%(id)s.%(ext)s",
         `https://www.youtube.com/watch?v=${videoId}`,
@@ -108,8 +114,7 @@ export async function downloadCaptions(
       dir,
       options,
     );
-    const srtPath = await findSrtPath(dir, captionLanguage);
-    return await readFile(srtPath, "utf8");
+    return await readCaptionTrack(dir, captionLanguage);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

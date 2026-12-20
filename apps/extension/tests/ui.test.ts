@@ -8,7 +8,7 @@ const result: LearningSubtitleResult = {
   workflowVersion: "test",
   generatedAt: "2026-07-18T00:00:00.000Z",
   subtitles: [{ id: 1, startMs: 0, endMs: 1000, english: "Nice pass.", chinese: "传得漂亮。", phraseIds: ["p1"] }],
-  phrases: [{ id: "p1", cueId: 1, phrase: "nice pass", meaningZh: "传得漂亮", explanationEn: "A good pass.", difficulty: "basic" }],
+  phrases: [{ id: "p1", cueId: 1, phrase: "nice pass", meaningZh: "传得漂亮", explanationEn: "A good pass.", difficulty: "useful" }],
 };
 
 const usageNoteResult: LearningSubtitleResult = {
@@ -42,10 +42,10 @@ const rollingResult: LearningSubtitleResult = {
     { id: 4, startMs: 18000, endMs: 18800, english: "Spain resets.", chinese: "西班牙重新组织。", phraseIds: ["p4"] },
   ],
   phrases: [
-    { id: "p1", cueId: 1, phrase: "look at this", meaningZh: "看看这个", explanationEn: "Used to draw attention.", difficulty: "basic" },
+    { id: "p1", cueId: 1, phrase: "look at this", meaningZh: "看看这个", explanationEn: "Used to draw attention.", difficulty: "useful" },
     { id: "p2", cueId: 2, phrase: "lovely ball", meaningZh: "漂亮传球", explanationEn: "A well-placed pass.", difficulty: "useful" },
-    { id: "p3", cueId: 3, phrase: "keeps moving", meaningZh: "继续移动", explanationEn: "Continues without stopping.", difficulty: "basic" },
-    { id: "p4", cueId: 4, phrase: "resets", meaningZh: "重新组织", explanationEn: "Starts the attack again.", difficulty: "basic" },
+    { id: "p3", cueId: 3, phrase: "keeps moving", meaningZh: "继续移动", explanationEn: "Continues without stopping.", difficulty: "useful" },
+    { id: "p4", cueId: 4, phrase: "resets", meaningZh: "重新组织", explanationEn: "Starts the attack again.", difficulty: "useful" },
   ],
 };
 
@@ -95,7 +95,7 @@ const overlappingResult: LearningSubtitleResult = {
   ],
   phrases: [
     { id: "p1", cueId: 1, phrase: "all-action affair", meaningZh: "激烈比赛", explanationEn: "A match with lots of action.", difficulty: "useful" },
-    { id: "p2", cueId: 2, phrase: "may the best team win", meaningZh: "愿强者胜", explanationEn: "A polite contest phrase.", difficulty: "basic" },
+    { id: "p2", cueId: 2, phrase: "may the best team win", meaningZh: "愿强者胜", explanationEn: "A polite contest phrase.", difficulty: "useful" },
     { id: "p3", cueId: 3, phrase: "be it Spain or France", meaningZh: "无论西班牙还是法国", explanationEn: "Means either option is possible.", difficulty: "useful" },
     { id: "p4", cueId: 4, phrase: "right behind them", meaningZh: "全力支持他们", explanationEn: "Strongly supporting a team.", difficulty: "useful" },
     { id: "p5", cueId: 5, phrase: "every touch matters", meaningZh: "每次触球都关键", explanationEn: "Small actions are important.", difficulty: "advanced" },
@@ -114,7 +114,7 @@ const sparsePhraseResult: LearningSubtitleResult = {
     { id: 7, startMs: 6000, endMs: 7000, english: "Third useful phrase.", chinese: "第三个有用短语。", phraseIds: ["p4"] },
   ],
   phrases: [
-    { id: "p1", cueId: 1, phrase: "opening line", meaningZh: "开场白", explanationEn: "The first sentence.", difficulty: "basic" },
+    { id: "p1", cueId: 1, phrase: "opening line", meaningZh: "开场白", explanationEn: "The first sentence.", difficulty: "useful" },
     { id: "p2", cueId: 5, phrase: "useful phrase", meaningZh: "有用短语", explanationEn: "A phrase worth learning.", difficulty: "useful" },
     { id: "p3", cueId: 6, phrase: "second useful phrase", meaningZh: "第二个有用短语", explanationEn: "Another phrase to study.", difficulty: "useful" },
     { id: "p4", cueId: 7, phrase: "third useful phrase", meaningZh: "第三个有用短语", explanationEn: "A later phrase to study.", difficulty: "advanced" },
@@ -185,7 +185,7 @@ describe("createCoachUi", () => {
     expect(currentCards[2]?.textContent).toContain("be it Spain or France");
     expect(currentCards[2]?.textContent).toContain("无论西班牙还是法国");
     expect(currentCards[2]?.textContent).toContain("Means either option is possible.");
-    expect(document.body.textContent).toContain("History");
+    expect(document.body.textContent).toContain("Phrases");
 
     const historyCards = Array.from(document.querySelectorAll<HTMLElement>("#ff-phrase-list .ff-phrase-item"));
     expect(historyCards).toHaveLength(5);
@@ -621,6 +621,49 @@ describe("createCoachUi", () => {
     expect(document.getElementById("ff-root")?.dataset.layout).toBe("drawer");
   });
 
+  it("keeps the in-video phrases available in the study drawer, even while paused", () => {
+    localStorage.setItem("fluentFrame.uiState.v1", JSON.stringify({ layout: "drawer", nowPaneHidden: false }));
+    const player = document.createElement("div");
+    const video = document.createElement("video");
+    player.className = "html5-video-player paused-mode";
+    player.append(video);
+    document.body.append(player);
+    const ui = createCoachUi(document);
+    ui.mount(document.body);
+    ui.setResult(overlappingResult);
+    ui.placeSubtitleOverlay(video);
+    const pane = document.getElementById("ff-video-now")!;
+    const toggle = document.getElementById("ff-toggle-now")!;
+    expect(pane.parentElement).toBe(player);
+    expect(pane.hidden).toBe(false);
+    expect(pane.textContent).toContain("激烈比赛");
+    toggle.click();
+    ui.placeSubtitleOverlay(video);
+    ui.togglePanel();
+    ui.togglePanel();
+    expect(pane.hidden).toBe(true);
+    toggle.click();
+    expect(pane.hidden).toBe(false);
+    expect(pane.parentElement).toBe(player);
+  });
+
+  it("places phrases independently of a dragged subtitle after restoring the layout", () => {
+    localStorage.setItem("fluentFrame.uiState.v1", JSON.stringify({
+      layout: "drawer", subtitleDragged: true, overlayPosition: { top: "44px" },
+    }));
+    const player = document.createElement("div");
+    player.className = "html5-video-player";
+    const video = document.createElement("video");
+    player.append(video);
+    document.body.append(player);
+    const ui = createCoachUi(document);
+    ui.mount(document.body);
+    ui.setResult(result);
+    ui.placeSubtitleOverlay(video);
+    expect(player.querySelector("#ff-video-now")?.textContent).toContain("nice pass");
+    expect(document.getElementById("ff-overlay")?.style.top).toBe("44px");
+  });
+
   it("drags the in-video Now panel without being reset by automatic placement", () => {
     const ui = createCoachUi(document);
     const player = document.createElement("div");
@@ -655,6 +698,54 @@ describe("createCoachUi", () => {
     expect(videoNow?.style.right).toBe("auto");
     expect(videoNow?.style.bottom).toBe("auto");
     expect(document.getElementById("ff-root")?.dataset.videoNowDragged).toBe("true");
+  });
+
+  it("fits saved and dragged phrase positions inside an offset, resizable player", () => {
+    localStorage.setItem("fluentFrame.uiState.v1", JSON.stringify({
+      layout: "drawer", videoNowDragged: true, videoNowPosition: { left: "8px", top: "547px" },
+    }));
+    let resize!: () => void;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resize = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const ui = createCoachUi(document);
+      ui.mount(document.body);
+      const player = document.createElement("div");
+      player.className = "html5-video-player";
+      const video = document.createElement("video");
+      player.append(video);
+      document.body.append(player);
+      let height = 480;
+      Object.defineProperties(player, { clientWidth: { value: 850 }, clientHeight: { get: () => height } });
+      const pane = document.getElementById("ff-video-now")!;
+      Object.defineProperties(pane, {
+        offsetWidth: { value: 320 }, offsetHeight: { value: 180 },
+        offsetLeft: { get: () => parseInt(pane.style.left) },
+        offsetTop: { get: () => parseInt(pane.style.top) },
+      });
+      ui.setResult(overlappingResult);
+      ui.placeSubtitleOverlay(video);
+      resize();
+      expect(pane.style.top).toBe("292px");
+      height = 360;
+      resize();
+      expect(pane.style.top).toBe("172px");
+      vi.spyOn(player, "getBoundingClientRect").mockReturnValue(new DOMRect(70, 100, 850, height));
+      vi.spyOn(pane, "getBoundingClientRect").mockReturnValue(new DOMRect(78, 272, 320, 180));
+      pane.dispatchEvent(new MouseEvent("mousedown", { clientX: 100, clientY: 300 }));
+      document.dispatchEvent(new MouseEvent("mousemove", { clientX: 130, clientY: 280 }));
+      expect(pane.style.left).toBe("38px");
+      expect(pane.style.top).toBe("152px");
+      document.dispatchEvent(new MouseEvent("mousemove", { clientX: 1200, clientY: 900 }));
+      document.dispatchEvent(new MouseEvent("mouseup"));
+      expect(pane.style.left).toBe("522px");
+      expect(pane.style.top).toBe("172px");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("drags the panel to a custom browser position", () => {
@@ -1314,7 +1405,7 @@ describe("createCoachUi", () => {
           phrase: "<strong>owned</strong>",
           meaningZh: "<img src=x>",
           explanationEn: "<script>alert(1)</script>",
-          difficulty: "basic",
+          difficulty: "useful",
         },
       ],
     });
@@ -1328,4 +1419,180 @@ describe("createCoachUi", () => {
     expect(document.body.querySelector("#ff-phrase-list strong")).toBeNull();
     expect(document.body.querySelector("#ff-phrase-list img")).toBeNull();
   });
+});
+
+it("bounds initial history and retains known phrases while streaming a long lesson",()=>{
+ document.body.replaceChildren();
+ const ui=createCoachUi(document);
+ ui.mount(document.body);
+ const phrases=Array.from({length:2935},(_,i)=>({...result.phrases[0]!,phrase:"lesson "+i,id:"lesson-"+i}));
+ ui.setResult({...result,phrases});
+ const list=document.getElementById("ff-phrase-list")!;
+ const first=list.firstElementChild;
+ expect(list.querySelectorAll(".ff-phrase-item")).toHaveLength(40);
+ list.querySelector<HTMLButtonElement>('[data-action="known"]')!.click();
+ ui.setResult({...result,phrases:[...phrases,{...phrases[0]!,phrase:"another phrase",id:"new"}]});
+ expect(list.firstElementChild).toBe(first);
+ list.querySelector<HTMLButtonElement>(":scope > button")!.click();
+ expect(list.querySelectorAll(".ff-phrase-item")).toHaveLength(80);
+ expect(list.querySelector('[data-action="known"]')?.getAttribute("aria-pressed")).toBe("true");
+});
+
+it("hides cached sound labels from the player and history without removing short commentary", () => {
+  document.body.replaceChildren();
+  const ui = createCoachUi(document);
+  ui.mount(document.body);
+  const pairs = [["Yes!", "太好了"], ["liftoff", "精彩开场"], ["music", "音乐"], ["pé direito", "右脚"],
+    ["Gol!", "球进了"], ["[Applause]", "掌声"], ["music to my ears", "好消息"]] as const;
+  const phrases = pairs.map(([phrase, meaningZh], i) => ({ ...result.phrases[0]!, phrase, meaningZh, id: "p"+i }));
+  ui.setResult({ ...result, phrases, subtitles: [{ ...result.subtitles[0]!, phraseIds: phrases.map(p => p.id) }] });
+  for (const id of ["ff-video-now", "ff-current-phrase", "ff-phrase-list"]) {
+    const text = document.getElementById(id)!.textContent;
+    expect(text).not.toMatch(/音乐|掌声/);
+    for (const word of ["Yes!", "liftoff", "pé direito", "Gol!", "music to my ears"]) expect(text).toContain(word);
+  }
+  expect(phrases).toHaveLength(7);
+});
+
+it("refreshes a study example when its continuation arrives and keeps the original caption intact", () => {
+  document.body.replaceChildren();
+  const ui = createCoachUi(document);
+  ui.mount(document.body);
+  const first = {...result.subtitles[0]!, english:"They know", chinese:"他们知道"};
+  const phrases = [{...result.phrases[0]!, phrase:"know the drill", meaningZh:"熟悉流程"}];
+  ui.setResult({...result, subtitles:[first], phrases});
+  ui.setResult({...result, subtitles:[first, {...first, id:2, startMs:1000, endMs:2000, phraseIds:[], english:"the drill.", chinese:"该怎么做。"}], phrases});
+  expect(document.getElementById("ff-phrase-list")!.textContent).toContain("They know the drill.");
+  expect(first.english).toBe("They know");
+});
+
+it("filters cached cards locally, remembers preferences and leaves captions intact", async () => {
+  const data: Record<string,unknown> = {};
+  const set = vi.fn(async (values:object) => { Object.assign(data,values); });
+  vi.stubGlobal("chrome",{ storage:{local:{get:async()=>({...data}),set}} });
+  const lesson = {...overlappingResult, phrases:overlappingResult.phrases.map((p,i) =>
+    i === 1 ? {...p, difficulty:"basic" as const} : p)};
+  function mount() {
+    document.body.replaceChildren();
+    const ui = createCoachUi(document);
+    ui.mount(document.body);
+    ui.setResult(lesson);
+    return document.querySelector<HTMLSelectElement>("#ff-level")!;
+  }
+  try {
+    const level = mount();
+    const count = () => document.querySelectorAll("#ff-phrase-list article").length;
+    const caption = document.querySelector("#ff-english")!.textContent;
+    expect(level.value).toBe("useful");
+    expect(count()).toBe(4);
+    for(const [value,n] of [["basic",5],["advanced",1]] as const) {
+      level.value=value;
+      level.dispatchEvent(new Event("change"));
+      expect(count()).toBe(n);
+      expect(document.querySelector("#ff-english")!.textContent).toBe(caption);
+      expect(document.querySelectorAll("#ff-video-now .ff-video-now-item")).toHaveLength(n);
+    }
+    document.querySelector<HTMLInputElement>("#ff-hide-known")!.click();
+    document.querySelector<HTMLButtonElement>("#ff-phrase-list [data-action=known]")!.click();
+    expect(count()).toBe(0);
+    const restored = mount();
+    await vi.waitFor(()=>expect(restored.value).toBe("advanced"));
+    expect(count()).toBe(0);
+    document.querySelector<HTMLInputElement>("#ff-hide-known")!.click();
+    expect(count()).toBe(1);
+    expect(lesson.phrases).toHaveLength(5);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("shows one US pronunciation per study card and keeps repeated playback positions", () => {
+  document.body.replaceChildren();
+  const onJumpToMs = vi.fn();
+  const ui = createCoachUi(document, { onJumpToMs });
+  ui.mount(document.body);
+  const phrases = ["clinical finishing", "Clinical finishing", "clinical finishing", "lead", "music to my ears"].map(
+    (phrase, i) => ({
+      ...result.phrases[0]!, id: "card" + i, cueId: i + 1, phrase,
+      meaningZh: i === 2 ? "另一种含义" : "精准射门",
+      difficulty: i === 0 ? "basic" as const : "useful" as const,
+    }),
+  );
+  const subtitles = phrases.map((p, i) => ({
+    ...result.subtitles[0]!, id: i + 1, english: p.phrase, phraseIds: [p.id],
+    startMs: 2000 * i, endMs: 2000 * i + 1000,
+  }));
+  ui.setResult({ ...result, subtitles, phrases });
+  const list = document.getElementById("ff-phrase-list")!;
+  expect(list.querySelectorAll("article")).toHaveLength(4);
+  expect(list.querySelectorAll(".ff-pronunciation")).toHaveLength(2);
+  expect(list.querySelector(".ff-pronunciation")?.textContent).toBe("US · clinical /ˈklɪnɪkəl/");
+  expect(document.querySelector("#ff-current-phrase .ff-pronunciation")).toBeTruthy();
+  expect(document.querySelector("#ff-video-now .ff-pronunciation")).toBeNull();
+  expect(document.querySelector("#ff-english")!.textContent).toBe("clinical finishing");
+  list.querySelectorAll<HTMLButtonElement>("details button")[1]!.click();
+  expect(onJumpToMs).toHaveBeenCalledWith(2000);
+  ui.sync(2100);
+  expect(list.querySelector("article")!.dataset.active).toBe("true");
+  expect(phrases[0]!.difficulty).toBe("basic");
+});
+
+it("keeps a model reading outside the offline list when saving and restoring a note", async () => {
+  document.body.replaceChildren();
+  const save = vi.fn(async (_notes: unknown[]) => {});
+  const ui = createCoachUi(document, { notesStore: { load: async () => [], save } });
+  ui.mount(document.body);
+  const pronunciation = { word: "lead", ipa: "lɛd" };
+  ui.setResult({ ...result, phrases: [{ ...result.phrases[0]!, phrase: "lead poisoning", pronunciation }] });
+  expect(document.querySelector("#ff-current-phrase .ff-pronunciation")?.textContent).toBe("US · lead /lɛd/");
+  document.querySelector<HTMLButtonElement>('[data-action="note"]')!.click();
+  await vi.waitFor(() => expect(save).toHaveBeenCalled());
+  expect(parsePersonalNotes(save.mock.calls[0]![0])[0]?.pronunciation).toEqual(pronunciation);
+  expect(document.querySelector("#ff-notes-list .ff-pronunciation")?.textContent).toBe("US · lead /lɛd/");
+});
+
+it("fills legacy cards on demand, remembers the setting and ignores lookups from a previous video", async () => {
+  const data: Record<string,unknown> = {};
+  let finish!: (v: string[]) => void;
+  const sendMessage = vi.fn()
+    .mockImplementationOnce(() => new Promise<string[]>(resolve => { finish = resolve; }))
+    .mockResolvedValue(["jɑt"]);
+  vi.stubGlobal("chrome", { runtime: { sendMessage }, storage: { local: {
+    get: async () => ({ ...data }), set: async (v: object) => Object.assign(data,v),
+  } } });
+  try {
+    document.body.replaceChildren();
+    const ui = createCoachUi(document);
+    ui.mount(document.body);
+    const lesson = { ...result, phrases: [{ ...result.phrases[0]!, phrase: "a yacht" }] };
+    ui.setResult(lesson);
+    expect(sendMessage).not.toHaveBeenCalled();
+    document.querySelector<HTMLInputElement>("#ff-fill-ipa")!.click();
+    expect(sendMessage).toHaveBeenCalledWith({ type:"lookupPronunciations", words:["yacht"] });
+    ui.setResult({ ...lesson, videoId: "Tw1fCcNaKhc" });
+    await vi.waitFor(() => expect(document.querySelector("#ff-phrase-list .ff-pronunciation")?.textContent).toContain("/jɑt/"));
+    finish(["stale"]);
+    await Promise.resolve();
+    expect(document.querySelector("#ff-current-phrase .ff-pronunciation")?.textContent).toContain("/jɑt/");
+    expect(data.learningFilters).toMatchObject({ fillIpa:true });
+    document.querySelector<HTMLInputElement>("#ff-fill-ipa")!.click();
+    expect(document.querySelector("#ff-phrase-list .ff-pronunciation")).toBeNull();
+    expect(lesson.phrases[0]).not.toHaveProperty("pronunciation");
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("retains keyboard focus after a dictionary check with no visible change", async () => {
+  let finish!: (values: string[]) => void;
+  vi.stubGlobal("chrome", { runtime: { sendMessage: () =>
+    new Promise<string[]>(resolve => { finish = resolve; }) } });
+  try {
+    document.body.replaceChildren();
+    const ui = createCoachUi(document);
+    ui.mount(document.body);
+    const phrase = { ...result.phrases[0]!, phrase: "yacht", pronunciation: { word: "yacht", ipa: "jɑt" } };
+    ui.setResult({ ...result, phrases: [phrase] });
+    const replay = document.querySelector<HTMLButtonElement>("#ff-phrase-list [data-action=jump]")!;
+    replay.focus();
+    finish(["jɑt"]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(replay);
+  } finally { vi.unstubAllGlobals(); }
 });

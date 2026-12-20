@@ -1,4 +1,4 @@
-import type { AgentOutput } from "@fluent-frame/shared";
+import type { AgentOutput, RawSubtitleCue } from "@fluent-frame/shared";
 
 export type { AgentOutput };
 
@@ -9,6 +9,8 @@ export type AgentBatchProgress = {
 };
 
 export type AgentRunnerOptions = {
+  contextFor?: (targets: RawSubtitleCue[]) => string;
+  onPreview?: (progress: AgentBatchProgress) => Promise<void> | void;
   onBatch?: (progress: AgentBatchProgress) => Promise<void> | void;
   resumeFrom?: AgentBatchProgress;
 };

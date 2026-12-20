@@ -1,6 +1,6 @@
 import { NATIVE_HOST_NAME } from "../packages/shared/dist/index.js";
 import { chromium, type BrowserContext } from "@playwright/test";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 
@@ -11,7 +11,7 @@ export async function launchExtensionContext(
   const resolvedUserDataDir = userDataDir || (await mkdtemp(join(tmpdir(), "ff-playwright-")));
   const context = await chromium.launchPersistentContext(resolvedUserDataDir, {
     channel: process.env.PLAYWRIGHT_CHROME_CHANNEL ?? "chromium",
-    headless: false,
+    headless: true,
     ignoreDefaultArgs: ["--disable-extensions"],
     args: [
       "--no-first-run",
@@ -36,12 +36,7 @@ export async function extensionIdFromContext(context: BrowserContext): Promise<s
 }
 
 export function nativeHostManifestDirs(extraManifestDirs: string[] = []): string[] {
-  return [
-    join(homedir(), "Library", "Application Support", "Google", "Chrome", "NativeMessagingHosts"),
-    join(homedir(), "Library", "Application Support", "Google", "ChromeForTesting", "NativeMessagingHosts"),
-    join(homedir(), "Library", "Application Support", "Chromium", "NativeMessagingHosts"),
-    ...extraManifestDirs,
-  ];
+  return extraManifestDirs;
 }
 
 export async function writeNativeHostManifests(

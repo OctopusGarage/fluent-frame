@@ -1,7 +1,9 @@
+import { readTranslationPreference } from "./translationPreference.js";
 import {
   NATIVE_HOST_NAME,
   parseHostResponse,
   type HostRequest,
+  type NativeRequest,
   type HostResponse,
 } from "@fluent-frame/shared";
 import { createRequestId } from "./requestId.js";
@@ -26,12 +28,12 @@ export type RuntimePort = {
 export type NativeClientRuntime = {
   lastError: chrome.runtime.LastError | undefined;
   connectNative?(hostName: string): RuntimePort;
-  sendNativeMessage(hostName: string, request: HostRequest, callback: (response: unknown) => void): void;
+  sendNativeMessage(hostName: string, request: NativeRequest, callback: (response: unknown) => void): void;
 };
 
 export type NativeStreamSink = {
   onMessage(response: HostResponse): void;
-  onDisconnectBeforeTerminal(requestId: string): void;
+  onDisconnectBeforeTerminal(requestId: string, reason?: string): void;
 };
 
 export function normalizeExtensionError(error: unknown): ExtensionError {
@@ -58,9 +60,58 @@ export function normalizeNativeResponse(expectedId: string, response: unknown): 
   }
 }
 
-export function sendNativeRequest(runtime: NativeClientRuntime, request: HostRequest): Promise<HostResponse> {
+async function configuredRequest(request: HostRequest): Promise<NativeRequest> {
+  if (request.type === "listPlaylist") return request;
+  const selected = await readTranslationPreference();
+  if (!selected || request.type === "getPersonalNotes" || request.type === "savePersonalNotes") return request;
+  if (selected.engine === "chrome") {
+    if (request.type === "healthCheck" && !selected.enhance) return request;
+    if (
+      selected.enhance &&
+      (request.type === "processVideo" || request.type === "healthCheck" || request.type === "listCachedVideos")
+    )
+      return selected.refinementProfile
+        ? {
+            id: request.id,
+            type: "translateV2",
+            request,
+            translation: {
+              engine: "api",
+              mode: "refine",
+              target: "zh-Hans",
+              enhance: true,
+              profile: selected.refinementProfile,
+              ...(selected.learningProfile ? { learningProfile: selected.learningProfile } : {}),
+            },
+          }
+        : selected.learningProfile
+          ? {
+              id: request.id,
+              type: "translateV1",
+              request,
+              translation: {
+                engine: "api",
+                mode: "learn",
+                target: "zh-Hans",
+                enhance: false,
+                profile: selected.learningProfile,
+              },
+            }
+          : request;
+    throw Error("Chrome live translation is available only in a YouTube tab.");
+  }
+  return {
+    id: request.id,
+    type: selected.learningProfile || (selected.enhance && selected.mode === "refine") ? "translateV2" : "translateV1",
+    request,
+    translation: selected,
+  };
+}
+
+export async function sendNativeRequest(runtime: NativeClientRuntime, request: HostRequest): Promise<HostResponse> {
+  const wire = typeof chrome !== "undefined" && chrome.storage?.local ? await configuredRequest(request) : request;
   return new Promise((resolve) => {
-    runtime.sendNativeMessage(NATIVE_HOST_NAME, request, (response) => {
+    runtime.sendNativeMessage(NATIVE_HOST_NAME, wire, (response) => {
       const error = runtime.lastError;
       if (error) {
         resolve(createErrorResponse(request.id, "NATIVE_HOST_UNAVAILABLE", error.message ?? "Native host unavailable"));
@@ -75,7 +126,41 @@ export function streamNativeRequest(
   runtime: NativeClientRuntime,
   request: HostRequest,
   sink: NativeStreamSink,
-): { disconnect(): void } {
+  positionMs?: number,
+  captionUpdates = false,
+): { disconnect(): void; seek?(positionMs: number): void } {
+  if (typeof chrome === "undefined" || !chrome.storage?.local)
+    return openStream(runtime, request, sink, positionMs, captionUpdates);
+  let cancelled = false;
+  let stream: { disconnect(): void; seek?(positionMs: number): void } | undefined;
+  void configuredRequest(request).then(
+    (configured) => {
+      if (!cancelled) stream = openStream(runtime, configured, sink, positionMs, captionUpdates);
+    },
+    (error) => {
+      if (!cancelled)
+        sink.onMessage(createErrorResponse(request.id, "TRANSLATION_SETTINGS", normalizeExtensionError(error).message));
+    },
+  );
+  return {
+    seek(ms) {
+      positionMs = ms;
+      stream?.seek?.(ms);
+    },
+    disconnect() {
+      cancelled = true;
+      stream?.disconnect();
+    },
+  };
+}
+
+function openStream(
+  runtime: NativeClientRuntime,
+  request: NativeRequest,
+  sink: NativeStreamSink,
+  positionMs?: number,
+  captionUpdates = false,
+) {
   if (!runtime.connectNative) {
     sink.onMessage(createErrorResponse(request.id, "NATIVE_HOST_UNAVAILABLE", "Native host streaming is unavailable"));
     return { disconnect() {} };
@@ -84,16 +169,36 @@ export function streamNativeRequest(
   try {
     nativePort = runtime.connectNative(NATIVE_HOST_NAME);
   } catch (error) {
-    sink.onMessage(createErrorResponse(
-      request.id,
-      "NATIVE_HOST_UNAVAILABLE",
-      error instanceof Error ? error.message : "Native host unavailable",
-    ));
+    sink.onMessage(
+      createErrorResponse(
+        request.id,
+        "NATIVE_HOST_UNAVAILABLE",
+        error instanceof Error ? error.message : "Native host unavailable",
+      ),
+    );
     return { disconnect() {} };
   }
   let terminalResponseReceived = false;
   let closedByClient = false;
+  let chunks = "";
   nativePort.onMessage.addListener((nativeMessage: unknown) => {
+    const frame = nativeMessage as { type?: string; data?: string; last?: boolean };
+    if (frame?.type === "captionChunk" && typeof frame.data === "string") {
+      chunks += frame.data;
+      if (chunks.length > 32 * 1024 * 1024) {
+        terminalResponseReceived = true;
+        sink.onMessage(createErrorResponse(request.id, "INVALID_NATIVE_RESPONSE", "Subtitle result too large"));
+        nativePort.disconnect();
+        return;
+      }
+      if (!frame.last) return;
+      try {
+        nativeMessage = JSON.parse(chunks);
+      } catch {
+        nativeMessage = null;
+      }
+      chunks = "";
+    }
     const response = normalizeNativeResponse(request.id, nativeMessage);
     if (response.type === "result" || response.type === "error") {
       terminalResponseReceived = true;
@@ -101,23 +206,48 @@ export function streamNativeRequest(
     sink.onMessage(response);
   });
   nativePort.onDisconnect.addListener(() => {
+    // Chrome reports an exit even after the one-shot host has delivered its final frame.
+    // Read lastError inside this callback before checking whether the exit was expected.
+    const reason = runtime.lastError?.message;
     if (!closedByClient && !terminalResponseReceived) {
-      sink.onDisconnectBeforeTerminal(request.id);
+      sink.onDisconnectBeforeTerminal(request.id, reason);
     }
   });
   try {
-    nativePort.postMessage(request);
+    nativePort.postMessage(
+      positionMs === undefined
+        ? request
+        : { ...request, positionMs, ...(captionUpdates ? { captionUpdates: true } : {}) },
+    );
   } catch (error) {
     terminalResponseReceived = true;
-    sink.onMessage(createErrorResponse(
-      request.id,
-      "NATIVE_HOST_UNAVAILABLE",
-      error instanceof Error ? error.message : "Native host unavailable",
-    ));
+    sink.onMessage(
+      createErrorResponse(
+        request.id,
+        "NATIVE_HOST_UNAVAILABLE",
+        error instanceof Error ? error.message : "Native host unavailable",
+      ),
+    );
     nativePort.disconnect();
   }
   return {
+    seek(ms: number) {
+      if (!terminalResponseReceived && !closedByClient) {
+        try {
+          nativePort.postMessage({ type: "seek", positionMs: ms });
+        } catch {
+          /* disconnected */
+        }
+      }
+    },
     disconnect() {
+      if (!terminalResponseReceived && positionMs !== undefined) {
+        try {
+          nativePort.postMessage({ type: "cancel" });
+        } catch {
+          /* disconnected */
+        }
+      }
       closedByClient = true;
       nativePort.disconnect();
     },

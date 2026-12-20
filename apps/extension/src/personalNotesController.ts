@@ -10,6 +10,7 @@ export type PersonalNotesController = {
   load(): void;
   add(input: { videoId: string; cue: SubtitleCue; phrase?: PhraseExplanation }): Promise<void>;
   remove(id: string): Promise<void>;
+  restore?(note:PersonalNote): Promise<void>;
 };
 
 export type PersonalNotesControllerDeps = {
@@ -106,6 +107,7 @@ export function createPersonalNotesController(deps: PersonalNotesControllerDeps)
           phrase: phrase?.phrase ?? normalizeText(cue.english),
           meaningZh: phrase?.meaningZh ?? normalizeText(cue.chinese || "Translation pending"),
           explanationEn: phrase?.explanationEn ?? "Subtitle sentence",
+          ...(phrase?.pronunciation ? { pronunciation: phrase.pronunciation } : {}),
           ...(phrase?.usageNotes ? { usageNotes: phrase.usageNotes } : {}),
           savedAt: new Date().toISOString(),
         };
@@ -130,6 +132,23 @@ export function createPersonalNotesController(deps: PersonalNotesControllerDeps)
           render();
           const message = error instanceof Error ? error.message : "Local helper failed";
           deps.setError(`Note not saved: ${message}`);
+        }
+      });
+    },
+    restore(note) {
+      return serializeMutation(async () => {
+        try {
+          await withNotesLock(async () => {
+            const latest = await store.load();
+            const next = latest.some(item => item.id === note.id) ? latest : [note, ...latest];
+            if (next !== latest) await store.save(next);
+            mutationVersion++;
+            personalNotes = next;
+            render();
+            deps.setStatus("Added to personal notes");
+          });
+        } catch {
+          deps.setError("Could not save changes.");
         }
       });
     },

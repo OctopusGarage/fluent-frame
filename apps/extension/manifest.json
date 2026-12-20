@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "FluentFrame",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Turn YouTube captions into local bilingual subtitles and English learning notes.",
-  "permissions": ["nativeMessaging", "activeTab", "scripting", "contextMenus"],
+  "permissions": ["storage", "nativeMessaging", "activeTab", "contextMenus"],
   "host_permissions": ["https://www.youtube.com/*"],
   "background": {
     "service_worker": "background.js",
@@ -18,7 +18,7 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["content.js"],
+      "js": ["content.js", "language.js"],
       "css": ["styles.css"]
     }
   ],

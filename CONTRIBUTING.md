@@ -76,3 +76,17 @@ refactor:
 Dependency updates and bot-managed PRs target `dev`; `main` is promoted
 manually. See [docs/pr-automation.md](docs/pr-automation.md) for the automatic
 merge gates and the tmux-claude-bot review policy.
+
+## Website
+
+The bilingual landing page lives in `site/`. Open `site/index.html` directly to preview it. Run `pnpm exec playwright test e2e/site.spec.ts` to check navigation, example cards, languages and setup commands across five viewport sizes. Keep the commands in both READMEs aligned with the installer.
+
+For a release, publish the matching main branch first so the website's install instructions resolve. Publish only the static files with `git subtree push --prefix=site origin gh-pages`. GitHub Pages serves the root of that branch. The site uses relative asset paths for project hosting under `/fluent-frame/`.
+
+## Distribute a release
+
+The public extension ID comes from `distribution/public-key.txt`. Keep it stable. The source build intentionally omits this key. Release packages include a Chrome-first default and a welcome page. The helper archive includes compiled host modules and a universal macOS Translation executable. Runtime dependencies download at installation time.
+
+Run `bash distribution/build.sh` on macOS with Xcode tools. Verify `node distribution/test-browser.mjs` after installing Playwright Chromium. To test the entire Unix installation offline, set `FF_RUNTIME` to an absolute directory containing the pinned Node tarball as `node.tgz` and yt-dlp as `yt-dlp`, and run `bash distribution/test-install.sh`. The test uses a disposable home. Set `FF_BROWSER_TEST=1` and an absolute `PLAYWRIGHT_BROWSERS_PATH` to verify native messaging too.
+
+The Release workflow rehearses packaging and installation on changes to distribution files on dev. Manual workflow runs do not publish. For a stable build, match the extension manifest version to the new release, validate the main commit, and push the corresponding new `vX.Y.Z` tag on that commit. The tag workflow checks main ancestry, builds, exercises installation on three runner platforms, verifies the checksums and creates the GitHub Release. Never move a published tag. Publish the website after verifying the release links.

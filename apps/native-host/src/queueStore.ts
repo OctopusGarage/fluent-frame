@@ -11,6 +11,7 @@ export type QueueStore = {
     cacheReady?: boolean;
   }): Promise<{ job: QueueJob; message: string }>;
   getQueue(): Promise<QueueState>;
+  requestCancellation(jobId:string,claimId:string): Promise<QueueState>;
   remove(jobId: string): Promise<QueueState>;
   retry(jobId: string): Promise<{ job: QueueJob; message: string }>;
   claimNext(): Promise<QueueJob | undefined>;
@@ -66,14 +67,20 @@ function queuedWithoutRunState(job: QueueJob, updatedAt: string): QueueJob {
     completedBatches: _completedBatches,
     totalBatches: _totalBatches,
     error: _error,
+    cancelRequested: _cancelRequested,
     claimId: _claimId,
     ...rest
   } = job;
   return { ...rest, status: "queued", updatedAt };
 }
 
+function cancelled(job:QueueJob, now:string): QueueJob {
+  const {claimId: _claim, cancelRequested:_requested,...rest} = job;
+  return {...rest,status:"failed",error:"Stopped by you",updatedAt:now,finishedAt:now};
+}
+
 function doneWithoutError(job: QueueJob, updatedAt: string): QueueJob {
-  const { error: _error, claimId: _claimId, ...rest } = job;
+  const { error: _error, claimId: _claimId, cancelRequested:_cancel, ...rest } = job;
   return { ...rest, status: "done", updatedAt, finishedAt: updatedAt };
 }
 
@@ -123,6 +130,11 @@ export function createQueueStore(queueFile: string, options: QueueStoreOptions =
       });
     },
     getQueue: repository.read,
+    async requestCancellation(id, claimId) {
+      const current = await repository.updateRunning(id,claimId,"throw",job=>({...job,cancelRequested:true}));
+      if (!current) throw Error("Queue task has changed. Refresh and try again.");
+      return repository.read();
+    },
     async remove(jobIdToRemove) {
       return repository.transact((state) => {
         if (state.jobs.some((job) => job.id === jobIdToRemove && job.status === "running")) {
@@ -182,6 +194,7 @@ export function createQueueStore(queueFile: string, options: QueueStoreOptions =
     async markFailed(jobIdToMark, error, claimId) {
       return repository.updateRunning(jobIdToMark, claimId, "throw", (job) => {
         const timestamp = now();
+        if (job.cancelRequested) return cancelled(job,timestamp);
         const { claimId: _claimId, ...rest } = job;
         return { ...rest, status: "failed", updatedAt: timestamp, finishedAt: timestamp, error };
       });
@@ -193,7 +206,7 @@ export function createQueueStore(queueFile: string, options: QueueStoreOptions =
           value: undefined,
           jobs: state.jobs.map((job) => (
             job.status === "running" && Date.parse(timestamp) - Date.parse(job.updatedAt) >= staleRunningMs
-              ? queuedWithoutRunState(job, timestamp)
+              ? job.cancelRequested ? cancelled(job,timestamp) : queuedWithoutRunState(job, timestamp)
               : job
           )),
         };

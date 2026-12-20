@@ -35,6 +35,7 @@ export async function startDetachedQueueWorker(config: HostConfig, deps: Detache
       ...(deps.env ?? process.env),
       FF_QUEUE_WORKER: "1",
       FF_AGENT: config.agent,
+      FF_TRANSLATION: config.translation ? JSON.stringify(config.translation) : "",
       FF_CACHE_DIR: config.cacheDir,
       FF_NOTES_FILE: config.notesFile,
       FF_QUEUE_FILE: config.queueFile,

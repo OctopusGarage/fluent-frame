@@ -88,10 +88,18 @@ export function isValidAgentOutput(value: unknown): value is AgentOutput {
     value.subtitles.length > 0 &&
     value.subtitles.every(isValidSubtitleCue) &&
     Array.isArray(value.phrases) &&
-    value.phrases.length > 0 &&
+    (value.phrases.length > 0 || (value.translationOnly !== true && value.subtitles.every(cue => cue.chinese.trim()))) &&
     value.phrases.every(isValidPhraseExplanation) &&
     hasValidPhraseReferences(value.subtitles, value.phrases)
   );
+}
+
+export function assertBatchOutput(value: unknown, message = "Invalid translation batch"): asserts value is AgentOutput {
+  if (isProtocolObject(value) && value.translationOnly === true &&
+    Array.isArray(value.phrases) && value.phrases.length === 0 &&
+    Array.isArray(value.subtitles) && value.subtitles.length > 0 &&
+    value.subtitles.every(cue => isValidSubtitleCue(cue) && cue.chinese.trim() && cue.phraseIds.length === 0)) return;
+  assertAgentOutput(value, message);
 }
 
 export function assertAgentOutput(value: unknown, message = "Invalid agent output"): asserts value is AgentOutput {

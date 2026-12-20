@@ -1,4 +1,12 @@
-import { assertAgentOutput, parseSrt, type PhraseExplanation, type RawSubtitleCue, type SubtitleCue } from "@fluent-frame/shared";
+import { learningContext } from "./learningContext.js";
+import { IncompleteLearning } from "./compactLearning.js";
+import {
+  assertAgentOutput,
+  parseSrt,
+  type PhraseExplanation,
+  type RawSubtitleCue,
+  type SubtitleCue,
+} from "@fluent-frame/shared";
 import type { AgentOutput, AgentRunner, AgentRunnerOptions } from "./agentTypes.js";
 import type { LocalAgentAdapter } from "./localAgentAdapter.js";
 
@@ -13,7 +21,7 @@ function msToSrtTime(value: number): string {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")},${String(milliseconds).padStart(3, "0")}`;
 }
 
-function formatCue(cue: RawSubtitleCue): string {
+export function formatCue(cue: RawSubtitleCue): string {
   return `${cue.id}
 ${msToSrtTime(cue.startMs)} --> ${msToSrtTime(cue.endMs)}
 ${cue.text}`;
@@ -101,10 +109,11 @@ async function runAgentOverCaptionBatches(
   }
 
   const resumeFrom = options.resumeFrom;
-  const canResume = resumeFrom
-    && resumeFrom.totalBatches === batches.length
-    && resumeFrom.completedBatches > 0
-    && resumeFrom.completedBatches < batches.length;
+  const canResume =
+    resumeFrom &&
+    resumeFrom.totalBatches === batches.length &&
+    resumeFrom.completedBatches > 0 &&
+    resumeFrom.completedBatches < batches.length;
   const outputs: AgentOutput[] = canResume ? [resumeFrom.output] : [];
   let startIndex = 0;
   if (canResume) {
@@ -133,7 +142,9 @@ function buildPrompt(promptTemplate: string, preparedCaptionText: string, instru
 
 function shouldRetryAgentError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return !/(CLI not found|ENOENT|EACCES|permission denied)/i.test(message);
+  return !/(aborted|cancelled|HTTP (?:400|401|403|404|422|429|503)|CLI not found|ENOENT|EACCES|permission denied)/i.test(
+    message,
+  );
 }
 
 async function runPreparedBatchWithRetry(runBatch: () => Promise<AgentOutput>): Promise<AgentOutput> {
@@ -151,15 +162,51 @@ async function runPreparedBatchWithRetry(runBatch: () => Promise<AgentOutput>): 
   throw lastError;
 }
 
-export function createBatchedAgentRunner(adapter: LocalAgentAdapter, promptTemplate: string, instruction = ""): AgentRunner {
+export function createBatchedAgentRunner(
+  adapter: LocalAgentAdapter,
+  promptTemplate: string,
+  instruction = "",
+): AgentRunner {
   return async (captionText: string, options?: AgentRunnerOptions) => {
-    return runAgentOverCaptionBatches(captionText, async (preparedCaptionText) => {
-      return runPreparedBatchWithRetry(() => {
-        return adapter.runPreparedBatch({
-          prompt: buildPrompt(promptTemplate, preparedCaptionText, instruction),
-          workingDirectoryPrefix: `ff-${adapter.name}-`,
-        });
-      });
-    }, options);
+    const contextFor = options?.contextFor ?? learningContext(parseSrt(captionText));
+    return runAgentOverCaptionBatches(
+      captionText,
+      async (preparedCaptionText) => {
+        let remaining = preparedCaptionText;
+        const accepted: AgentOutput[] = [];
+        try {
+          return await runPreparedBatchWithRetry(async () => {
+            try {
+              const part = await adapter.runPreparedBatch({
+                captionText: remaining,
+                prompt: buildPrompt(
+                  promptTemplate,
+                  remaining,
+                  [instruction, contextFor(parseSrt(remaining))].filter(Boolean).join("\n"),
+                ),
+                workingDirectoryPrefix: `ff-${adapter.name}-`,
+              });
+              return mergeAgentOutputs([...accepted, part]);
+            } catch (error) {
+              if (error instanceof IncompleteLearning) {
+                if (error.valid.subtitles.length) accepted.push(error.valid);
+                remaining = parseSrt(remaining)
+                  .filter((c) => error.missing.includes(c.id))
+                  .map(formatCue)
+                  .join("\n\n");
+              }
+              throw error;
+            }
+          });
+        } catch (error) {
+          if (accepted.length) {
+            const missing = parseSrt(remaining).map((c) => c.id);
+            throw new IncompleteLearning(mergeAgentOutputs(accepted), missing, error);
+          }
+          throw error;
+        }
+      },
+      options,
+    );
   };
 }

@@ -1,14 +1,22 @@
 import { parseHostRequest, type HostResponse } from "@fluent-frame/shared";
+import { scopeTranslation } from "./translationConfig.js";
 import { loadHostConfig } from "./config.js";
 import { handleParsedRequest } from "./hostRequestHandlers.js";
 import { createLogger } from "./logger.js";
 
-export async function handleRequest(input: unknown, emit?: (response: HostResponse) => void): Promise<HostResponse> {
+export async function handleRequest(input: unknown, emit?: (response: HostResponse) => void, playback?: import("./playbackRunner.js").Playback): Promise<HostResponse> {
   let request;
-  const config = loadHostConfig();
+  let config = loadHostConfig();
   const logger = createLogger(config.logFile);
   try {
-    request = parseHostRequest(input);
+    const wire = input as { type?: unknown; request?: unknown; translation?: unknown; id?: unknown };
+    if (wire?.type === "translateV1" || wire?.type === "translateV2") {
+      request = parseHostRequest(wire.request);
+      if (request.id !== wire.id || wire.translation === undefined) throw Error("Invalid translation request");
+      config = scopeTranslation(config, wire.translation);
+    } else {
+      request = parseHostRequest(input);
+    }
   } catch (error) {
     await logger.log({
       level: "warn",
@@ -18,7 +26,7 @@ export async function handleRequest(input: unknown, emit?: (response: HostRespon
       details: { error },
     });
     return {
-      id: "unknown",
+      id: request?.id ?? "unknown",
       ok: false,
       type: "error",
       code: "BAD_REQUEST",
@@ -35,6 +43,7 @@ export async function handleRequest(input: unknown, emit?: (response: HostRespon
     ...("videoId" in request ? { videoId: request.videoId } : {}),
     details: { type: request.type },
   });
+  if (playback && request.type === "processVideo" && request.stream) config.playback = playback;
   const startedAt = Date.now();
   const response = await handleParsedRequest(request, { config, logger, ...(emit ? { emit } : {}) });
   await logger.log({

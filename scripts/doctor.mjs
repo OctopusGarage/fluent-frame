@@ -176,8 +176,8 @@ async function main() {
   const ytDlpOk = ok("yt-dlp", Boolean(ytDlpPath), ytDlpPath);
   const codexOk = ok("codex", Boolean(codexPath), codexPath);
   const claudeOk = ok("claude", Boolean(claudePath), claudePath);
-  const agentOk = selectedAgent === "claude" ? claudeOk : codexOk;
-  ok("selected agent", agentOk, selectedAgent);
+  const agentOk = process.argv.includes("--translation-only") || (selectedAgent === "claude" ? claudeOk : codexOk);
+  if (!process.argv.includes("--translation-only")) ok("selected agent", agentOk, selectedAgent);
 
   logStep("Remote cache");
   const remoteCache = await remoteCacheSummary(config);

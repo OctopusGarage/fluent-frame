@@ -205,6 +205,7 @@ export function parseHostResponse(expectedId: string, response: unknown): HostRe
       id: expectedId,
       ok: true,
       type: "partialResult",
+      ...(response.delta === true ? { delta: true as const }:{}),
       result: response.result,
       completedBatches: parseRequiredNonNegativeNumber(response.completedBatches, "Invalid native host response"),
       totalBatches: parseRequiredNonNegativeNumber(response.totalBatches, "Invalid native host response"),
@@ -230,6 +231,16 @@ export function parseHostResponse(expectedId: string, response: unknown): HostRe
   }
   if (response.type === "personalNotes") {
     return { id: expectedId, ok: true, type: "personalNotes", notes: parsePersonalNotes(response.notes) };
+  }
+  if (response.type === "playlist") {
+    if (!Array.isArray(response.videos) || response.videos.length > 500 || typeof response.truncated !== "boolean")
+      throw Error("Invalid playlist response");
+    const videos = response.videos.map(item => {
+      if (!isProtocolObject(item) || typeof item.title !== "string" || !item.title.trim() || item.title.length > 300)
+        throw Error("Invalid playlist item");
+      return {videoId:parseYoutubeVideoId(item.videoId), title:item.title};
+    });
+    return {id:expectedId,ok:true,type:"playlist",videos,truncated:response.truncated};
   }
   if (response.type === "cachedVideos") {
     return { id: expectedId, ok: true, type: "cachedVideos", videos: parseCachedVideos(response.videos) };

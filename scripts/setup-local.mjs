@@ -48,6 +48,15 @@ async function main() {
   console.log("FluentFrame Local Setup");
   console.log("Development-mode install with local native host.");
 
+  if (process.argv.includes("--browser-only")) {
+    await run("pnpm", ["install", "--frozen-lockfile"]);
+    await run("pnpm", ["--filter", "@fluent-frame/shared", "build"]);
+    process.env.FF_BROWSER_DEFAULT = "1";
+    await run("pnpm", ["--filter", "@fluent-frame/extension", "build"]);
+    console.log("Load unpacked from", extensionDistPath, "and select Chrome Translator.");
+    return;
+  }
+  const translationOnly = process.argv.includes("--translation-only");
   logStep("Checking local tools");
   const existingConfig = await readConfig();
   const ytDlpPath = await resolveCommand("yt-dlp", process.env.FF_YTDLP_PATH ?? existingConfig.ytDlpPath);
@@ -62,8 +71,9 @@ async function main() {
     const defaultAgent = existingConfig.agent === "claude" || existingConfig.agent === "codex"
       ? existingConfig.agent
       : chooseDefaultAgent(codexPath, claudePath);
-    const agent = await promptAgent(rl, defaultAgent, codexPath, claudePath);
+    const agent = translationOnly ? defaultAgent : await promptAgent(rl, defaultAgent, codexPath, claudePath);
     const config = {
+      ...existingConfig,
       agent,
       ...(ytDlpPath ? { ytDlpPath } : {}),
       ...(codexPath ? { codexPath } : {}),
@@ -98,7 +108,7 @@ async function main() {
 
     logStep("Final check");
     try {
-      await run("pnpm", ["run", "doctor"]);
+      await run("pnpm", ["run", "doctor", ...(translationOnly ? ["--translation-only"] : [])]);
     } catch {
       console.log("Doctor found remaining setup work. Finish the Chrome linking step, then rerun pnpm run doctor.");
     }

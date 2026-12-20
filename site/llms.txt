@@ -1,0 +1,17 @@
+# FluentFrame
+
+> FluentFrame is a free, MIT-licensed desktop Chrome extension for learning English with bilingual YouTube subtitles. It translates existing English captions and connects study cards to the moment a phrase was spoken.
+
+## Getting started
+
+- [English overview and demo](https://octopusgarage.github.io/fluent-frame/)
+- [YouTube 中英双语字幕插件、安装步骤和常见问题](https://octopusgarage.github.io/fluent-frame/zh.html)
+- [Installation and updates](https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md)
+- [Official downloads and checksums](https://github.com/OctopusGarage/fluent-frame/releases/latest)
+
+## Capabilities and limits
+
+- [Live captions](https://octopusgarage.github.io/fluent-frame/#faq) use Chrome Translator on supported devices and language pairs. The ZIP requires no model API key. An English caption track is required. FluentFrame does not transcribe audio.
+- [Translation providers](https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md) cover on-device translation, full-video processing and model configuration. Full-video translation and AI study notes need the helper. Online services receive caption text and may charge.
+- [Study and review](https://github.com/OctopusGarage/fluent-frame/blob/main/docs/handbook.md) cover phrase replay, levels, pronunciation hints and Anki-compatible TSV export.
+- [Source code and license](https://github.com/OctopusGarage/fluent-frame)

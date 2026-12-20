@@ -1,8 +1,9 @@
+import { expandLearning } from "./compactLearning.js";
 import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertAgentOutput, type AgentName } from "@fluent-frame/shared";
+import { type AgentName } from "@fluent-frame/shared";
 import { createBatchedAgentRunner } from "./agentBatcher.js";
 import type { AgentOutput, AgentRunner, AgentRunnerOptions } from "./agentTypes.js";
 import type { LocalAgentAdapter } from "./localAgentAdapter.js";
@@ -29,17 +30,6 @@ export async function existingPromptPath(
   throw new Error("Prompt template not found");
 }
 
-function parseCodexOutput(raw: string): AgentOutput {
-  const parsed = JSON.parse(raw) as unknown;
-  assertAgentOutput(parsed);
-  return parsed;
-}
-
-function parseClaudeOutput(parsed: unknown): AgentOutput {
-  assertAgentOutput(parsed);
-  return parsed;
-}
-
 function parseAgentError(error: unknown): never {
   if (error instanceof SyntaxError) {
     throw new Error("Invalid agent output");
@@ -47,7 +37,7 @@ function parseAgentError(error: unknown): never {
   throw error;
 }
 
-export async function createCodexRunner(codexPath: string): Promise<AgentRunner> {
+export async function createCodexRunner(codexPath: string, signal?: AbortSignal): Promise<AgentRunner> {
   const promptPath = await existingPromptPath();
   const promptTemplate = await readFile(promptPath, "utf8");
   const adapter: LocalAgentAdapter = {
@@ -56,8 +46,8 @@ export async function createCodexRunner(codexPath: string): Promise<AgentRunner>
       const dir = await mkdtemp(join(tmpdir(), "ff-codex-"));
       const outputPath = join(dir, "last-message.json");
       try {
-        await runCodex(codexPath, batch.prompt, dir, outputPath);
-        return parseCodexOutput(await readFile(outputPath, "utf8"));
+        await runCodex(codexPath, batch.prompt, dir, outputPath, signal);
+        return expandLearning(JSON.parse(await readFile(outputPath, "utf8")), batch.captionText);
       } catch (error) {
         parseAgentError(error);
       } finally {
@@ -68,7 +58,7 @@ export async function createCodexRunner(codexPath: string): Promise<AgentRunner>
   return createBatchedAgentRunner(adapter, promptTemplate);
 }
 
-export async function createClaudeRunner(claudePath: string): Promise<AgentRunner> {
+export async function createClaudeRunner(claudePath: string, signal?: AbortSignal): Promise<AgentRunner> {
   const promptPath = await existingPromptPath();
   const promptTemplate = await readFile(promptPath, "utf8");
   const adapter: LocalAgentAdapter = {
@@ -76,8 +66,8 @@ export async function createClaudeRunner(claudePath: string): Promise<AgentRunne
     async runPreparedBatch(batch) {
       const dir = await mkdtemp(join(tmpdir(), "ff-claude-"));
       try {
-        const parsed = await runClaude(claudePath, batch.prompt, dir);
-        return parseClaudeOutput(parsed);
+        const parsed = await runClaude(claudePath, batch.prompt, dir, signal);
+        return expandLearning(parsed, batch.captionText);
       } catch (error) {
         parseAgentError(error);
       } finally {
@@ -88,6 +78,11 @@ export async function createClaudeRunner(claudePath: string): Promise<AgentRunne
   return createBatchedAgentRunner(adapter, promptTemplate, "Return only the final JSON object in your result text.");
 }
 
-export async function createConfiguredRunner(agent: AgentName, paths: { codexPath: string; claudePath: string }): Promise<AgentRunner> {
-  return agent === "claude" ? createClaudeRunner(paths.claudePath) : createCodexRunner(paths.codexPath);
+export async function createConfiguredRunner(
+  agent: AgentName,
+  paths: { codexPath: string; claudePath: string; playback?: { signal?: AbortSignal } },
+): Promise<AgentRunner> {
+  return agent === "claude"
+    ? createClaudeRunner(paths.claudePath, paths.playback?.signal)
+    : createCodexRunner(paths.codexPath, paths.playback?.signal);
 }
