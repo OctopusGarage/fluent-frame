@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { readCachedCaptions, writeCachedCaptions } from "../apps/native-host/src/captionCache.js";
+import { findCueAtMs, parseSrt } from "../packages/shared/dist/subtitles.js";
 import { execFile } from "node:child_process";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,7 +9,11 @@ import { promisify } from "node:util";
 import { extensionIdFromContext, launchExtensionContext, writeNativeHostManifests } from "./helpers.js";
 
 const execFileAsync = promisify(execFile);
-const LIVE_VIDEO_URL = process.env.FF_LIVE_YOUTUBE_URL ?? "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+const courseCache = process.env.FF_APPLE_COURSE_CACHE;
+const courseId = "rfscVS0vtbw";
+const LIVE_VIDEO_URL = courseCache
+  ? `https://www.youtube.com/watch?v=${courseId}`
+  : process.env.FF_LIVE_YOUTUBE_URL ?? "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 const LIVE_VIDEO_ID = new URL(LIVE_VIDEO_URL).searchParams.get("v") ?? "dQw4w9WgXcQ";
 
 const isolatedApple = process.env.FF_APPLE_FIXTURE === "1" && process.env.FF_LIVE_YOUTUBE !== "1";
@@ -64,8 +70,11 @@ async function installRealNativeHost(
   dir: string,
   userDataDir: string,
 ): Promise<() => Promise<void>> {
-  const ytDlpPath = isolatedApple ? join(dir, "fixture-yt-dlp") : await resolveCommandPath("yt-dlp", process.env.FF_YTDLP_PATH);
-  if (isolatedApple) {
+  const ytDlpPath = isolatedApple || courseCache ? join(dir, "fixture-yt-dlp") : await resolveCommandPath("yt-dlp", process.env.FF_YTDLP_PATH);
+  if (courseCache) {
+    // A cache miss must not silently switch this check to a network download.
+    await writeFile(ytDlpPath, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  } else if (isolatedApple) {
     await writeFile(ytDlpPath, `#!/bin/sh
 cat > fixture.en.vtt <<'VTT'
 WEBVTT
@@ -109,7 +118,9 @@ exec "${process.execPath}" "${hostPath}"
   ]);
 }
 
-test(isolatedApple
+test(courseCache
+  ? `Apple seeks across cached course captions on ${isolatedApple ? "an isolated player" : "YouTube"}`
+  : isolatedApple
   ? "Apple translates and seeks between downloaded VTT captions on an isolated player"
   : "generates subtitles on a real YouTube watch page through the real native host", async () => {
   const extensionPath = resolve("apps/extension/dist");
@@ -126,7 +137,14 @@ test(isolatedApple
   try {
     await expect.poll(async () => extensionIdFromContext(context)).toBe(extensionId);
 
-    const local = isolatedApple || process.env.FF_LIVE_APPLE === "1";
+    const course = courseCache ? await readCachedCaptions(courseCache, courseId, "en") : undefined;
+    if (courseCache && !course) throw new Error("Missing cached English captions for " + courseId);
+    const cues = course ? parseSrt(course) : [];
+    if (course) {
+      expect(cues.at(-1)?.endMs).toBeGreaterThan(14_400_000);
+      await writeCachedCaptions(join(nativeHostDir, "cache"), courseId, "en", course);
+    }
+    const local = Boolean(course) || isolatedApple || process.env.FF_LIVE_APPLE === "1";
     await context.serviceWorkers()[0]!.evaluate(async (apple) => {
       await chrome.storage.local.set({
         translation: apple
@@ -146,7 +164,7 @@ test(isolatedApple
         contentType: "text/html",
         body: `<div id="movie_player" class="html5-video-player">
           <video width="960" height="540"></video><div class="ytp-right-controls"></div></div>
-          <script>Object.defineProperty(document.querySelector("video"), "duration", {value: 1810})</script>`,
+          <script>Object.defineProperty(document.querySelector("video"), "duration", {value: ${Math.ceil((cues.at(-1)?.endMs ?? 1810000) / 1000)}})</script>`,
       }));
     }
     await page.goto(LIVE_VIDEO_URL, { waitUntil: "domcontentloaded", timeout: 60_000 });
@@ -161,17 +179,26 @@ test(isolatedApple
       }, undefined, { timeout: 30000 });
       expect(await ready.jsonValue(), "A playable video longer than 30 minutes is required").toBe("ready");
       await player.evaluate((video: HTMLVideoElement) => video.pause());
-      await seekMainYouTubeVideo(page, 1200);
-      const started = Date.now();
-      await page.locator("#ff-generate").click();
-      await expect(page.locator("#ff-chinese")).toHaveText(/\p{Script=Han}/u, { timeout: 90000 });
-      const firstMs = Date.now() - started;
-      const original = await page.locator("#ff-chinese").textContent();
-      await seekMainYouTubeVideo(page, 1800);
-      const seek = Date.now();
-      await expect(page.locator("#ff-chinese")).not.toHaveText(original ?? "");
-      await expect(page.locator("#ff-chinese")).toHaveText(/\p{Script=Han}/u, { timeout: 30000 });
-      console.log({ firstMs, seekMs: Date.now() - seek });
+      const times = course ? [1200, 1800, 14400, 1200] : [1200, 1800, 1200];
+      const translations = new Map<number, string>();
+      let previous = "";
+      for (const seconds of times) {
+        await seekMainYouTubeVideo(page, seconds);
+        const started = Date.now();
+        if (!previous) await page.locator("#ff-generate").click();
+        const expected = course ? findCueAtMs(cues, seconds * 1000)?.text
+          : isolatedApple ? (seconds === 1200 ? "Welcome to the lesson." : "The train leaves at noon.") : undefined;
+        if (course && !expected) throw new Error("Missing source cue at " + seconds);
+        const translation = await page.waitForFunction(({ expected, previous, replay }) => {
+          const en = document.querySelector("#ff-english")?.textContent?.trim();
+          const zh = document.querySelector("#ff-chinese")?.textContent?.trim();
+          if (!en || (expected && en !== expected) || !zh || !/\p{Script=Han}/u.test(zh)) return false;
+          return zh !== previous && (!replay || zh === replay) ? zh : false;
+        }, { expected, previous, replay: translations.get(seconds) }, { timeout: previous ? 30000 : 90000 });
+        previous = String(await translation.jsonValue());
+        console.log({ seconds, replay: translations.has(seconds), ms: Date.now() - started });
+        translations.set(seconds, previous);
+      }
       return;
     }
     await expect(page.locator("#ff-status")).toHaveText("Ready");
