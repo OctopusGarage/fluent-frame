@@ -1,60 +1,36 @@
 name: Dependabot auto-merge
 
-# Dependabot updates land on dev after the repository's required checks pass.
-# Main remains the manually promoted release branch.
+# Run trusted code from the default branch, never code from the candidate.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: [CI, Gitleaks]
+    types: [completed]
+    branches: ['dependabot/npm_and_yarn/dev/**']
 
 permissions:
+  actions: read
   contents: write
   pull-requests: write
 
 jobs:
-  auto-merge:
+  merge:
     if: >-
-      github.event.pull_request.user.login == 'dependabot[bot]' ||
-      github.event.pull_request.user.login == 'app/dependabot'
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id
+    concurrency: dependabot-merge-${{ github.event.workflow_run.head_sha }}
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     steps:
-      - name: Retarget Dependabot PR to dev
-        if: github.event.pull_request.base.ref != 'dev'
-        run: gh pr edit "$PR_URL" --base dev
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Fetch Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v3
+      - uses: actions/checkout@v7
         with:
-          github-token: "${{ secrets.GITHUB_TOKEN }}"
-          skip-commit-verification: "true"
-          skip-verification: "true"
-
-      - name: Refresh eligible branch from dev
-        if: >-
-          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor'
-        run: gh pr update-branch "$PR_URL" --rebase
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node scripts/dependabot-merge.mjs
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Wait for all checks to pass
-        if: >-
-          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor'
-        run: gh pr checks "$PR_URL" --watch --fail-fast
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Squash-merge into dev
-        if: >-
-          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor'
-        run: gh pr merge --squash --delete-branch "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}

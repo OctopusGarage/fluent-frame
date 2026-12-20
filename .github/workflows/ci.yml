@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
+    # Dependabot already gets the full pull_request suite.
+    branches-ignore: ["dependabot/npm_and_yarn/dev/**"]
   pull_request:
 
 permissions:
