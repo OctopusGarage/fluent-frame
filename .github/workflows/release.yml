@@ -90,6 +90,9 @@ jobs:
           if ($LASTEXITCODE) { throw 'Doctor failed' }
           & .\install.ps1
           & $cli uninstall
+          if ($LASTEXITCODE) { throw 'Uninstall returned an error' }
+          $key = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.octopusgarage.fluent_frame'
+          if ((Test-Path $key) -and (Get-Item $key).GetValue('')) { throw 'Registration left behind' }
           if (Test-Path "$HOME\.fluent-frame\release") { throw 'Removal failed' }
   publish:
     if: github.ref_type == 'tag' && github.event_name == 'push'
