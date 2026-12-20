@@ -18,6 +18,8 @@ Use desktop Google Chrome. Both editions use the same unpacked extension ID, `fb
 
 Use the normal account that runs Chrome. No administrator access is needed. The installer registers a user-level Chrome native messaging host. Apple Translation includes a compiled universal helper and needs macOS 15+ with both language packs. It is not Apple-notarized. For AI notes configure a [model profile or signed-in CLI](translation.md). Provider accounts, keys and models are not included. Online providers receive caption text. No browser cookies are imported by the installer.
 
+On macOS, 0.1.2 and later use the official unpacked yt-dlp distribution (about 56 MB to download and 130 MiB installed). The installer verifies the archive and the extracted files. Subsequent updates reuse verified files. The first update from 0.1.1 may download both formats because the older installer requests the single-file build.
+
 ## First run
 
 1. Open `chrome://extensions`. Enable **Developer mode** and click **Load unpacked**. Select the folder containing `manifest.json`. On macOS press **Command+Shift+G** in the folder picker to paste the path.
@@ -57,5 +59,6 @@ First export **Library → Saved → Backup & transfer** to a private JSON file.
 3. **加载插件**。打开 `chrome://extensions`，启用开发者模式，点击「加载已解压的扩展程序」。轻量版选择包含 `manifest.json` 的目录。完整版在 Mac 上按 ⌘⇧G 输入 `~/.fluent-frame/release/extension`，Linux 使用同一路径，Windows 使用 `%USERPROFILE%\.fluent-frame\release\extension`。
 4. **首次体验**。固定扩展，选择简体中文，准备 Chrome 语言包。刷新 YouTube，开启英文 CC 并启动实时翻译。整片模式可在「安装与更新」检查助手，AI 服务需[单独配置](translation.md)。
 5. **升级**。在「安装与更新」手动检查，或开启每日检查，打开弹窗时最多每 24 小时查询一次 GitHub。0.1.0 用户请先重新运行安装命令或覆盖原 ZIP 目录，再在扩展管理页点「重新加载」。从 0.1.1 起，macOS 和 Linux 完整版可点「更新并重新加载」，保持开发者模式开启和页面打开，若提示忙碌请等任务完成后重试。Windows 用户复制并运行 PowerShell 命令，轻量版用户覆盖原目录，两者均需手动重新加载。最后刷新 YouTube 页面。
+   macOS 0.1.2 起使用 yt-dlp 官方目录版，下载约 56 MB，安装后约占 130 MiB。首次从 0.1.1 更新可能下载两种格式，后续更新会复用通过校验的文件。
 6. **旧版迁移**。先在视频库导出 JSON 备份，停用源码版，加载新版，导入后核对收藏与学习记录，重新选择引擎。保留原配置直至确认无误。已安装发行版 ZIP 的用户新增助手时无需重复加载。
 7. **卸载**。先备份，再从 Chrome 移除扩展。Mac 和 Linux 使用 `~/.fluent-frame/release/fluentframe uninstall`，Windows 使用 `& "$HOME\.fluent-frame\release\fluentframe.ps1" uninstall`。保留本地笔记、配置和缓存。将 `uninstall` 换为 `doctor` 可检查安装，换为 `version` 可查看版本。

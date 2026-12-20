@@ -16,6 +16,7 @@ while [[ "$1" != https://* ]]; do shift; done
 case "$1" in
   */releases/latest/download/*) cp "$FF_ASSETS/${1##*/}" "$3";;
   */node-v*.tar.gz) cp "$FF_RUNTIME/node.tgz" "$3";;
+  */yt-dlp_macos.zip) cp "$FF_RUNTIME/macos.zip" "$3";;
   */yt-dlp_*) cp "$FF_RUNTIME/yt-dlp" "$3";;
   *) exit 1;;
 esac

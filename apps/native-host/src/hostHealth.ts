@@ -39,7 +39,7 @@ export async function buildHealth(config: HostConfig): Promise<HostHealth> {
     executableExists(config.claudePath),
   ]);
   return {
-    version: "0.1.1",
+    version: "0.1.2",
     ...(config.models ? { modelProfiles: Object.keys(config.models).filter(key=>/^[a-zA-Z0-9_.-]{1,48}$/.test(key)) } : {}),
     workflowVersion: WORKFLOW_VERSION,
     agent: config.agent,

@@ -9,7 +9,6 @@ case "$(uname -s)-$(uname -m)" in
   *) echo "Unsupported platform. Use the Chrome ZIP." >&2; exit 1 ;;
 esac
 case "$platform" in
-  darwin-*) yt=yt-dlp_macos; yt_hash=1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619 ;;
   linux-arm64) yt=yt-dlp_linux_aarch64; yt_hash=13bfe554bc33a4c476a57f95484ddc3003a67d57381002ce2193005b84cbb81a ;;
   linux-x64) yt=yt-dlp_linux; yt_hash=57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a ;;
 esac
@@ -33,7 +32,8 @@ unzip -q helper.zip -d stage
 unset FF_REUSED_RUNTIME
 if cmp -s stage/install.sh "$root/release/install.sh" && [[ -f "$root/release/runtime.sha256" ]] && (cd "$root/release" && shasum -a 256 -c runtime.sha256); then
   export FF_REUSED_RUNTIME=1
-  cp "$root/release/"{node,NODE-LICENSE,yt-dlp} stage/
+  cp "$root/release/"{node,NODE-LICENSE} stage/
+  if [[ $platform == linux-* ]]; then cp "$root/release/yt-dlp" stage/; fi
 else
   echo "Downloading Node.js for $platform..."
   node=node-v24.24.0-$platform
@@ -42,12 +42,15 @@ else
   tar -xzf node.tgz "$node/bin/node" "$node/LICENSE"
   mv "$node/bin/node" stage/node
   mv "$node/LICENSE" stage/NODE-LICENSE
-  echo 'Downloading yt-dlp...'
-  download "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/$yt" yt-dlp
-  verify "$yt_hash" yt-dlp
-  mv yt-dlp stage/
+  if [[ $platform == linux-* ]]; then
+    echo 'Downloading yt-dlp...'
+    download "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/$yt" yt-dlp
+    verify "$yt_hash" yt-dlp
+    mv yt-dlp stage/
+  fi
 fi
-chmod 755 stage/{host,fluentframe,node,yt-dlp}
+chmod 755 stage/{host,fluentframe,node}
+if [[ $platform == linux-* ]]; then chmod 755 stage/yt-dlp; fi
 if [[ $platform == darwin-* ]]; then chmod 755 stage/host-runtime/prompts/AppleTranslate; fi
 
 stage/node stage/manage.mjs install

@@ -74,7 +74,19 @@ jobs:
           cli="$HOME/.fluent-frame/release/fluentframe"
           "$cli" doctor
           FF_DISPOSABLE=1 bash source/distribution/test-rollback.sh
+          # Exercise the restored executable after a rejected download.
+          mv fluent-frame-helper.zip original.zip
+          echo corrupt > fluent-frame-helper.zip
+          if "$cli" update; then exit 1; fi
+          mv original.zip fluent-frame-helper.zip
+          "$cli" doctor
           "$cli" update
+          "$cli" doctor
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            test -f "$HOME/.fluent-frame/release/_internal/base_library.zip"
+            "$HOME/.fluent-frame/release/yt-dlp" --ignore-config --list-extractors > extractors
+            grep -qi '^youtube' extractors
+          fi
           "$cli" uninstall
           test ! -d "$HOME/.fluent-frame/release"
       - name: Test Windows helper in the disposable runner profile

@@ -102,7 +102,7 @@ function install() {
   if (old) renameSync(app, before);
   try {
     renameSync(stage, app);
-    if (old) health(app, false);
+    if (old) health(app, mac);
     if (win) registry("add",reg,"/ve","/t","REG_SZ","/d",manifest,"/f");
     else writeAtomic(manifest, content);
   } catch (error) {
@@ -118,7 +118,11 @@ function install() {
 if (cmd === "install") {
   const stage = import.meta.dirname;
   ensureIdle();
-  health(stage, process.env.FF_REUSED_RUNTIME !== "1");
+  if (mac) {
+    const { prepareMacRuntime } = await import("./mac-runtime.mjs");
+    prepareMacRuntime(stage, app);
+  }
+  health(stage, mac || process.env.FF_REUSED_RUNTIME !== "1");
   if (!win) {
     const hashes = ["node", "yt-dlp"].map(file =>
       createHash("sha256").update(readFileSync(join(stage, file))).digest("hex") + "  " + file);
