@@ -10,7 +10,7 @@ Choose **English** or **简体中文** in the popup header or under **Display se
 
 Choose **Save to Library** in the YouTube panel, or right-click a YouTube recommendation and select **Save to FluentFrame Library**. Click **Saved ↗** on a saved video to open the collection. The extension popup also accepts the current video or a pasted link with an optional title.
 
-Saved videos stay in this Chrome profile by default. Open **Library → Saved → Import a playlist** to preview up to 500 public YouTube entries via the updated local helper and yt-dlp. Saving adds missing videos and retains existing titles and positions. Saving does not download a video, generate subtitles or call an AI service. Removing a bookmark leaves generated subtitles intact. **Subtitle history** lists processed videos for native engines. **Queue** schedules subtitle generation.
+The extension keeps saved videos in Chrome and syncs them to the local library when the full helper is available. Open **Library → Saved → Import a playlist** to preview up to 500 public YouTube entries via the updated local helper and yt-dlp. Saving adds missing videos and retains existing titles and positions. Saving does not download a video, generate subtitles or call an AI service. Removing a bookmark leaves generated subtitles intact. **Subtitle history** lists processed videos for native engines. **Queue** schedules subtitle generation.
 
 ### Review and resume
 
@@ -36,7 +36,7 @@ After building, `node scripts/evals/study-cards.mjs lesson.json` replays saved l
 
 Under **Saved → Backup & transfer**, download a plain JSON file or explicitly save a snapshot to Chrome Sync. Import on another device with the same extension ID and sync account, or use the file. This is manual. Imports skip existing videos and study cards. Chrome Sync snapshots are limited to 69,000 UTF-8 bytes. Use a file for larger collections (12 MiB import limit). Keep backup files private. Native-only notes, generated subtitles and model settings are excluded.
 
-Bookmarks, resume positions, mastery, review dates and reflections belong to the current Chrome profile. A study entry is grouped by video, normalized phrase and meaning. Saved personal notes and subtitle history require the local helper. Uninstalling the extension can remove profile-local records, so export any material you need to keep first.
+Resume positions and display settings stay in this Chrome profile. The full helper syncs bookmarks, mastery, review dates and reflections to the local library at `~/.fluent-frame/data/library.sqlite`. Chrome profiles using the same helper and data directory share this library. Let offline changes sync before removing a profile. For automatic backups on macOS, see [Google Drive setup and recovery](translation.md#google-drive-for-desktop-on-macos). A study entry is grouped by video, normalized phrase and meaning. Saved personal notes and subtitle history require the local helper. Uninstalling the extension can remove profile-local records, so export any material you need to keep first.
 
 **Stop generation** stops a foreground stream. With live captions and AI enabled, stop AI notes and live captions separately. In the queue, **Stop** requests cancellation at the next processing checkpoint. Already submitted requests may still finish. A stopped task can be retried. The queue is scoped to the active provider configuration. Relink the helper after upgrading to use the new queue controls.
 

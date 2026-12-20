@@ -56,7 +56,7 @@ Apple requires macOS 15+, Xcode Command Line Tools and downloaded languages. Onl
 - **Study** a phrase alongside its original sentence. Selected words include pronunciation hints. Foundation shows all cards, Standard skips basic cards and Advanced shows only advanced cards.
 - **Review** in Study records. Mark phrases as known, write reflections or export a filtered set to Markdown, CSV or Anki-compatible TSV.
 
-Bookmarks and progress stay in the Chrome profile by default. Export a backup before uninstalling. The [handbook](docs/handbook.md#review-and-resume) explains what backups include.
+Playback positions stay in Chrome. The full helper also saves bookmarks and study records on this computer. Export a backup before uninstalling. The [handbook](docs/handbook.md#review-and-resume) explains what backups include.
 
 ## Development
 
