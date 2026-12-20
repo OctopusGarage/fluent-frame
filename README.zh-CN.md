@@ -1,0 +1,51 @@
+# FluentFrame
+
+**在 YouTube 上看双语字幕、学英语。** 遇到值得记住的表达，可以查看原句、中文释义和难词音标，复习时再跳回当时的画面。
+
+[English](README.md) · [互动演示](https://octopusgarage.github.io/fluent-frame/?lang=zh) · [快速安装](#快速安装) · [详细手册](docs/handbook.md) · [反馈问题](https://github.com/OctopusGarage/fluent-frame/issues)
+
+[![FluentFrame 双语字幕与短语发音示例](docs/preview-zh.png)](https://octopusgarage.github.io/fluent-frame/?lang=zh#demo)
+
+## 快速安装
+
+准备桌面版 Chrome、Git、Node.js 24+ 和 pnpm 10。以下命令使用包含最新学习功能的开发分支，先安装 Chrome 本地实时翻译。
+
+```sh
+git clone -b dev https://github.com/OctopusGarage/fluent-frame.git
+cd fluent-frame
+pnpm run setup --browser-only
+```
+
+1. 打开 `chrome://extensions`，启用「开发者模式」，点击「加载已解压的扩展程序」，选择项目中的 `apps/extension/dist`。
+2. 打开 FluentFrame，在弹窗顶部切换到简体中文。选择 Chrome 翻译和目标语言，应用设置。首次准备语言包时保持弹窗打开。
+3. 打开有英文字幕的 YouTube 视频，开启英文 CC，在视频面板启动翻译。
+
+界面语言和字幕目标语言可以分别设置。实时翻译需要当前设备支持 Chrome 对应的语言包。
+
+## 选择适合你的方式
+
+在项目根目录执行下列命令之一。整片处理需要安装 `yt-dlp`，并按终端提示将扩展 ID 绑定到本地助手。
+
+| 使用场景 | 安装命令 | 说明 |
+| --- | --- | --- |
+| 边看边译 | `pnpm run setup --browser-only` | Chrome 在设备上翻译正在显示的英文字幕，无需本地助手。 |
+| 整片翻译 | `pnpm run setup --translation-only` | 支持 Apple、Google 和兼容 OpenAI 的模型服务。配置模型后也能生成学习笔记。 |
+| 用命令行工具生成学习字幕 | `pnpm local:install` | 登录 Codex 或 Claude CLI 后，生成双语字幕、短语释义和用法提示。 |
+
+Apple 翻译需要 macOS 15+、Xcode 命令行工具和已下载的语言包。在线服务会收到字幕文本，也可能产生费用。详见[翻译引擎配置](docs/translation.md)。
+
+## 从收藏到复习
+
+- **收藏视频**。右键点击 YouTube 推荐视频即可收藏。在视频库中继续上次进度，也可以导入播放列表。收藏只保存书签。
+- **按难度学习**。基础模式显示全部短语，默认的标准模式略过简单表达，进阶模式只显示难点。部分难词会显示音标。
+- **回到原句**。在学习记录里查看例句、写心得、标记已掌握，或将筛选结果导出为 Markdown、CSV 和 Anki 可用的 TSV。
+
+收藏和学习进度默认保存在当前 Chrome 配置中。卸载前请先导出备份，备份范围见[使用手册](docs/handbook.md#review-and-resume)。
+
+## 开发与验证
+
+安装依赖后可运行 `pnpm verify:local` 检查代码、类型、测试覆盖率、构建和依赖安全。真实模型评测需另行启动，可能消耗服务额度。
+
+[安装与更新](docs/local-development-installation.md) · [架构](docs/architecture.md) · [AI 评测](docs/handbook.md#development) · [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md)
+
+[MIT 许可证](LICENSE) · [CMUdict 授权说明](apps/extension/dictionary/LICENSE)

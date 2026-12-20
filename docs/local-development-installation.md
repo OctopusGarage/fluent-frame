@@ -9,12 +9,12 @@ For the shortest Chrome-focused install checklist, see
 [docs/local-chrome-install.md](local-chrome-install.md).
 
 ```bash
-git clone git@github.com:OctopusGarage/fluent-frame.git
+git clone -b dev https://github.com/OctopusGarage/fluent-frame.git
 cd fluent-frame
 pnpm local:install
 ```
 
-`pnpm setup` remains available as an alias.
+`pnpm run setup` remains available as an alias.
 
 The setup wizard:
 
@@ -81,7 +81,7 @@ pnpm local:open
 Open `chrome://extensions` and print the unpacked extension path.
 
 ```bash
-pnpm setup
+pnpm run setup
 ```
 
 Alias for `pnpm local:install`.
@@ -132,7 +132,7 @@ Example:
 Environment variables still override this file:
 
 ```bash
-FF_AGENT=claude FF_CLAUDE_PATH=/absolute/path/to/claude pnpm setup
+FF_AGENT=claude FF_CLAUDE_PATH=/absolute/path/to/claude pnpm run setup
 ```
 
 ## Optional GitHub Remote Cache
