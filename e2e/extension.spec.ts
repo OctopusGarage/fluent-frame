@@ -1,3 +1,4 @@
+import { createCoachRoot } from "../apps/extension/src/uiTemplate.js";
 import { evaluateSurface } from "./uiEval.js";
 import { expect, test } from "@playwright/test";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -703,3 +704,48 @@ test.describe("Applied translation settings", () => {
     });
   }
 });
+
+for (const [layout, listId, height] of [
+  ["panel", "ff-phrase-list", 760],
+  ["drawer", "ff-phrase-list", 760],
+  ["panel", "ff-notes-list", 410],
+  ["drawer", "ff-current-phrase", 410],
+] as const) {
+  test(`study cards scroll without moving YouTube (${layout}, ${listId})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height });
+    await page.setContent('<!doctype html><body style="height:3000px"></body>');
+    await page.addStyleTag({ path: "apps/extension/dist/styles.css" });
+    await page.addScriptTag({ content: `document.body.append((${createCoachRoot})(document))` });
+    await page.evaluate(({mode, id}) => {
+      document.getElementById("ff-root")!.dataset.layout = mode;
+      document.getElementById("ff-current-phrase")!.hidden = true;
+      const list = document.getElementById(id)!;
+      list.hidden = false;
+      list.innerHTML = '<article class="ff-phrase-item" style="height:140px">cleared off the line</article>'.repeat(40);
+      window.scrollTo(0, 300);
+    }, { mode: layout, id: listId });
+    const panel = page.locator("#ff-panel");
+    const list = page.locator("#" + listId);
+    for (const open of [true, false]) {
+      await page.locator("#ff-display").evaluate((el, value) => { (el as HTMLDetailsElement).open = value; }, open);
+      if (!open) await panel.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      const owner = open ? panel : list;
+      const offset = () => owner.evaluate(el => el.scrollTop);
+      await owner.evaluate(el => { el.scrollTop = 850; });
+      await expect.poll(offset).toBe(850);
+      const box = (await panel.boundingBox())!;
+      const x = box.x + box.width / 2, y = box.y + box.height - 92;
+      await page.mouse.move(x, y);
+      const overList = await list.evaluate((el, point) =>
+        el.contains(document.elementFromPoint(point.x, point.y)), { x, y });
+      expect(overList).toBe(true);
+      await page.mouse.wheel(0, 300);
+      await expect.poll(offset).toBeGreaterThan(850);
+      await page.mouse.wheel(0, -500);
+      await expect.poll(offset).toBeLessThan(850);
+      await page.mouse.wheel(0, -2000);
+      await expect.poll(offset).toBe(0);
+      expect(await page.evaluate(() => window.scrollY)).toBe(300);
+    }
+  });
+}

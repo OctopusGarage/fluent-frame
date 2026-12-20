@@ -532,11 +532,15 @@
   flex-direction: column;
   margin-top: 10px;
 }
-#ff-study > div {
+/* Expanded settings use the panel as the only scroller. An unconstrained
+   inner scroller would trap wheel gestures over the cards. */
+#ff-display:not([open]) ~ #ff-study > div {
   overflow-y: auto;
   scrollbar-width: thin;
-  overscroll-behavior: contain;
   min-height: 0;
+}
+#ff-display:not([open]) ~ #ff-study > div:not(:empty) {
+  min-height: 120px;
 }
 #ff-study article button:focus-visible {
   outline-offset: -2px;
