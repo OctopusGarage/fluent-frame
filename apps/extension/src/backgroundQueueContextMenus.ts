@@ -1,3 +1,4 @@
+import { readTranslationPreference } from "./translationPreference.js";
 import type { HostResponse } from "@fluent-frame/shared";
 import { isBackgroundMessage } from "./backgroundMessages.js";
 import { createEnqueueVideoRequest } from "./backgroundRequests.js";
@@ -26,6 +27,7 @@ export type QueueContextMenuChromeApi = {
   contextMenus?: ContextMenusApi;
 };
 
+const SAVE_LINK_ID = "fluent-frame-save-link";
 const ENQUEUE_LINK_CONTEXT_MENU_ID = "fluent-frame-enqueue-link-video";
 const ENQUEUE_PAGE_CONTEXT_MENU_ID = "fluent-frame-enqueue-page-video";
 const ENQUEUE_CONTEXT_MENU_IDS = new Set([ENQUEUE_LINK_CONTEXT_MENU_ID, ENQUEUE_PAGE_CONTEXT_MENU_ID]);
@@ -39,10 +41,7 @@ type RememberedContextLink = {
 
 const rememberedContextLinks = new Map<number, RememberedContextLink>();
 
-function enqueueContextMenuVideo(
-  runtime: NativeClientRuntime,
-  input: { url?: string; title?: string },
-): void {
+function enqueueContextMenuVideo(runtime: NativeClientRuntime, input: { url?: string; title?: string }): void {
   const videoId = extractYoutubeVideoIdFromUrl(input.url);
   if (!videoId) {
     return;
@@ -113,38 +112,87 @@ export function registerQueueContextMenus(chromeApi: QueueContextMenuChromeApi):
   }
   const menus: ContextMenusApi = maybeMenus;
 
+  const storage = typeof chrome !== "undefined" ? chrome.storage : undefined;
+  let sequence = 0;
   function createMenus(): void {
+    const current = ++sequence;
+    if (!storage?.local) {
+      renderMenus(false);
+      return;
+    }
+    void Promise.all([
+      readTranslationPreference().catch(() => ({ engine: "chrome" })),
+      storage.local.get("uiLanguage"),
+    ]).then(
+      ([value, prefs]) => {
+        if (current === sequence) renderMenus(value?.engine === "chrome", prefs.uiLanguage === "zh-CN");
+      },
+      () => {
+        if (current === sequence) renderMenus(true);
+      },
+    );
+  }
+  function renderMenus(hide: boolean, chinese = false): void {
     menus.removeAll(() => {
       menus.create({
+        id: SAVE_LINK_ID,
+        title: chinese ? "保存到 FluentFrame 视频库" : "Save to FluentFrame Library",
+        contexts: ["link"],
+        documentUrlPatterns: ["https://www.youtube.com/*"],
+        targetUrlPatterns: ["https://www.youtube.com/watch*", "https://www.youtube.com/shorts/*", "https://youtu.be/*"],
+      });
+      if (hide) return;
+      menus.create({
         id: ENQUEUE_LINK_CONTEXT_MENU_ID,
-        title: "Add video to FluentFrame queue",
+        title: chinese ? "将视频加入 FluentFrame 生成队列" : "Add video to FluentFrame queue",
         contexts: ["link"],
         documentUrlPatterns: ["https://www.youtube.com/*"],
         targetUrlPatterns: ["https://www.youtube.com/watch*", "https://www.youtube.com/shorts/*", "https://youtu.be/*"],
       });
       menus.create({
         id: ENQUEUE_PAGE_CONTEXT_MENU_ID,
-        title: "Add current video to FluentFrame queue",
+        title: chinese ? "将当前视频加入 FluentFrame 生成队列" : "Add current video to FluentFrame queue",
         contexts: ["page", "video"],
         documentUrlPatterns: ["https://www.youtube.com/watch*", "https://www.youtube.com/shorts/*"],
       });
     });
   }
 
+  storage?.onChanged?.addListener((changes, area) => {
+    if (area === "local" && (changes.translation || changes.uiLanguage)) createMenus();
+  });
   createMenus();
   chromeApi.runtime.onInstalled?.addListener(createMenus);
   chromeApi.runtime.onStartup?.addListener(createMenus);
   registerRememberedContextMenuLinkListener(chromeApi.runtime);
   menus.onClicked.addListener((info, tab) => {
     const menuItemId = String(info.menuItemId);
+    if (menuItemId === SAVE_LINK_ID && storage?.local) {
+      const remembered = rememberedLinkForTab(tab?.id);
+      const url = info.linkUrl ?? remembered?.url;
+      const videoId = extractYoutubeVideoIdFromUrl(url);
+      if (!videoId) return;
+      const key = "savedVideo:" + videoId;
+      const title = (sameYoutubeVideo(remembered?.url, url) && remembered?.title) || videoId;
+      void storage.local
+        .get(key)
+        .then(async (data) => {
+          if (!data[key])
+            await storage.local.set({ [key]: { videoId, title: title.slice(0, 300), savedAt: Date.now() } });
+        })
+        .catch(() => chrome.tabs.create({ url: chrome.runtime.getURL("popup.html#library") }));
+      return;
+    }
     if (!ENQUEUE_CONTEXT_MENU_IDS.has(menuItemId)) {
       return;
     }
     const remembered = rememberedLinkForTab(tab?.id);
-    const url = menuItemId === ENQUEUE_LINK_CONTEXT_MENU_ID ? info.linkUrl ?? remembered?.url : info.pageUrl ?? tab?.url;
-    const title = menuItemId === ENQUEUE_LINK_CONTEXT_MENU_ID && remembered && sameYoutubeVideo(remembered.url, url)
-      ? remembered.title
-      : tab?.title;
+    const url =
+      menuItemId === ENQUEUE_LINK_CONTEXT_MENU_ID ? (info.linkUrl ?? remembered?.url) : (info.pageUrl ?? tab?.url);
+    const title =
+      menuItemId === ENQUEUE_LINK_CONTEXT_MENU_ID && remembered && sameYoutubeVideo(remembered.url, url)
+        ? remembered.title
+        : tab?.title;
     enqueueContextMenuVideo(chromeApi.runtime, { ...(url ? { url } : {}), ...(title ? { title } : {}) });
   });
 }

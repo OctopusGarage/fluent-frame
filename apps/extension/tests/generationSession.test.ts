@@ -187,6 +187,28 @@ describe("VideoLearningSession", () => {
     expect(ui.setResult).not.toHaveBeenCalledWith(result, expect.stringContaining("Learning subtitles ready"));
   });
 
+  it("shows pending caption count and recovery action", () => {
+    const ui = createUi();
+    const session = createVideoLearningSession({
+      doc: document,
+      win: window,
+      generationClient: {
+        start(_videoId, handlers) {
+          handlers.onResult(result, { mode: "partialFallback", fallbackReason: "Learning captions pending: 2/150" });
+          return { disconnect: vi.fn() };
+        },
+      },
+      ui,
+      currentVideoId: () => "dQw4w9WgXcQ",
+      reconcilePlayerUi: vi.fn(),
+    });
+
+    session.start("dQw4w9WgXcQ");
+
+    expect(ui.setResult).toHaveBeenCalledWith(result, expect.stringContaining("148/150 ready. Generate again to retry 2"));
+    expect(ui.setResult).not.toHaveBeenCalledWith(result, expect.stringContaining("Learning subtitles ready"));
+  });
+
   it("ignores a result after navigation away from a video", () => {
     const ui = createUi();
     let currentVideoId: string | undefined = "dQw4w9WgXcQ";

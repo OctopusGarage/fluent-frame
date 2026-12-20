@@ -1,4 +1,15 @@
+import { pronunciationHint } from "./pronunciation.js";
 import type { PersonalNote, PhraseExplanation, SubtitleCue, UsageNote } from "@fluent-frame/shared";
+
+function appendPronunciation(item: HTMLElement, card: PhraseExplanation | PersonalNote) {
+  const hint = pronunciationHint(card.phrase, card.pronunciation);
+  if (!hint) return;
+  const line = item.ownerDocument.createElement("div");
+  line.className = "ff-pronunciation";
+  line.lang = "en-US";
+  line.textContent = "US · " + hint;
+  item.append(line);
+}
 
 export function renderUsageNotes(doc: Document, notes: UsageNote[] | undefined): HTMLElement | undefined {
   if (!notes || notes.length === 0) {
@@ -36,6 +47,7 @@ export function renderLearningEventCard(
   input: {
     phrase: PhraseExplanation;
     variant: "current" | "history";
+    known?: boolean;
     cue: SubtitleCue | undefined;
     onJump(startMs: number): void;
     onSave(cue: SubtitleCue, phrase: PhraseExplanation): void;
@@ -56,7 +68,7 @@ export function renderLearningEventCard(
   if (variant === "history") {
     item.dataset.phraseId = phrase.id;
     item.dataset.cueId = String(phrase.cueId);
-    item.dataset.known = "false";
+    item.dataset.known = String(!!input.known);
   }
   phraseText.className = variant === "current" ? "ff-current-phrase-text" : "ff-phrase-text";
   phraseText.textContent = phrase.phrase;
@@ -65,11 +77,13 @@ export function renderLearningEventCard(
   explanation.className = variant === "current" ? "ff-current-phrase-explanation" : "ff-phrase-explanation";
   explanation.textContent = phrase.explanationEn;
   context.className = "ff-learning-context";
-  context.textContent = cue ? cue.english : "";
+  context.textContent = cue
+    ? Math.floor(cue.startMs / 60000) + ":" + String(Math.floor(cue.startMs / 1000) % 60).padStart(2, "0") + "  " + cue.english
+    : "";
   actions.className = variant === "current" ? "ff-current-actions" : "ff-phrase-actions";
   jump.type = "button";
   jump.dataset.action = variant === "current" ? "current-jump" : "jump";
-  jump.textContent = "Play";
+  jump.textContent = "Replay";
   jump.addEventListener("click", () => {
     if (cue) {
       input.onJump(cue.startMs);
@@ -95,7 +109,8 @@ export function renderLearningEventCard(
     });
     known.type = "button";
     known.dataset.action = "known";
-    known.textContent = "Mark known";
+    known.textContent = input.known ? "Known" : "Mark known";
+    known.setAttribute("aria-pressed",String(!!input.known));
     known.addEventListener("click", () => {
       const nextKnown = item.dataset.known !== "true";
       item.dataset.known = String(nextKnown);
@@ -108,9 +123,16 @@ export function renderLearningEventCard(
     actions.append(jump, save);
   }
   const usageNotes = renderUsageNotes(doc, phrase.usageNotes);
-  item.append(phraseText, meaning, explanation);
+  item.append(phraseText);
+  appendPronunciation(item, phrase);
+  item.append(meaning, explanation);
   if (usageNotes) {
     item.append(usageNotes);
+  }
+  if (cue && "approximate" in cue && cue.approximate) {
+    const warning = doc.createElement("small");
+    warning.textContent = "Caption wording may differ";
+    item.append(warning);
   }
   item.append(context, actions);
   return item;
@@ -146,7 +168,7 @@ export function renderPersonalNoteCard(
   actions.className = "ff-note-actions";
   jump.type = "button";
   jump.dataset.action = "note-jump";
-  jump.textContent = "Play";
+  jump.textContent = "Replay";
   jump.addEventListener("click", () => {
     input.onJump(note.startMs);
   });
@@ -158,7 +180,9 @@ export function renderPersonalNoteCard(
   });
   actions.append(jump, remove);
   const usageNotes = renderUsageNotes(doc, note.usageNotes);
-  item.append(sentence, chinese, phrase, explanation);
+  item.append(sentence, chinese, phrase);
+  appendPronunciation(item, note);
+  item.append(explanation);
   if (usageNotes) {
     item.append(usageNotes);
   }

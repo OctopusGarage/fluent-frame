@@ -8,13 +8,13 @@ const result: LearningSubtitleResult = {
   workflowVersion: "test",
   generatedAt: "2026-07-18T00:00:00.000Z",
   subtitles: [{ id: 1, startMs: 0, endMs: 1000, english: "Nice pass.", chinese: "传得漂亮。", phraseIds: ["p1"] }],
-  phrases: [{ id: "p1", cueId: 1, phrase: "nice pass", meaningZh: "传得漂亮", explanationEn: "A good pass.", difficulty: "basic" }],
+  phrases: [{ id: "p1", cueId: 1, phrase: "nice pass", meaningZh: "传得漂亮", explanationEn: "A good pass.", difficulty: "useful" }],
 };
 
 const newerResult: LearningSubtitleResult = {
   ...result,
   subtitles: [{ id: 1, startMs: 0, endMs: 1000, english: "New line.", chinese: "新字幕。", phraseIds: ["p2"] }],
-  phrases: [{ id: "p2", cueId: 1, phrase: "new line", meaningZh: "新字幕", explanationEn: "The newer result.", difficulty: "basic" }],
+  phrases: [{ id: "p2", cueId: 1, phrase: "new line", meaningZh: "新字幕", explanationEn: "The newer result.", difficulty: "useful" }],
 };
 
 const twoCueResult: LearningSubtitleResult = {
@@ -24,8 +24,8 @@ const twoCueResult: LearningSubtitleResult = {
     { id: 2, startMs: 10_000, endMs: 11_000, english: "Main cue.", chinese: "主字幕。", phraseIds: ["p2"] },
   ],
   phrases: [
-    { id: "p1", cueId: 1, phrase: "old cue", meaningZh: "旧字幕", explanationEn: "The first cue.", difficulty: "basic" },
-    { id: "p2", cueId: 2, phrase: "main cue", meaningZh: "主字幕", explanationEn: "The active main player cue.", difficulty: "basic" },
+    { id: "p1", cueId: 1, phrase: "old cue", meaningZh: "旧字幕", explanationEn: "The first cue.", difficulty: "useful" },
+    { id: "p2", cueId: 2, phrase: "main cue", meaningZh: "主字幕", explanationEn: "The active main player cue.", difficulty: "useful" },
   ],
 };
 
@@ -144,7 +144,7 @@ describe("bootstrapContentScript", () => {
 
   it("does not bind duplicate click handlers or intervals when reinjected", () => {
     const runtime = createRuntime();
-    const setInterval = vi.fn();
+    const setInterval = vi.fn(() => 1);
     const win = { setInterval } as unknown as Window;
 
     bootstrapContentScript(document, win, runtime);
@@ -565,9 +565,7 @@ describe("bootstrapContentScript", () => {
         },
       },
     });
-    expect(document.getElementById("ff-progress")?.textContent).toContain("parts 14");
-    expect(document.getElementById("ff-progress")?.textContent).toContain("cache: local 0, partial 1, remote 0");
-    expect(document.getElementById("ff-progress")?.textContent).toContain("cached parts 2/14");
+    expect(document.getElementById("ff-progress")?.textContent).toContain("Resuming · 2/14 saved");
 
     ports[0]?.emitMessage({
       id: "stream-1",
@@ -581,8 +579,7 @@ describe("bootstrapContentScript", () => {
         activeBatch: 3,
       },
     });
-    expect(document.getElementById("ff-progress")?.textContent).toContain("Generating part 3/14");
-    expect(document.getElementById("ff-progress")?.textContent).toContain("cached parts 2/14");
+    expect(document.getElementById("ff-progress")?.textContent).toContain("Resuming · 2/14 saved");
 
     setInterval.mockRestore();
     clearInterval.mockRestore();
@@ -622,6 +619,13 @@ describe("bootstrapContentScript", () => {
     expect(runtime.connect).toHaveBeenCalledOnce();
     expect(ports[0]?.postMessage).toHaveBeenCalledOnce();
     expect(document.getElementById("ff-progress")?.textContent).toContain("Already generating");
+    const stop = document.getElementById("ff-stop")!;
+    expect(stop.hidden).toBe(false);
+    stop.click();
+    expect(ports[0]?.disconnect).toHaveBeenCalledOnce();
+    expect(stop.hidden).toBe(true);
+    ports[0]?.emitMessage({ id:"late",ok:true,type:"result",result });
+    expect(document.getElementById("ff-status")?.textContent).toBe("Generation stopped.");
     setInterval.mockRestore();
     clearInterval.mockRestore();
     Object.defineProperty(window, "MutationObserver", {
@@ -670,7 +674,10 @@ describe("bootstrapContentScript", () => {
     syncLoop?.();
 
     expect(document.body.textContent).toContain("Nice pass.");
-    expect(document.getElementById("ff-progress")?.textContent).toContain("Part 1/2 ready");
+    expect(document.getElementById("ff-progress")?.textContent).toContain("translated");
+    video.currentTime = 42;
+    video.dispatchEvent(new Event("seeked"));
+    expect(ports[0]?.postMessage).toHaveBeenLastCalledWith({type:"seek",positionMs:42000});
 
     window.history.replaceState({}, "", "/watch?v=o3RPPjzciqo");
     navigationLoop?.();
@@ -740,6 +747,9 @@ describe("bootstrapContentScript", () => {
     expect(document.body.textContent).toContain("Nice pass.");
 
     document.getElementById("ff-generate")?.click();
+    expect(callbacks).toHaveLength(1);
+    expect(document.getElementById("ff-reopen")?.hidden).toBe(false);
+    document.getElementById("ff-reopen")?.click();
     expect(callbacks).toHaveLength(2);
     callbacks[1]?.({ id: "request-2", ok: true, type: "result", result: newerResult });
     syncLoop?.();

@@ -1,5 +1,7 @@
 # Local Chrome Install
 
+For Chrome-only live subtitles, Apple, Google and model profiles, see [translation providers](translation.md).
+
 Use these steps from the FluentFrame project directory:
 
 ```bash

@@ -33,12 +33,14 @@ export type PhraseExplanation = {
   phrase: string;
   meaningZh: string;
   explanationEn: string;
+  pronunciation?: import("./pronunciation.js").Pronunciation;
   noteZh?: string;
   usageNotes?: UsageNote[];
   difficulty: Difficulty;
 };
 
 export type LearningSubtitleResult = {
+  sourceDigest?: string;
   videoId: string;
   sourceLanguage: string;
   workflowVersion: string;
@@ -48,6 +50,7 @@ export type LearningSubtitleResult = {
 };
 
 export type AgentOutput = {
+  translationOnly?: true;
   subtitles: SubtitleCue[];
   phrases: PhraseExplanation[];
 };
@@ -62,6 +65,7 @@ export type PersonalNote = {
   phrase: string;
   meaningZh: string;
   explanationEn: string;
+  pronunciation?: import("./pronunciation.js").Pronunciation;
   usageNotes?: UsageNote[];
   savedAt: string;
 };
@@ -81,6 +85,7 @@ export type CachedVideoSummary = {
 export type AgentName = "codex" | "claude";
 
 export type HostHealth = {
+  modelProfiles?: string[];
   version: string;
   workflowVersion: string;
   agent: AgentName;
@@ -124,6 +129,7 @@ export type HostProgress = {
 export type HostRequest =
   | { id: string; type: "getStatus" }
   | { id: string; type: "healthCheck" }
+  | { id: string; type: "listPlaylist"; playlistId: string }
   | { id: string; type: "listCachedVideos" }
   | { id: string; type: "getCachedVideo"; videoId: string; captionLanguage: string }
   | { id: string; type: "markCachedVideoWatched"; videoId: string; captionLanguage: string; title?: string }
@@ -131,6 +137,7 @@ export type HostRequest =
   | { id: string; type: "clearVideoCache"; videoId: string; captionLanguage: string }
   | { id: string; type: "enqueueVideo"; videoId: string; captionLanguage: string; url?: string; title?: string }
   | { id: string; type: "getQueue" }
+  | { id: string; type: "cancelQueueJob"; jobId: string; claimId: string }
   | { id: string; type: "removeQueueJob"; jobId: string }
   | { id: string; type: "retryQueueJob"; jobId: string }
   | { id: string; type: "getPersonalNotes" }
@@ -140,7 +147,7 @@ export type HostResponse =
   | { id: string; ok: true; type: "status"; installed: true; workflowVersion: string }
   | { id: string; ok: true; type: "health"; health: HostHealth }
   | { id: string; ok: true; type: "progress"; progress: HostProgress }
-  | { id: string; ok: true; type: "partialResult"; result: LearningSubtitleResult; completedBatches: number; totalBatches: number }
+  | { id: string; ok: true; type: "partialResult"; delta?: true; result: LearningSubtitleResult; completedBatches: number; totalBatches: number }
   | {
       id: string;
       ok: true;
@@ -152,6 +159,7 @@ export type HostResponse =
     }
   | { id: string; ok: true; type: "personalNotes"; notes: PersonalNote[] }
   | { id: string; ok: true; type: "personalNotesSaved" }
+  | { id: string; ok: true; type: "playlist"; videos: {videoId:string; title:string}[]; truncated:boolean }
   | { id: string; ok: true; type: "cachedVideos"; videos: CachedVideoSummary[] }
   | { id: string; ok: true; type: "cachedVideoWatched" }
   | { id: string; ok: true; type: "queue"; queue: QueueState }
@@ -199,6 +207,11 @@ export function parseHostRequest(value: unknown): HostRequest {
   if (raw.type === "getQueue") {
     return { id, type: "getQueue" };
   }
+  if (raw.type === "listPlaylist") {
+    if (typeof raw.playlistId !== "string" || !/^[a-zA-Z0-9_-]{10,100}$/.test(raw.playlistId))
+      throw Error("Invalid YouTube playlist");
+    return { id, type:"listPlaylist", playlistId:raw.playlistId };
+  }
   if (raw.type === "listCachedVideos") {
     return { id, type: "listCachedVideos" };
   }
@@ -216,6 +229,10 @@ export function parseHostRequest(value: unknown): HostRequest {
       ...(url ? { url } : {}),
       ...(title ? { title } : {}),
     };
+  }
+  if (raw.type === "cancelQueueJob") {
+    if (typeof raw.claimId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(raw.claimId)) throw Error("Invalid queue claim");
+    return {id, type:"cancelQueueJob",jobId:parseQueueJobId(raw.jobId),claimId:raw.claimId};
   }
   if (raw.type === "removeQueueJob") {
     return { id, type: "removeQueueJob", jobId: parseQueueJobId(raw.jobId) };

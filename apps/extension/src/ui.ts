@@ -13,6 +13,7 @@ export type CoachUiOptions = {
   onEnqueueVideo?: () => void;
   writeClipboard?: (text: string) => Promise<void> | void;
   notesStore?: PersonalNotesStore;
+  deferNotes?: boolean;
 };
 
 export type CoachUi = {
@@ -66,7 +67,7 @@ export function createCoachUi(doc: Document, options: CoachUiOptions = {}): Coac
     if (options.writeClipboard) {
       return Promise.resolve(options.writeClipboard(text));
     }
-    return navigator.clipboard?.writeText ? navigator.clipboard.writeText(text) : Promise.resolve();
+    return navigator.clipboard?.writeText ? navigator.clipboard.writeText(text) : Promise.reject(new Error("Clipboard unavailable"));
   }
 
   function setStatusText(message: string): void {
@@ -78,7 +79,7 @@ export function createCoachUi(doc: Document, options: CoachUiOptions = {}): Coac
     const progress = byId("ff-progress");
     const nextMessage = compactProgressMessage(message);
     progress.textContent = nextMessage ?? "";
-    progress.hidden = !nextMessage;
+    progress.hidden = !nextMessage || nextMessage.startsWith("Ready in ");
   }
 
   function applySubtitleLanguageMode(): void {
@@ -114,7 +115,14 @@ export function createCoachUi(doc: Document, options: CoachUiOptions = {}): Coac
           options.onJumpToMs?.(startMs);
         },
         onRemove: (id) => {
-          void notesController.remove(id);
+          void notesController.remove(id).then(() => {
+            if (notesController.notes().some(item => item.id === id)) return;
+            const undo = doc.createElement("button");
+            undo.textContent = "Undo";
+            undo.className = "ff-undo";
+            undo.onclick = () => void notesController.restore?.(note);
+            byId("ff-status").append(" ", undo);
+          });
         },
       })),
     );
@@ -162,6 +170,17 @@ export function createCoachUi(doc: Document, options: CoachUiOptions = {}): Coac
     applySubtitleLanguageMode();
     persistSubtitleLanguageMode();
   });
+
+  const studyViews = Array.from(root.querySelectorAll<HTMLButtonElement>("#ff-study button[aria-controls]"));
+  for (const tab of studyViews) {
+    tab.addEventListener("click", () => {
+      if (options.deferNotes && tab.getAttribute("aria-controls") === "ff-notes-list") notesController.load();
+      for (const item of studyViews) {
+        item.setAttribute("aria-pressed", String(item === tab));
+        byId(item.getAttribute("aria-controls")!).hidden = item !== tab;
+      }
+    });
+  }
 
   panelToggle.addEventListener("click", () => {
     layoutController.togglePanel();
@@ -226,7 +245,7 @@ export function createCoachUi(doc: Document, options: CoachUiOptions = {}): Coac
     mount(parent) {
       if (!doc.getElementById("ff-root")) {
         parent.appendChild(root);
-        notesController.load();
+        if (!options.deferNotes) notesController.load();
       }
     },
     togglePanel() {
@@ -241,7 +260,7 @@ export function createCoachUi(doc: Document, options: CoachUiOptions = {}): Coac
     },
     setProgress(message) {
       const progress = byId("ff-progress");
-      progress.textContent = message ?? "";
+      if (progress.textContent !== (message ?? "")) progress.textContent = message ?? "";
       progress.hidden = !message;
     },
     setError(message) {

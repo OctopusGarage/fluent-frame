@@ -3,6 +3,9 @@ export type GenerationHistoryRecord = {
   startedAt: string;
   finishedAt: string;
   elapsedMs: number;
+  duration?: number;
+  engine?: string;
+  cached?: boolean;
   status: "success" | "failed";
 };
 
@@ -46,13 +49,16 @@ export function formatDuration(ms: number): string {
   return seconds < 60 ? `${seconds}s` : `${Math.round(seconds / 60)}m`;
 }
 
-export function estimateGenerationDuration(win: Window): string | undefined {
+export function estimateGenerationDuration(win: Window, engine?:string, duration?:number): string | undefined {
   const successes = readGenerationHistory(win)
-    .filter((record) => record.status === "success" && record.elapsedMs > 0)
+    .filter(record => record.status === "success" && record.elapsedMs > 0 && !record.cached && record.engine === engine)
+    .filter(record => !duration || !record.duration || (record.duration < duration*2 && record.duration > duration/2))
     .slice(0, 10);
   if (successes.length === 0) {
     return undefined;
   }
-  const averageMs = successes.reduce((sum, record) => sum + record.elapsedMs, 0) / successes.length;
-  return formatDuration(averageMs);
+  const samples = successes.map(record => duration && record.duration
+    ? record.elapsedMs * duration / record.duration : record.elapsedMs).sort((a,b)=>a-b);
+  const middle = Math.floor(samples.length / 2);
+  return formatDuration((samples[middle]! + samples[Math.floor((samples.length - 1)/2)]!) / 2);
 }

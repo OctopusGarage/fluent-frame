@@ -377,6 +377,7 @@ test("native host executable entrypoint composes only runtime boundary modules",
     "./hostRouter.js",
     "./nativeMessaging.js",
     "./queueRuntime.js",
+    "./releaseUpdate.js",
   ]);
 });
 
@@ -457,6 +458,7 @@ test("extension runtime entrypoint composes only listener and context-menu bound
   const localRuntimeSpecifiers = findRuntimeImportSpecifiers(source).filter((specifier) => specifier.startsWith("."));
 
   assert.deepEqual(localRuntimeSpecifiers.sort(), [
+    "./backgroundLocalMessages.js",
     "./backgroundNativeMessages.js",
     "./backgroundQueueContextMenus.js",
     "./backgroundStreaming.js",
@@ -466,6 +468,7 @@ test("extension runtime entrypoint composes only listener and context-menu bound
 test("extension background listener modules share one message object guard", () => {
   const backgroundMessageGuardPath = "apps/extension/src/backgroundMessages.ts";
   const backgroundMessageModules = [
+    resolve(repoRoot, "apps/extension/src/backgroundLocalMessages.ts"),
     resolve(repoRoot, "apps/extension/src/backgroundNativeMessages.ts"),
     resolve(repoRoot, "apps/extension/src/backgroundStreaming.ts"),
   ];

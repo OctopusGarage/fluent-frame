@@ -1,4 +1,7 @@
 import type { LearningSubtitleResult } from "@fluent-frame/shared";
+import { scopeTranslation } from "./translationConfig.js";
+import { scheduleCaptions } from "./playbackRunner.js";
+import { createTranslationRunner } from "./translationRunner.js";
 import { createConfiguredRunner } from "./agentRunner.js";
 import { backfillRemoteCache } from "./cacheBackfill.js";
 import { readCachedCaptions, writeCachedCaptions } from "./captionCache.js";
@@ -22,23 +25,82 @@ export async function runVideoProcessingPipeline(
   config: HostConfig,
   input: VideoProcessingPipelineInput,
 ): Promise<ProcessVideoOutput> {
-  const runAgent = await createConfiguredRunner(config.agent, {
-    codexPath: config.codexPath,
-    claudePath: config.claudePath,
-  });
+  const scope = config.translation;
+  const preview = scope?.settings.enhance;
+  const raw = scope?.learningModel
+    ? createTranslationRunner(config, {
+        ...scope,
+        model: scope.learningModel,
+        settings: { ...scope.settings, engine: "api", mode: "learn", enhance: false },
+      })
+    : scope && !preview
+      ? createTranslationRunner(config, scope)
+      : await createConfiguredRunner(config.agent, config);
+  const plain = !!scope && !preview && scope.settings.mode !== "learn";
+  const parallel = scope && ["api", "cloud"].includes(scope.settings.engine);
+  const scheduled = scheduleCaptions(
+    raw,
+    config.playback,
+    scope?.learningModel || (parallel && !preview) ? 2 : 1,
+    plain,
+  );
+  const runAgent: typeof raw = async (text, options = {}) => {
+    if (!scope || !preview) return scheduled(text, options);
+    const { learningProfile, ...settings } = scope.settings;
+    const quick = scopeTranslation(
+      { ...config, cacheDir: scope.captions, remoteCache: { enabled: false } },
+      { ...settings, enhance: false },
+    );
+    const fast = async () => {
+      const translated = await processVideo(input.videoId, input.captionLanguage, {
+        cacheDir: quick.cacheDir,
+        cueProgress: true,
+        verifySource: true,
+        readCachedCaptions: async () => text,
+        downloadCaptions: async () => text,
+        runAgent: scheduleCaptions(
+          createTranslationRunner(quick, quick.translation!),
+          config.playback,
+          parallel ? 2 : 1,
+          true,
+        ),
+        onPartialResult: async (_, progress) => options.onPreview?.(progress),
+      });
+      if (translated.cacheHit || translated.mode === "partialFallback") {
+        const subtitles = translated.result.subtitles.filter((s) => s.chinese);
+        if (subtitles.length)
+          await options.onPreview?.({
+            output: { translationOnly: true, subtitles, phrases: [] },
+            completedBatches: 1,
+            totalBatches: 1,
+          });
+      }
+    };
+    const [learning, translation] = await Promise.allSettled([scheduled(text, options), fast()]);
+    if (learning.status === "fulfilled") return learning.value;
+    if (translation.status === "rejected") throw translation.reason;
+    throw learning.reason;
+  };
   const remoteCache = createRemoteCacheProvider(config.remoteCache);
   return processVideo(input.videoId, input.captionLanguage, {
     cacheDir: config.cacheDir,
+    cueProgress: true,
+    verifySource: Boolean(config.translation),
     ...(input.title ? { title: input.title } : {}),
     ...(remoteCache ? { remoteCache } : {}),
-    readCachedCaptions: (videoId, captionLanguage) => readCachedCaptions(config.cacheDir, videoId, captionLanguage),
-    writeCachedCaptions: (videoId, captionLanguage, captionText) => writeCachedCaptions(config.cacheDir, videoId, captionLanguage, captionText),
+    readCachedCaptions: (videoId, captionLanguage) =>
+      readCachedCaptions(config.translation?.captions ?? config.cacheDir, videoId, captionLanguage),
+    writeCachedCaptions: (videoId, captionLanguage, captionText) =>
+      writeCachedCaptions(config.translation?.captions ?? config.cacheDir, videoId, captionLanguage, captionText),
     downloadCaptions: (videoId, captionLanguage) => downloadCaptions(videoId, captionLanguage, config.ytDlpPath),
     runAgent,
     ...(input.onEvent ? { onEvent: input.onEvent } : {}),
     ...(input.onPartialResult ? { onPartialResult: input.onPartialResult } : {}),
     ...(remoteCache
-      ? { backfillRemoteCache: (result: LearningSubtitleResult) => backfillRemoteCache({ cacheDir: config.cacheDir, remoteCache, syncedResults: [result] }) }
+      ? {
+          backfillRemoteCache: (result: LearningSubtitleResult) =>
+            backfillRemoteCache({ cacheDir: config.cacheDir, remoteCache, syncedResults: [result] }),
+        }
       : {}),
   });
 }

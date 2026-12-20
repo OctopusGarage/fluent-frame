@@ -1,3 +1,4 @@
+import {matchesSource} from "./sourceDigest.js";
 import type { HostRequest, HostResponse } from "@fluent-frame/shared";
 import { clearCachedResult, listCachedVideoSummaries, markCachedVideoWatched, readCachedResult } from "./cache.js";
 import type { HostConfig } from "./config.js";
@@ -21,7 +22,7 @@ export function createCacheRequestHandler(config: HostConfig) {
     async getCachedVideo(request: GetCachedVideoRequest): Promise<HostResponse> {
       try {
         const cached = await readCachedResult(config.cacheDir, request.videoId, request.captionLanguage);
-        return cached
+        return cached && await matchesSource(config,cached)
           ? { id: request.id, ok: true, type: "result", result: cached }
           : { id: request.id, ok: true, type: "cacheMiss" };
       } catch (error) {

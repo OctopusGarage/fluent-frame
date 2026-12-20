@@ -1,0 +1,133 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+    branches: [dev]
+    paths: ['distribution/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Check version and main ancestry
+        if: github.ref_type == 'tag'
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./apps/extension/manifest.json').version")"
+          git fetch origin main --unshallow
+          git merge-base --is-ancestor HEAD FETCH_HEAD
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify:local
+      - run: pnpm exec playwright install chromium
+      - run: pnpm exec playwright test e2e/site.spec.ts e2e/extension.spec.ts
+      - run: bash distribution/build.sh
+      - run: node distribution/test-browser.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: dist/public/
+          if-no-files-found: error
+  install:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      FF_NO_OPEN: '1'
+    steps:
+      - uses: actions/checkout@v7
+        if: runner.os != 'Windows'
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+      - name: Test Unix helper in the disposable runner profile
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -eu
+          export assets="$PWD"
+          mkdir mock
+          cat >mock/curl <<'SH'
+          #!/bin/bash
+          for arg in "$@"; do
+            case "$arg" in
+              */fluent-frame/releases/latest/download/*) cp "$assets/${arg##*/}" "${!#}"; exit $?;;
+            esac
+          done
+          exec /usr/bin/curl "$@"
+          SH
+          chmod +x mock/curl
+          export PATH="$PWD/mock:$PATH"
+          if [[ "$RUNNER_OS" == macOS ]]; then brew install yt-dlp; fi
+          bash install.sh
+          cli="$HOME/.fluent-frame/release/fluentframe"
+          "$cli" doctor
+          FF_DISPOSABLE=1 bash source/distribution/test-rollback.sh
+          # Exercise the restored executable after a rejected download.
+          mv fluent-frame-helper.zip original.zip
+          echo corrupt > fluent-frame-helper.zip
+          if "$cli" update; then exit 1; fi
+          mv original.zip fluent-frame-helper.zip
+          "$cli" doctor
+          "$cli" update
+          "$cli" doctor
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            test -L "$HOME/.fluent-frame/release/yt-dlp"
+            "$HOME/.fluent-frame/release/yt-dlp" --ignore-config --list-extractors > extractors
+            grep -qi '^youtube' extractors
+          fi
+          "$cli" uninstall
+          test ! -d "$HOME/.fluent-frame/release"
+      - name: Test Windows helper in the disposable runner profile
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $assets = $PWD.Path
+          function Invoke-WebRequest {
+            param([string]$Uri, [string]$OutFile, [switch]$UseBasicParsing, [int]$TimeoutSec)
+            if ($Uri -like '*/fluent-frame/releases/latest/download/*') {
+              Copy-Item (Join-Path $assets ($Uri.Split('/')[-1])) $OutFile
+            } else {
+              Microsoft.PowerShell.Utility\Invoke-WebRequest -UseBasicParsing -TimeoutSec $TimeoutSec -Uri $Uri -OutFile $OutFile
+            }
+          }
+          & .\install.ps1
+          $cli = "$HOME\.fluent-frame\release\fluentframe.ps1"
+          & $cli doctor
+          if ($LASTEXITCODE) { throw 'Doctor failed' }
+          & $cli update
+          & $cli uninstall
+          if ($LASTEXITCODE) { throw 'Uninstall returned an error' }
+          $key = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.octopusgarage.fluent_frame'
+          if ((Test-Path $key) -and (Get-Item $key).GetValue('')) { throw 'Registration left behind' }
+          if (Test-Path "$HOME\.fluent-frame\release") { throw 'Removal failed' }
+  publish:
+    if: github.ref_type == 'tag' && github.event_name == 'push'
+    needs: install
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+      - run: sha256sum -c SHA256SUMS
+      - name: Publish verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "FluentFrame $GITHUB_REF_NAME" --notes 'Download fluent-frame-chrome.zip for live captions. For full videos and AI notes, use the [installation guide](https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md). [中文安装指南](https://octopusgarage.github.io/fluent-frame/?lang=zh#install)' \
+            fluent-frame-chrome.zip fluent-frame-helper.zip install.sh install.ps1 release.json SHA256SUMS

@@ -54,8 +54,8 @@ describe("createPopupHealth", () => {
 
     expect(document.getElementById("native-host")?.textContent).toBe("Needs setup - Native host: not connected");
     expect(document.getElementById("yt-dlp")?.dataset.state).toBe("missing");
-    expect(document.getElementById("agent")?.textContent).toBe("Needs setup - Agent: run pnpm setup");
-    expect(setStatus).toHaveBeenCalledWith("Run pnpm setup, then pnpm link:chrome <extension-id>.");
+    expect(document.getElementById("agent")?.textContent).toBe("Needs setup - Agent: check helper installation");
+    expect(setStatus).toHaveBeenCalledWith("Local helper unavailable. Open Setup & diagnostics.");
   });
 
   it("renders setup guidance when the health request rejects", async () => {
@@ -69,6 +69,6 @@ describe("createPopupHealth", () => {
 
     expect(document.getElementById("native-host")?.textContent).toBe("Needs setup - Native host: not connected");
     expect(document.getElementById("agent")?.textContent).toBe("Needs setup - Agent");
-    expect(setStatus).toHaveBeenCalledWith("Run pnpm setup, then pnpm link:chrome <extension-id>.");
+    expect(setStatus).toHaveBeenCalledWith("Local helper unavailable. Open Setup & diagnostics.");
   });
 });

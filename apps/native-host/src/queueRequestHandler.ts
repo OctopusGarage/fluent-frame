@@ -53,6 +53,14 @@ export function createQueueRequestHandler(config: HostConfig) {
         return queueErrorResponse(request.id, error);
       }
     },
+    async cancelQueueJob(request: Extract<HostRequest, {type:"cancelQueueJob"}>): Promise<HostResponse> {
+      try {
+        const queue = await runtime.store.requestCancellation(request.jobId, request.claimId);
+        return {id: request.id,ok:true,type:"queue",queue};
+      } catch(error) {
+        return queueErrorResponse(request.id,error);
+      }
+    },
     async removeQueueJob(request: RemoveQueueJobRequest): Promise<HostResponse> {
       try {
         const queue = await requestCoordinator(request.id).removeJob(request.jobId);

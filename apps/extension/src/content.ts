@@ -1,3 +1,6 @@
+import { bindVideoBookmark } from "./videoBookmark.js";
+import type { Translation } from "@fluent-frame/shared";
+import { liveTranslator } from "./browserTranslator.js";
 import { cleanVideoTitle, createContentVideoActions } from "./contentVideoActions.js";
 import { createVideoLearningSession } from "./generationSession.js";
 import { createRuntimeLearningGenerationClient, type ContentScriptRuntime } from "./learningGenerationClient.js";
@@ -25,11 +28,13 @@ const VIDEO_CARD_SELECTOR = [
 function titleForRightClickedVideo(anchor: HTMLAnchorElement): string | undefined {
   const card = anchor.closest(VIDEO_CARD_SELECTOR);
   const titleElement = card?.querySelector("#video-title, a#video-title, h3, h3 a, yt-formatted-string#video-title");
-  return cleanVideoTitle(titleElement?.textContent)
-    ?? cleanVideoTitle(anchor.getAttribute("title"))
-    ?? cleanVideoTitle(anchor.getAttribute("aria-label"))
-    ?? cleanVideoTitle(card?.querySelector("[title]")?.getAttribute("title"))
-    ?? cleanVideoTitle(card?.querySelector("[aria-label]")?.getAttribute("aria-label"));
+  return (
+    cleanVideoTitle(titleElement?.textContent) ??
+    cleanVideoTitle(anchor.getAttribute("title")) ??
+    cleanVideoTitle(anchor.getAttribute("aria-label")) ??
+    cleanVideoTitle(card?.querySelector("[title]")?.getAttribute("title")) ??
+    cleanVideoTitle(card?.querySelector("[aria-label]")?.getAttribute("aria-label"))
+  );
 }
 
 export function bootstrapContentScript(doc: Document, win: Window, runtime: ContentScriptRuntime): void {
@@ -39,35 +44,43 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
   }
   bootstrapWindow.__fluentFrameBootstrapped = true;
 
+  const storage = typeof chrome !== "undefined" ? chrome.storage : undefined;
+  let selection: Translation | undefined;
+  let loaded = !storage?.local;
   const page = createYouTubePage(doc);
   const videoActions = createContentVideoActions(runtime, {
     fallbackTitle: () => doc.title,
   });
   let lastMarkedVideoMetadataKey = "";
 
-  doc.addEventListener("contextmenu", (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) {
-      return;
-    }
-    const anchor = target.closest<HTMLAnchorElement>("a[href]");
-    if (!anchor) {
-      return;
-    }
-    let videoId: string | undefined;
-    try {
-      videoId = extractVideoIdFromUrl(anchor.href);
-    } catch {
-      return;
-    }
-    if (!videoId) {
-      return;
-    }
-    const title = titleForRightClickedVideo(anchor);
-    videoActions.rememberContextMenuLink({ videoId, url: anchor.href, ...(title ? { title } : {}) });
-  }, true);
+  doc.addEventListener(
+    "contextmenu",
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      const anchor = target.closest<HTMLAnchorElement>("a[href]");
+      if (!anchor) {
+        return;
+      }
+      let videoId: string | undefined;
+      try {
+        videoId = extractVideoIdFromUrl(anchor.href);
+      } catch {
+        return;
+      }
+      if (!videoId) {
+        return;
+      }
+      const title = titleForRightClickedVideo(anchor);
+      videoActions.rememberContextMenuLink({ videoId, url: anchor.href, ...(title ? { title } : {}) });
+    },
+    true,
+  );
 
   function markCurrentVideoMetadata(): void {
+    if (!loaded || selection?.engine === "chrome") return;
     const videoId = page.currentVideoId();
     const title = cleanVideoTitle(doc.title);
     if (!videoId || !title) {
@@ -83,6 +96,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
 
   const ui = createCoachUi(doc, {
     notesStore: createNativePersonalNotesStore(runtime),
+    deferNotes: true,
     onJumpToMs(startMs) {
       const video = page.mainVideo();
       if (video) {
@@ -96,24 +110,55 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
         return;
       }
       ui.setStatus("Adding video to queue...");
-      videoActions.enqueueVideo({ videoId, url: doc.location.href, title: doc.title }, {
-        onSuccess(message) {
-          ui.setStatus(message);
+      videoActions.enqueueVideo(
+        { videoId, url: doc.location.href, title: doc.title },
+        {
+          onSuccess(message) {
+            ui.setStatus(message);
+          },
+          onError(message) {
+            ui.setError(message);
+          },
         },
-        onError(message) {
-          ui.setError(message);
-        },
-      });
+      );
     },
   });
   ui.mount(doc.body);
+  const syncBookmark = storage?.local ? bindVideoBookmark(doc, page.currentVideoId, storage) : undefined;
 
+  function updateAction(active: boolean) {
+    const button = doc.getElementById("ff-generate");
+    const title = button?.querySelector(".ff-command-title");
+    if (!button || !title) return;
+    openPhrases = false;
+    doc.getElementById("ff-reopen")!.hidden = true;
+    const local = selection?.engine === "chrome";
+    title.textContent = local ? (active ? "Stop live translation" : "Start live translation") : "Generate subtitles";
+    button.setAttribute("aria-label", local ? title.textContent : "Generate learning subtitles");
+    if (!local) title.textContent = "Generate";
+  }
+  const stopButton = doc.getElementById("ff-stop")!;
+  const liveStatus = doc.getElementById("ff-live-status")!;
+  const live = liveTranslator(
+    doc,
+    win,
+    page.currentVideoId,
+    (message) => {
+      if (selection?.enhance) {
+        liveStatus.hidden = false;
+        liveStatus.textContent = message;
+      } else ui.setStatus(message);
+    },
+    updateAction,
+  );
   function reconcilePlayerUi(): void {
+    const isLive = live.active();
     if (!page.currentVideoId()) {
       ui.attachPlayerButton();
       return;
     }
     const video = page.mainVideo();
+    if (isLive) live.update(video);
     if (!video) {
       ui.attachPlayerButton();
       return;
@@ -123,17 +168,139 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
     ui.sync(video.currentTime * 1000);
   }
 
+  const completion = doc.querySelector<HTMLProgressElement>("#ff-completion")!;
+  let openPhrases = false;
   const session = createVideoLearningSession({
     doc,
     win,
-    generationClient: createRuntimeLearningGenerationClient(runtime),
+    engine: () => (selection ? [selection.engine, selection.mode, selection.enhance].join("/") : undefined),
+    generationClient: createRuntimeLearningGenerationClient(runtime, doc),
+    onProgress(ready, total) {
+      completion.max = Math.max(1, total);
+      completion.value = ready;
+      completion.hidden = !total;
+    },
+    onComplete(state, study) {
+      if (selection?.engine === "chrome") return;
+      openPhrases = state === "complete" && study;
+      doc.getElementById("ff-reopen")!.hidden = !openPhrases;
+      if (openPhrases || state === "partial") {
+        const label = openPhrases ? "Open phrases" : "Finish subtitles";
+        doc.querySelector("#ff-generate .ff-command-title")!.textContent = label;
+        doc.getElementById("ff-generate")!.setAttribute("aria-label", label);
+      }
+    },
+    onRunning(running) {
+      openPhrases = false;
+      completion.hidden = true;
+      stopButton.hidden = !running;
+      doc.getElementById("ff-reopen")!.hidden = true;
+      stopButton.textContent = selection?.engine === "chrome" ? "Stop AI notes" : "Stop generation";
+      const generate = doc.querySelector<HTMLButtonElement>("#ff-generate");
+      if (generate && selection?.engine !== "chrome") {
+        generate.setAttribute("aria-label", "Generate learning subtitles");
+        generate.setAttribute("aria-busy", String(running));
+        const label = generate.querySelector(".ff-command-title");
+        if (label) label.textContent = running ? "Generating…" : "Generate subtitles";
+      }
+    },
     ui,
     currentVideoId: page.currentVideoId,
     markVideoWatched(videoId, captionLanguage) {
       videoActions.markVideoWatched({ videoId, captionLanguage });
     },
-    reconcilePlayerUi,
+    reconcilePlayerUi() {
+      reconcilePlayerUi();
+      updateSyncLoop();
+    },
   });
+
+  doc.getElementById("ff-reopen")!.onclick = () => {
+    const id = page.currentVideoId();
+    if (id && !session.active()) {
+      (doc.getElementById("ff-display") as HTMLDetailsElement).open = false;
+      generate(id);
+    }
+  };
+  stopButton.addEventListener("click", () => {
+    session.cancel();
+    ui.setStatus("Generation stopped.");
+  });
+  let pending: { newValue?: unknown } | undefined;
+  function applyPending() {
+    if (!pending || live.active() || session.active()) return;
+    apply(pending.newValue);
+    pending = undefined;
+  }
+  function generate(videoId: string) {
+    applyPending();
+    if (!loaded) {
+      ui.setError("Translation settings unavailable. Reload the page.");
+      return;
+    }
+    if (selection?.engine === "chrome") {
+      if (live.active()) {
+        live.stop();
+        liveStatus.hidden = true;
+        if (!session.active()) ui.setStatus("Live translation stopped.");
+        updateSyncLoop();
+        return;
+      }
+      if (!session.active()) ui.clearResult("Starting live translation…");
+      void live.start(videoId, selection.target);
+      updateSyncLoop();
+      if (!selection.enhance || session.active()) return;
+    }
+    session.start(videoId);
+  }
+  function apply(raw: unknown) {
+    const value =
+      raw === undefined && typeof __FF_DEFAULT_TRANSLATION__ !== "undefined"
+        ? __FF_DEFAULT_TRANSLATION__
+        : (raw as Translation | undefined);
+    selection = value;
+    loaded = true;
+    const local = value?.engine === "chrome";
+    const enqueue = doc.getElementById("ff-enqueue");
+    if (enqueue) enqueue.hidden = local;
+    updateAction(false);
+    const subtitle = doc.querySelector("#ff-panel .ff-subtitle");
+
+    if (subtitle) {
+      const languages: Record<string, string> = { "zh-Hans": "简体中文", "zh-Hant": "繁體中文" };
+      subtitle.textContent = value
+        ? "English → " +
+          (languages[value.target] ??
+            new Intl.DisplayNames(["en"], { type: "language" }).of(value.target) ??
+            value.target)
+        : "English captions";
+    }
+    const translationOnly = value && value.mode !== "learn" && !value.enhance;
+    for (const item of Array.from(doc.querySelectorAll<HTMLElement>("#ff-display [data-learning-only]"))) {
+      item.hidden = Boolean(translationOnly);
+    }
+  }
+  if (storage?.local) {
+    storage.onChanged.addListener((changes, area) => {
+      if (area !== "local" || !changes.translation) return;
+      lastMarkedVideoMetadataKey = "";
+      if (live.active() || session.active()) {
+        pending = changes.translation;
+        ui.setStatus("New settings apply after the current session.");
+        return;
+      }
+      pending = undefined;
+      apply(changes.translation.newValue);
+      ui.setStatus("Translation settings updated.");
+    });
+    void storage.local.get("translation").then(
+      (data) => {
+        if (!loaded) apply(data.translation);
+      },
+      () => ui.setError("Cannot read translation settings."),
+    );
+    win.addEventListener("pagehide", () => live.stop());
+  }
 
   function bindGenerateButton(): void {
     const button = doc.getElementById("ff-generate");
@@ -143,7 +310,11 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
         ui.setError("Open a YouTube video first.");
         return;
       }
-      session.start(videoId);
+      if (openPhrases) {
+        doc.querySelector<HTMLButtonElement>('[aria-controls="ff-phrase-list"]')?.click();
+        return;
+      }
+      generate(videoId);
     });
   }
 
@@ -167,6 +338,10 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
         acknowledge({ ok: true });
         return true;
       }
+      if ((message as { type?: unknown }).type === "popupLiveState") {
+        acknowledge({ ok: true, active: live.active() });
+        return true;
+      }
       if ((message as { type?: unknown }).type !== "popupGenerate") {
         return;
       }
@@ -176,16 +351,46 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
         acknowledge({ ok: false, message: "Open a YouTube video first." });
         return true;
       }
-      session.start(videoId);
-      acknowledge({ ok: true });
+      generate(videoId);
+      acknowledge(selection?.engine === "chrome" ? { ok: true, active: live.active() } : { ok: true });
       return true;
     });
   }
 
+  let syncTimer: number | undefined;
+  function updateSyncLoop() {
+    const visible = !doc.hidden;
+    const timed =
+      live.active() ||
+      (doc.getElementById("ff-panel")?.dataset.hasResult === "true" && page.mainVideo()?.paused === false);
+    const run = visible && (timed || !bootstrapWindow.MutationObserver);
+    if (!run && syncTimer !== undefined) {
+      win.clearInterval(syncTimer);
+      syncTimer = undefined;
+    } else if (run && syncTimer === undefined) {
+      syncTimer = win.setInterval(() => {
+        reconcilePlayerUi();
+        if (!live.active() && doc.getElementById("ff-panel")?.dataset.hasResult !== "true") updateSyncLoop();
+      }, SYNC_INTERVAL_MS);
+    }
+  }
   function startSyncLoop(): void {
-    win.setInterval(() => {
-      reconcilePlayerUi();
-    }, SYNC_INTERVAL_MS);
+    const refresh = () => {
+      if (!doc.hidden) reconcilePlayerUi();
+      updateSyncLoop();
+    };
+    for (const event of [
+      "play",
+      "pause",
+      "seeked",
+      "timeupdate",
+      "loadedmetadata",
+      "ended",
+      "visibilitychange",
+      "fullscreenchange",
+    ])
+      doc.addEventListener(event, refresh, true);
+    updateSyncLoop();
   }
 
   function startPlayerObserver(): void {
@@ -199,18 +404,41 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
         return false;
       }
       const target = record.target;
-      if (target instanceof ElementCtor && target.closest("#ff-root,#ff-overlay,#ff-video-now,#ff-video-badge,#ff-panel")) {
+      if (
+        target instanceof ElementCtor &&
+        target.closest("#ff-root,#ff-overlay,#ff-video-now,#ff-video-badge,#ff-panel")
+      ) {
         return true;
       }
       const changedNodes = [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)];
-      return changedNodes.length > 0 && changedNodes.every((node) => {
-        return node instanceof ElementCtor && Boolean(node.closest("#ff-root,#ff-overlay,#ff-video-now,#ff-video-badge,#ff-panel"));
-      });
+      return (
+        changedNodes.length > 0 &&
+        changedNodes.every((node) => {
+          return (
+            node instanceof ElementCtor &&
+            Boolean(node.closest("#ff-root,#ff-overlay,#ff-video-now,#ff-video-badge,#ff-panel"))
+          );
+        })
+      );
     }
     const observer = new Observer((records) => {
       if (records.length > 0 && records.every(isExtensionOwnedMutation)) {
         return;
       }
+      if (
+        doc.hidden ||
+        !records.some((record) => {
+          const target = record.target;
+          if (!(target instanceof Element)) return false;
+          if (target.closest("#movie_player,.html5-video-player")) return true;
+          return [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)].some(
+            (node) =>
+              node instanceof Element &&
+              (node.matches("video,#movie_player,.html5-video-player") || node.querySelector("video")),
+          );
+        })
+      )
+        return;
       reconcilePlayerUi();
     });
     observer.observe(doc.body, {
@@ -223,8 +451,21 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
   }
 
   function startNavigationLoop(): void {
+    let previous = page.currentVideoId();
     win.setInterval(() => {
-      session.handleNavigation(page.currentVideoId());
+      const id = page.currentVideoId();
+      if (id !== previous) {
+        previous = id;
+        updateAction(false);
+        live.stop();
+        liveStatus.hidden = true;
+        session.handleNavigation(id);
+        reconcilePlayerUi();
+      }
+      applyPending();
+      if (!doc.hidden && doc.getElementById("ff-panel")?.dataset.hasResult === "true" && syncTimer === undefined)
+        reconcilePlayerUi();
+      syncBookmark?.();
       markCurrentVideoMetadata();
     }, 500);
   }

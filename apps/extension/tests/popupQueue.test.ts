@@ -70,7 +70,7 @@ describe("createPopupQueue", () => {
       "Queued 1 · Running 1 · Ready 1 · Failed 1",
     );
     expect(document.getElementById("queue-running")?.textContent).toBe(
-      "Generating: Long lesson - batch 2/5 - 1m ago",
+      "Generating: Long lesson - 2/5 - 1m ago",
     );
     expect(Array.from(document.querySelectorAll<HTMLElement>(".queue-job")).map((item) => item.dataset.status)).toEqual([
       "queued",

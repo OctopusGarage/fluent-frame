@@ -1,6 +1,7 @@
 import { WORKFLOW_VERSION, type HostRequest, type HostResponse } from "@fluent-frame/shared";
 import { createCacheRequestHandler } from "./cacheRequestHandler.js";
 import type { HostConfig } from "./config.js";
+import { listPlaylist } from "./playlist.js";
 import { buildHealth } from "./hostHealth.js";
 import { createNotesRequestHandler } from "./notesRequestHandler.js";
 import { handleProcessVideoRequest } from "./processVideoRequestHandler.js";
@@ -14,7 +15,7 @@ type HostRequestHandler<T extends HostRequest = HostRequest> = (
 type HostRequestContext = { config: HostConfig; logger: Logger; emit?: (response: HostResponse) => void };
 type CacheRequest = Extract<HostRequest, { type: "getCachedVideo" | "listCachedVideos" | "markCachedVideoWatched" | "clearVideoCache" }>;
 type NotesRequest = Extract<HostRequest, { type: "getPersonalNotes" | "savePersonalNotes" }>;
-type QueueRequest = Extract<HostRequest, { type: "enqueueVideo" | "getQueue" | "removeQueueJob" | "retryQueueJob" }>;
+type QueueRequest = Extract<HostRequest, { type: "enqueueVideo" | "getQueue" | "cancelQueueJob" | "removeQueueJob" | "retryQueueJob" }>;
 
 function handleCacheRequest(request: CacheRequest, { config }: HostRequestContext): Promise<HostResponse> {
   const handler = createCacheRequestHandler(config);
@@ -47,6 +48,8 @@ function handleQueueRequest(request: QueueRequest, { config }: HostRequestContex
       return handler.enqueueVideo(request);
     case "getQueue":
       return handler.getQueue(request);
+    case "cancelQueueJob":
+      return handler.cancelQueueJob(request);
     case "removeQueueJob":
       return handler.removeQueueJob(request);
     case "retryQueueJob":
@@ -62,6 +65,7 @@ const requestHandlers = {
     return { id: request.id, ok: true, type: "health", health: await buildHealth(config) };
   },
   getCachedVideo: handleCacheRequest,
+  listPlaylist: (request,{config}) => listPlaylist(request,config.ytDlpPath),
   listCachedVideos: handleCacheRequest,
   markCachedVideoWatched: handleCacheRequest,
   getPersonalNotes: handleNotesRequest,
@@ -76,6 +80,7 @@ const requestHandlers = {
   },
   enqueueVideo: handleQueueRequest,
   getQueue: handleQueueRequest,
+  cancelQueueJob: handleQueueRequest,
   removeQueueJob: handleQueueRequest,
   retryQueueJob: handleQueueRequest,
 } satisfies { [Type in HostRequest["type"]]: HostRequestHandler<Extract<HostRequest, { type: Type }>> };

@@ -29,10 +29,14 @@ export function registerStreamingPortListener(runtime: StreamingRuntime): void {
     if (contentPort.name !== "fluent-frame-process-video") {
       return;
     }
-    let nativeStream: { disconnect(): void } | undefined;
+    let nativeStream: ReturnType<typeof streamNativeRequest> | undefined;
 
     contentPort.onMessage.addListener((message: unknown) => {
-      if (!isBackgroundMessage(message) || message.type !== "processCurrentVideoStream") {
+      if (isBackgroundMessage(message) && message.type === "seek" && typeof message.positionMs === "number") {
+        nativeStream?.seek?.(message.positionMs);
+        return;
+      }
+      if (nativeStream || !isBackgroundMessage(message) || message.type !== "processCurrentVideoStream") {
         return;
       }
       let request: HostRequest;
@@ -42,17 +46,32 @@ export function registerStreamingPortListener(runtime: StreamingRuntime): void {
         postToContentPort(contentPort, createExtensionErrorResponse(error));
         return;
       }
-      nativeStream = streamNativeRequest(runtime, request, {
-        onMessage(response) {
-          if (!postToContentPort(contentPort, response)) {
-            nativeStream?.disconnect();
-            nativeStream = undefined;
-          }
+      nativeStream = streamNativeRequest(
+        runtime,
+        request,
+        {
+          onMessage(response) {
+            if (!postToContentPort(contentPort, response)) {
+              nativeStream?.disconnect();
+              nativeStream = undefined;
+            }
+          },
+          onDisconnectBeforeTerminal(requestId, reason) {
+            postToContentPort(
+              contentPort,
+              createErrorResponse(
+                requestId,
+                "NATIVE_HOST_DISCONNECTED",
+                reason && reason !== "Native host has exited."
+                  ? reason
+                  : "Local helper disconnected before generation finished.",
+              ),
+            );
+          },
         },
-        onDisconnectBeforeTerminal(requestId) {
-          postToContentPort(contentPort, createErrorResponse(requestId, "NATIVE_HOST_DISCONNECTED", "Native host disconnected"));
-        },
-      });
+        typeof message.positionMs === "number" ? message.positionMs : undefined,
+        message.captionUpdates === true,
+      );
     });
 
     contentPort.onDisconnect.addListener(() => {

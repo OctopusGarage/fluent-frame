@@ -33,9 +33,9 @@ function jobDetail(job: QueueJob): string {
   if (job.status === "running") {
     const completed = job.completedBatches ?? 0;
     if (job.totalBatches && job.totalBatches > 0) {
-      return `Generating batch ${completed}/${job.totalBatches} - updated ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
+      return `Generating ${completed}/${job.totalBatches} - updated ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
     }
-    return `Preparing batches - updated ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
+    return `Preparing captions - updated ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
   }
   return job.url || `https://www.youtube.com/watch?v=${job.videoId}`;
 }
@@ -48,9 +48,9 @@ function runningJobText(job: QueueJob): string {
   const label = jobLabel(job);
   const completed = job.completedBatches ?? 0;
   if (job.totalBatches && job.totalBatches > 0) {
-    return `Generating: ${label} - batch ${completed}/${job.totalBatches} - ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
+    return `Generating: ${label} - ${completed}/${job.totalBatches} - ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
   }
-  return `Generating: ${label} - preparing batches - ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
+  return `Generating: ${label} - preparing captions - ${formatPopupRelativeTime(job.updatedAt, { maxUnit: "minutes" })}`;
 }
 
 function timestampMs(job: QueueJob): number {
@@ -67,24 +67,29 @@ function latestJobsFirst(jobs: QueueJob[]): QueueJob[] {
 }
 
 export function createPopupQueue(deps: PopupQueueDeps) {
+  let refreshId = 0;
   async function refresh(options: { preserveStatusOnFailure?: boolean } = {}): Promise<void> {
+    const id = ++refreshId;
     try {
       const response = (await deps.runtime.sendMessage({ type: "getQueue" })) as HostResponse;
+      if (id !== refreshId) return;
       if (response?.ok && response.type === "queue") {
+        if (current && JSON.stringify(current) === JSON.stringify(response.queue)) return;
         render(response.queue);
         return;
       }
-      if (!options.preserveStatusOnFailure) {
+      if (id === refreshId && !options.preserveStatusOnFailure) {
         deps.setStatus(response && !response.ok ? response.message : "Queue refresh failed.");
       }
     } catch (error) {
-      if (!options.preserveStatusOnFailure) {
+      if (id === refreshId && !options.preserveStatusOnFailure) {
         deps.setStatus(error instanceof Error ? error.message : "Queue refresh failed.");
       }
     }
   }
 
   async function sendAction(message: unknown): Promise<void> {
+    refreshId++;
     let response: HostResponse;
     try {
       response = (await deps.runtime.sendMessage(message)) as HostResponse;
@@ -104,7 +109,35 @@ export function createPopupQueue(deps: PopupQueueDeps) {
     await refresh({ preserveStatusOnFailure: preserveStatusOnRefreshFailure });
   }
 
+  const filter = deps.doc.querySelector<HTMLSelectElement>("#queue-filter");
+  const more = deps.doc.getElementById("queue-more");
+  let current: QueueState | undefined;
+  let limit = 8;
+  filter?.addEventListener("change", () => {
+    limit = 8;
+    const list = deps.doc.getElementById("queue-list");
+    if (list) list.scrollTop = 0;
+    if (current) render(current);
+  });
+  more?.addEventListener("click", () => {
+    limit += 8;
+    if (current) render(current);
+  });
   function render(queue: QueueState): void {
+    current = queue;
+    const jobs = latestJobsFirst(queue.jobs).filter((job) => {
+      switch (filter?.value) {
+        case "active":
+          return job.status === "running" || job.status === "queued";
+        case "failed":
+          return job.status === "failed";
+        case "ready":
+          return canOpenJob(job);
+        default:
+          return true;
+      }
+    });
+    if (more) more.hidden = jobs.length <= limit;
     const summary = deps.doc.getElementById("queue-summary");
     const running = deps.doc.getElementById("queue-running");
     const list = deps.doc.getElementById("queue-list");
@@ -115,20 +148,45 @@ export function createPopupQueue(deps: PopupQueueDeps) {
     summary.textContent = `Queued ${counts.queued} · Running ${counts.running} · Ready ${counts.done} · Failed ${counts.failed}`;
     const runningJob = queue.jobs.find((job) => job.status === "running");
     running.textContent = runningJob ? runningJobText(runningJob) : "No active generation";
+    if (filter) {
+      if (!jobs.length)
+        running.textContent = queue.jobs.length ? "No jobs match this filter." : "Add a video to get started.";
+      else if (!runningJob || !jobs.includes(runningJob)) running.textContent = "";
+    }
+    const focused = deps.doc.activeElement;
+    const previous = focused?.closest<HTMLElement>("[data-job]");
+    const actionIndex = previous
+      ? Array.from(previous.querySelectorAll("button")).indexOf(focused as HTMLButtonElement)
+      : -1;
+    const offset = list.scrollTop;
     list.replaceChildren(
-      ...latestJobsFirst(queue.jobs).slice(0, 8).map((job) => {
+      ...jobs.slice(0, limit).map((job) => {
         const item = deps.doc.createElement("article");
         const text = deps.doc.createElement("div");
         const title = deps.doc.createElement("div");
         const detail = deps.doc.createElement("div");
         const actions = deps.doc.createElement("div");
         item.className = "queue-job";
+        item.dataset.job = job.id;
         item.dataset.status = job.status;
         text.className = "queue-job-text";
         title.className = "queue-job-title";
         title.textContent = jobLabel(job);
+        title.title = title.textContent;
         detail.className = "queue-job-detail";
-        detail.textContent = `${job.status} - ${jobDetail(job)}`;
+        if (canOpenJob(job)) {
+          detail.textContent = `Ready · ${formatPopupRelativeTime(job.updatedAt)}`;
+          detail.title = jobDetail(job);
+        } else if (job.status === "queued") {
+          detail.textContent = `Queued · ${formatPopupRelativeTime(job.createdAt)}`;
+        } else {
+          detail.textContent =
+            job.error === "Stopped by you"
+              ? job.error
+              : job.status === "failed"
+                ? "Failed · " + (job.error || "Try again")
+                : jobDetail(job);
+        }
         text.append(title, detail);
         actions.className = "queue-job-actions";
         if (job.status === "failed") {
@@ -144,10 +202,19 @@ export function createPopupQueue(deps: PopupQueueDeps) {
           const open = deps.doc.createElement("button");
           open.type = "button";
           open.textContent = "Open";
+          open.title = jobDetail(job);
           open.addEventListener("click", () => {
             void deps.openTab(jobDetail(job));
           });
           actions.append(open);
+        }
+        if (job.status === "running" && job.claimId) {
+          const stop = deps.doc.createElement("button");
+          stop.textContent = job.cancelRequested ? "Stopping…" : "Stop";
+          stop.disabled = Boolean(job.cancelRequested);
+          stop.title = "Stop after this batch";
+          stop.onclick = () => void sendAction({ type: "cancelQueueJob", jobId: job.id, claimId: job.claimId });
+          actions.append(stop);
         }
         if (job.status !== "running") {
           const remove = deps.doc.createElement("button");
@@ -162,6 +229,13 @@ export function createPopupQueue(deps: PopupQueueDeps) {
         return item;
       }),
     );
+    if (previous && focused) {
+      const row = Array.from(list.children).find((el) => (el as HTMLElement).dataset.job === previous.dataset.job);
+      const actions = Array.from(row?.querySelectorAll("button") ?? []);
+      const next = actions[actionIndex] ?? actions[0] ?? filter;
+      next?.focus({ preventScroll: true });
+      list.scrollTop = offset;
+    }
   }
 
   function bindUrlForm(): void {

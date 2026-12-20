@@ -70,7 +70,6 @@ describe("evaluateAgentOutputQuality", () => {
       subtitles: [{ ...goodOutput.subtitles[0]!, phraseIds: [] }, goodOutput.subtitles[1]!],
     });
 
-    expect(failures).toContain("Subtitle 1 has no phrase IDs");
     expect(failures).toContain("Phrase p1 is not referenced by any subtitle");
   });
 
@@ -86,4 +85,30 @@ describe("evaluateAgentOutputQuality", () => {
     expect(failures).toContain("English correction left the obvious error 'I gonna'");
     expect(failures).toContain("English correction left the obvious error 'need catch'");
   });
+});
+
+it("accepts translated sound cues with no cards but flags literal sound cards", () => {
+  const music = { ...goodOutput.subtitles[0]!, english: "[Music]", chinese: "[音乐]" };
+  const source = [{ ...sourceCues[0]!, text: "[Music]" }];
+  expect(evaluateAgentOutputQuality(source, {
+    subtitles: [{ ...music, phraseIds: [] }], phrases: [],
+  })).toEqual([]);
+  expect(evaluateAgentOutputQuality(source, {
+    subtitles: [music], phrases: [{ ...goodOutput.phrases[0]!, phrase: "music", meaningZh: "音乐" }],
+  })).toContain("Sound label used as a learning card");
+});
+
+it("rejects missing, reordered and duplicate rows, including crossed ownership", () => {
+  const [one, two] = goodOutput.subtitles;
+  const check = (subtitles: AgentOutput["subtitles"]) =>
+    evaluateAgentOutputQuality(sourceCues, { ...goodOutput, subtitles });
+  expect(check([one!])).toContain("Missing subtitle 2");
+  expect(check([two!,one!])).toContain("Subtitle sequence differs from the source");
+  expect(check([one!,one!])).toContain("Duplicate subtitle IDs");
+  expect(check([{...one!,phraseIds:["p2"]},{...two!,phraseIds:["p1"]}]))
+    .toContain("Subtitle 1 references another cue's phrase p2");
+  expect(check([{...one!,phraseIds:["p1","p1"]},two!])).toContain("Subtitle 1 repeats a phrase ID");
+  expect(evaluateAgentOutputQuality(sourceCues,{
+    ...goodOutput, phrases:[...goodOutput.phrases,goodOutput.phrases[0]!],
+  })).toContain("Duplicate phrase IDs");
 });

@@ -82,3 +82,28 @@ describe("findCueAtMs", () => {
     expect(cue?.text).toBe("A");
   });
 });
+
+it("cleans rolling YouTube cues and preserves deliberate repeats", () => {
+  expect(parseVtt(`WEBVTT
+
+NOTE ignored
+00:00.000 --> 00:01.000
+Not speech
+
+00:01.000 --> 00:02.000 align:start position:0%
+Rock<00:01.200><c> &amp; roll</c>
+
+00:02.000 --> 00:02.010 align:start
+Rock &amp; roll
+
+00:02.010 --> 00:03.000 align:start
+Rock &amp; roll
+<v Ann>Go!</v>
+
+00:03.000 --> 00:04.000 align:start
+Go!`)).toEqual([
+    { id: 1, startMs: 1000, endMs: 2010, text: "Rock & roll" },
+    { id: 2, startMs: 2010, endMs: 3000, text: "Go!" },
+    { id: 3, startMs: 3000, endMs: 4000, text: "Go!" },
+  ]);
+});

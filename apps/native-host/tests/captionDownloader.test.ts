@@ -22,21 +22,25 @@ afterEach(async () => {
 });
 
 describe("downloadCaptions", () => {
-  it("discovers regional SRT output for requested caption language", async () => {
+  it("accepts regional subtitles even when no video format is available", async () => {
     const ytDlpPath = await writeExecutable(
       "fake-yt-dlp.mjs",
       `#!/usr/bin/env node
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 const args = process.argv.slice(2);
-if (!args.includes("--sub-format") || !args.includes("srt") || args.includes("--convert-subs")) {
+if (!args.includes("--skip-download") || !args.includes("--ignore-no-formats-error")) {
+  console.error("Requested format is not available");
+  process.exit(1);
+}
+if (!args.includes("--sub-format") || !args.includes("srt/vtt") || args.includes("--convert-subs")) {
   process.exit(2);
 }
-writeFileSync(join(process.cwd(), "dQw4w9WgXcQ.en-US.srt"), "regional captions");
+writeFileSync(join(process.cwd(), "dQw4w9WgXcQ.en-US.srt"), "1\\n00:00:00,000 --> 00:00:01,000\\nregional captions");
 `,
     );
 
-    await expect(downloadCaptions("dQw4w9WgXcQ", "en", ytDlpPath)).resolves.toBe("regional captions");
+    await expect(downloadCaptions("dQw4w9WgXcQ", "en", ytDlpPath)).resolves.toContain("regional captions");
   });
 
   it("rejects clearly when yt-dlp produces no SRT output", async () => {
@@ -47,7 +51,7 @@ writeFileSync(join(process.cwd(), "dQw4w9WgXcQ.en-US.srt"), "regional captions")
     );
 
     await expect(downloadCaptions("dQw4w9WgXcQ", "en", ytDlpPath)).rejects.toThrow(
-      "yt-dlp did not produce an SRT caption file",
+      "No matching SRT or VTT captions found",
     );
   });
 
@@ -86,4 +90,28 @@ process.exit(1);
       "YouTube is rate-limiting subtitle downloads. Try again later.",
     );
   });
+});
+
+it("requests English variants and picks a regional track before generic captions", async () => {
+  const path = await writeExecutable("tracks.mjs", `#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+const tracks = process.argv[process.argv.indexOf("--sub-lang") + 1].split(",");
+for (const tag of ["en", "en-GB", "en-orig"]) {
+  if (!tracks.includes(tag)) process.exit(2);
+  writeFileSync("video." + tag + ".srt", "1\\n00:00:00,000 --> 00:00:01,000\\n" + tag);
+}`);
+  await expect(downloadCaptions("dQw4w9WgXcQ", "en", path)).resolves.toContain("en-GB");
+});
+
+it("converts regional VTT without ffmpeg and ignores unrelated tracks", async () => {
+  const path = await writeExecutable("tracks.mjs", `#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+writeFileSync("video.en.srt", "1\\n00:00:00,000 --> 00:00:01,000\\ngeneric");
+writeFileSync("video.en-US.srt", "invalid");
+writeFileSync("video.en-US.vtt", "WEBVTT\\n\\n00:01.120 --> 00:04.500\\n<c>Welcome</c>");
+`);
+  await expect(downloadCaptions("dQw4w9WgXcQ", "en", path)).resolves.toBe(
+    "1\n00:00:01,120 --> 00:00:04,500\nWelcome",
+  );
+  await expect(downloadCaptions("dQw4w9WgXcQ", "fr", path)).rejects.toThrow("No matching");
 });

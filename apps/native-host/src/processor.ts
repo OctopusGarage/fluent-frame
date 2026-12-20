@@ -1,4 +1,11 @@
-import { assertAgentOutput, parseSrt, WORKFLOW_VERSION, type LearningSubtitleResult, type SubtitleCue } from "@fluent-frame/shared";
+import { sourceDigest } from "./sourceDigest.js";
+import {
+  assertBatchOutput,
+  parseSrt,
+  WORKFLOW_VERSION,
+  type LearningSubtitleResult,
+  type SubtitleCue,
+} from "@fluent-frame/shared";
 import type { AgentBatchProgress, AgentRunner } from "./agentTypes.js";
 import {
   clearCachedPartialResult,
@@ -28,6 +35,8 @@ export type ProcessVideoEvent =
 
 export type ProcessVideoDeps = {
   cacheDir: string;
+  verifySource?: boolean;
+  cueProgress?: boolean;
   title?: string;
   remoteCache?: RemoteCacheProvider;
   readCachedCaptions?: (videoId: string, captionLanguage: string) => Promise<string | undefined>;
@@ -46,20 +55,13 @@ export type ProcessVideoOutput = {
   fallbackReason?: string;
 };
 
-function mergeWithSourceCues(captionText: string, subtitles: SubtitleCue[]): SubtitleCue[] {
+function mergeWithSourceCues(source: readonly SubtitleCue[], subtitles: SubtitleCue[]): SubtitleCue[] {
   const subtitleById = new Map(subtitles.map((subtitle) => [subtitle.id, subtitle]));
-  return parseSrt(captionText).map((sourceCue) => {
+  return source.map((sourceCue) => {
     const subtitle = subtitleById.get(sourceCue.id);
     return subtitle
       ? { ...subtitle, startMs: sourceCue.startMs, endMs: sourceCue.endMs }
-      : {
-          id: sourceCue.id,
-          startMs: sourceCue.startMs,
-          endMs: sourceCue.endMs,
-          english: sourceCue.text,
-          chinese: "",
-          phraseIds: [],
-        };
+      : sourceCue;
   });
 }
 
@@ -77,7 +79,7 @@ function sourceSubtitles(captionText: string): SubtitleCue[] {
 function buildLearningSubtitleResult(
   videoId: string,
   captionLanguage: string,
-  captionText: string,
+  source: SubtitleCue[],
   agentOutput: { subtitles: SubtitleCue[]; phrases: LearningSubtitleResult["phrases"] } | undefined,
 ): LearningSubtitleResult {
   return {
@@ -85,7 +87,7 @@ function buildLearningSubtitleResult(
     sourceLanguage: captionLanguage,
     workflowVersion: WORKFLOW_VERSION,
     generatedAt: new Date().toISOString(),
-    subtitles: agentOutput ? mergeWithSourceCues(captionText, agentOutput.subtitles) : sourceSubtitles(captionText),
+    subtitles: agentOutput ? mergeWithSourceCues(source, agentOutput.subtitles) : source,
     phrases: agentOutput?.phrases ?? [],
   };
 }
@@ -95,10 +97,18 @@ export async function processVideo(
   captionLanguage: string,
   deps: ProcessVideoDeps,
 ): Promise<ProcessVideoOutput> {
+  const source = deps.verifySource ? await deps.readCachedCaptions?.(videoId, captionLanguage) : undefined;
+  const matches = (result: LearningSubtitleResult) => !source || result.sourceDigest === sourceDigest(source);
   const cached = await readCacheEntry(deps.cacheDir, videoId, captionLanguage);
-  if (cached.status === "hit") {
+  if (cached.status === "hit" && matches(cached.result)) {
     await writeCachedVideoTitle(deps.cacheDir, videoId, captionLanguage, deps.title).catch(() => undefined);
-    await deps.onEvent?.({ type: "cacheStatus", localResult: true, remoteResult: false, partialResult: false, cachedBatches: 0 });
+    await deps.onEvent?.({
+      type: "cacheStatus",
+      localResult: true,
+      remoteResult: false,
+      partialResult: false,
+      cachedBatches: 0,
+    });
     return { result: cached.result, cacheHit: true, mode: "cache" };
   }
   if (cached.status === "corrupt") {
@@ -108,15 +118,22 @@ export async function processVideo(
   }
 
   const remoteResult = await deps.remoteCache?.readResult(videoId, captionLanguage).catch(() => undefined);
-  if (remoteResult) {
-    await deps.onEvent?.({ type: "cacheStatus", localResult: false, remoteResult: true, partialResult: false, cachedBatches: 0 });
+  if (remoteResult && matches(remoteResult)) {
+    await deps.onEvent?.({
+      type: "cacheStatus",
+      localResult: false,
+      remoteResult: true,
+      partialResult: false,
+      cachedBatches: 0,
+    });
     await writeCachedResult(deps.cacheDir, remoteResult);
     await writeCachedVideoTitle(deps.cacheDir, videoId, captionLanguage, deps.title).catch(() => undefined);
     return { result: remoteResult, cacheHit: true, mode: "remoteCache" };
   }
 
-  const cachedCaptionText = await deps.readCachedCaptions?.(videoId, captionLanguage).catch(() => undefined);
-  const captionText = cachedCaptionText ?? await deps.downloadCaptions(videoId, captionLanguage);
+  const cachedCaptionText =
+    source ?? (await deps.readCachedCaptions?.(videoId, captionLanguage).catch(() => undefined));
+  const captionText = cachedCaptionText ?? (await deps.downloadCaptions(videoId, captionLanguage));
   const fallbackSubtitles = sourceSubtitles(captionText);
   if (fallbackSubtitles.length === 0) {
     throw new Error("No subtitles parsed from downloaded captions");
@@ -124,14 +141,17 @@ export async function processVideo(
   if (!cachedCaptionText) {
     await deps.writeCachedCaptions?.(videoId, captionLanguage, captionText).catch(() => undefined);
   }
-  const cachedPartial = await readCachedPartialResult(deps.cacheDir, videoId, captionLanguage).catch(() => undefined);
-  const totalBatches = prepareCaptionBatches(captionText).length;
+  const digest = deps.verifySource ? { sourceDigest: sourceDigest(captionText) } : {};
+  let cachedPartial = await readCachedPartialResult(deps.cacheDir, videoId, captionLanguage).catch(() => undefined);
+  if (cachedPartial && deps.verifySource && cachedPartial.result.sourceDigest !== digest.sourceDigest)
+    cachedPartial = undefined;
+  const totalBatches = deps.cueProgress ? fallbackSubtitles.length : prepareCaptionBatches(captionText).length;
   await deps.onEvent?.({
     type: "cacheStatus",
     localResult: false,
     remoteResult: false,
     partialResult: Boolean(cachedPartial),
-    cachedBatches: cachedPartial?.completedBatches ?? 0,
+    cachedBatches: (deps.cueProgress ? cachedPartial?.output.subtitles.length : cachedPartial?.completedBatches) ?? 0,
     totalBatches,
   });
   let lastSuccessfulAgentOutput: Awaited<ReturnType<AgentRunner>> | undefined;
@@ -144,14 +164,43 @@ export async function processVideo(
       totalBatches: cachedPartial.totalBatches,
     });
   }
+  let preview: LearningSubtitleResult | undefined;
+  function withPreview(result: LearningSubtitleResult, preferLearning = false) {
+    if (!preview) return result;
+    const byId = new Map(preview.subtitles.map((c) => [c.id, c]));
+    const retained = new Set<number>();
+    const subtitles = result.subtitles.map((cue) => {
+      const old = byId.get(cue.id);
+      if (!old?.chinese || (cue.chinese && !(preferLearning && old.phraseIds.length && !cue.phraseIds.length))) return cue;
+      retained.add(cue.id);
+      return old;
+    });
+    const phrases = [...result.phrases, ...preview.phrases.filter(p=>retained.has(p.cueId))];
+    return {...result,subtitles,phrases:phrases.sort((a,b)=>a.cueId-b.cueId)};
+  }
   const runnerOptions: Parameters<AgentRunner>[1] = {
+    async onPreview({ output, completedBatches, totalBatches }) {
+      const update = buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, output);
+      preview = withPreview(update,true);
+      await deps.onEvent?.({
+        type: "partialResult",
+        result: lastSuccessfulAgentOutput
+          ? withPreview(buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, lastSuccessfulAgentOutput))
+          : preview,
+        completedBatches,
+        totalBatches,
+      });
+    },
     async onBatch(progress) {
       lastSuccessfulAgentOutput = progress.output;
-      const partialResult = buildLearningSubtitleResult(videoId, captionLanguage, captionText, progress.output);
+      const partialResult = {
+        ...buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, progress.output),
+        ...digest,
+      };
       await writeCachedPartialResult(deps.cacheDir, partialResult, progress).catch(() => undefined);
       await deps.onEvent?.({
         type: "partialResult",
-        result: partialResult,
+        result: withPreview(partialResult),
         completedBatches: progress.completedBatches,
         totalBatches: progress.totalBatches,
       });
@@ -169,10 +218,10 @@ export async function processVideo(
   const successfulAgentOutput = agentOutput && !("error" in agentOutput) ? agentOutput : undefined;
   const bestAgentOutput = successfulAgentOutput ?? lastSuccessfulAgentOutput;
   if (bestAgentOutput) {
-    assertAgentOutput(bestAgentOutput);
+    assertBatchOutput(bestAgentOutput);
   }
-  const result: LearningSubtitleResult = bestAgentOutput
-    ? buildLearningSubtitleResult(videoId, captionLanguage, captionText, bestAgentOutput)
+  const rawResult: LearningSubtitleResult = bestAgentOutput
+    ? buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, bestAgentOutput)
     : {
         videoId,
         sourceLanguage: captionLanguage,
@@ -181,6 +230,7 @@ export async function processVideo(
         subtitles: fallbackSubtitles,
         phrases: [],
       };
+  const result = { ...withPreview(rawResult), ...digest };
   if (successfulAgentOutput) {
     await writeCachedResult(deps.cacheDir, result);
     await writeCachedVideoTitle(deps.cacheDir, videoId, captionLanguage, deps.title).catch(() => undefined);
@@ -190,9 +240,18 @@ export async function processVideo(
       await deps.backfillRemoteCache?.(result).catch(() => undefined);
     }
   }
-  const mode: ProcessVideoMode = successfulAgentOutput ? "generated" : bestAgentOutput ? "partialFallback" : "sourceFallback";
+  const mode: ProcessVideoMode = successfulAgentOutput
+    ? "generated"
+    : bestAgentOutput || preview
+      ? "partialFallback"
+      : "sourceFallback";
   if (agentFailure && mode !== "generated") {
     await deps.onEvent?.({ type: "fallback", mode, reason: agentFailure });
   }
-  return { result, cacheHit: false, mode, ...(agentFailure && mode !== "generated" ? { fallbackReason: agentFailure } : {}) };
+  return {
+    result,
+    cacheHit: false,
+    mode,
+    ...(agentFailure && mode !== "generated" ? { fallbackReason: agentFailure } : {}),
+  };
 }

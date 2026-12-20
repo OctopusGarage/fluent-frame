@@ -1,3 +1,4 @@
+import { groupCards, senseKey } from "./learningGroups.js";
 import type { LearningSubtitleResult, PhraseExplanation, SubtitleCue } from "@fluent-frame/shared";
 
 export const VISIBLE_SENTENCE_COUNT = 5;
@@ -50,23 +51,34 @@ export function selectCaptionWindow(cues: SubtitleCue[], currentMs: number): Cap
   };
 }
 
-export function selectLearningEventWindow(result: LearningSubtitleResult | undefined, currentMs: number): PhraseExplanation[] {
-  if (!result || result.phrases.length === 0) {
-    return [];
-  }
-  const cueById = new Map(result.subtitles.map((subtitle) => [subtitle.id, subtitle]));
-  const events = result.phrases
+export function indexLearningEvents(result: LearningSubtitleResult | undefined) {
+  const cueById = new Map(result?.subtitles.map((subtitle) => [subtitle.id, subtitle]));
+  return (result?.phrases ?? [])
     .map((phrase) => ({ phrase, cue: cueById.get(phrase.cueId) }))
     .filter((event): event is { phrase: PhraseExplanation; cue: SubtitleCue } => Boolean(event.cue))
     .sort((left, right) => left.cue.startMs - right.cue.startMs);
-  if (events.length === 0) {
-    return [];
-  }
+}
+
+export function selectLearningEventWindow(
+  result: LearningSubtitleResult | undefined,
+  currentMs: number,
+  events = indexLearningEvents(result),
+  focused = false,
+): PhraseExplanation[] {
+  if (!result || !events.length) return [];
   const activeIndex = findActiveCueIndex(result.subtitles, currentMs);
-  const anchorMs = activeIndex >= 0 ? result.subtitles[activeIndex]?.startMs ?? currentMs : currentMs;
-  const upcoming = events.filter((event) => event.cue.endMs > anchorMs);
-  const window = upcoming.length > 0
-    ? upcoming.slice(0, VISIBLE_SENTENCE_COUNT)
-    : events.slice(Math.max(0, events.length - VISIBLE_SENTENCE_COUNT));
-  return window.map((event) => event.phrase);
+  const anchorMs = activeIndex >= 0 ? (result.subtitles[activeIndex]?.startMs ?? currentMs) : currentMs;
+  const visible: PhraseExplanation[] = [];
+  const seen = new Set<string>();
+  for (const event of events) {
+    if (focused && event.cue.startMs > currentMs + 30000) break;
+    if (event.cue.endMs <= anchorMs) continue;
+    const key = senseKey(event.phrase);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    visible.push(event.phrase);
+    if (visible.length === (focused ? 3 : VISIBLE_SENTENCE_COUNT)) break;
+  }
+  if (focused) return visible;
+  return visible.length ? visible : groupCards(events.slice(-VISIBLE_SENTENCE_COUNT).map(event => event.phrase)).map(group => group[0]!);
 }

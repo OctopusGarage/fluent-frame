@@ -1,3 +1,4 @@
+import {matchesSource} from "./sourceDigest.js";
 import { readCachedResult, writeCachedResult } from "./cache.js";
 import type { HostConfig } from "./config.js";
 import { createLogger } from "./logger.js";
@@ -12,14 +13,15 @@ async function cacheReady(
   input: { videoId: string; captionLanguage: string },
 ): Promise<boolean> {
   try {
-    if (await readCachedResult(config.cacheDir, input.videoId, input.captionLanguage)) {
+    const cached=await readCachedResult(config.cacheDir, input.videoId, input.captionLanguage);
+    if (cached && await matchesSource(config,cached)) {
       return true;
     }
     const remoteResult = await createRemoteCacheProvider(config.remoteCache)?.readResult(
       input.videoId,
       input.captionLanguage,
     );
-    if (!remoteResult) {
+    if (!remoteResult || !await matchesSource(config,remoteResult)) {
       return false;
     }
     await writeCachedResult(config.cacheDir, remoteResult);

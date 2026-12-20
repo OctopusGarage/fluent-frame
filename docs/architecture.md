@@ -1,5 +1,9 @@
 # Architecture
 
+[Provider selection and data flow](translation.md) are owned by the extension popup and native host. Chrome live translation runs in the content script and consumes active captions. The service worker reads local settings before opening a native port. An explicit native provider uses a versioned `translateV1` envelope so older hosts reject unsupported requests. Requests without a selection retain the original CLI workflow.
+
+Native variants share source captions. Each provider, target, mode, model profile, revision and enhancement choice selects a separate queue file, local result directory and optional remote prefix. Workers inherit the selected scope. A SHA-256 digest invalidates generated and partial results when the cached source changes. The host can reuse a complete remote result before downloading captions when there is no local source. Translation-only batches preserve cue IDs and timings and have empty phrase lists. Learning batches keep the existing phrase validation. Queue execution is serial within each variant.
+
 FluentFrame is split into three layers:
 
 ```text
@@ -49,7 +53,7 @@ Generate subtitles click
   -> cache lookup by video/language/workflow
   -> optional GitHub remote cache lookup
   -> yt-dlp downloads English captions as SRT
-  -> configured Codex or Claude CLI returns subtitle + phrase JSON
+  -> selected native provider returns subtitle JSON and optional phrase explanations
   -> result validator enforces schema and references
   -> source SRT timing is merged back into agent output
   -> result is cached and returned to Chrome
@@ -108,6 +112,28 @@ Duplicate clicks return the existing job state:
 
 The native host keeps queue execution serial so local Codex or Claude does not
 run multiple expensive generations at once.
+
+Queue persistence follows one internal seam:
+
+```text
+queueRunner / queueProcessor / queueCoordinator
+  -> QueueStore (queue transitions and compatible caller methods)
+  -> queueRepository (locked reread, claim fencing, atomic persistence)
+  -> shared queue parser / filesystem / jsonFile
+```
+
+`queueRepository` keeps no mirrored state. Every mutation rereads the durable
+snapshot under the queue file lock. Heartbeat, progress, success and failure
+updates use its single `updateRunning` transaction: only the matching running
+claim can invoke a transition and write. Rejected claims return `undefined`
+without writing; missing terminal jobs still throw `Queue job not found`, while
+missing heartbeat/progress jobs are no-ops. Legacy jobs without claim IDs remain
+readable and can be recovered through the existing stale-job policy.
+
+QueueStore supplies synchronous transition decisions; it does not manage file
+locks or atomic writes. No generation, logging, callbacks to observers, or stale
+recovery waits run inside repository transactions. Existing lock expiry,
+corrupt-file backup and unlocked snapshot-read behavior are preserved.
 
 On YouTube watch pages, the background service worker registers Chrome
 context-menu actions for YouTube video links and the current watch page. This

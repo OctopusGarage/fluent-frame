@@ -11,6 +11,7 @@ export type QueueJob = {
   workflowVersion: string;
   status: QueueJobStatus;
   claimId?: string;
+  cancelRequested?: boolean;
   createdAt: string;
   updatedAt: string;
   startedAt?: string;
@@ -91,6 +92,7 @@ export function parseQueueJob(value: unknown, message = "Invalid queue job"): Qu
       workflowVersion: parseNonEmptyString(value.workflowVersion, message),
       status,
       ...(claimId ? { claimId } : {}),
+      ...(status === "running" && value.cancelRequested === true ? { cancelRequested: true } : {}),
       createdAt: parseTimestamp(value.createdAt, message),
       updatedAt: parseTimestamp(value.updatedAt, message),
       ...(startedAt ? { startedAt } : {}),

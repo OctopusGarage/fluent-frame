@@ -1,9 +1,11 @@
 import type { HostRequest, HostResponse } from "@fluent-frame/shared";
 import {
+  createCancelQueueJobRequest,
   createEnqueueVideoRequest,
   createGetPersonalNotesRequest,
   createGetQueueRequest,
   createHealthCheckRequest,
+  createListPlaylistRequest,
   createListCachedVideosRequest,
   createMarkCachedVideoWatchedRequest,
   createProcessVideoRequest,
@@ -31,9 +33,11 @@ export type NativeMessageRuntime = NativeClientRuntime & {
 type BackgroundMessage = Record<string, unknown>;
 type NativeBackgroundMessage =
   | { type: "getQueue" }
+  | { type: "listPlaylist"; playlistId: unknown }
   | { type: "listCachedVideos" }
   | { type: "markCachedVideoWatched"; videoId: unknown; captionLanguage?: unknown; title?: unknown }
   | { type: "enqueueVideo"; videoId: unknown; url?: unknown; title?: unknown }
+  | { type: "cancelQueueJob"; jobId: unknown; claimId: unknown }
   | { type: "removeQueueJob"; jobId: unknown }
   | { type: "retryQueueJob"; jobId: unknown }
   | { type: "healthCheck" }
@@ -80,6 +84,8 @@ const nativeMessageHandlers = {
   getQueue: (runtime, _message, sendResponse) => {
     return forwardNativeRequest(runtime, createGetQueueRequest(), sendResponse);
   },
+  listPlaylist: (runtime, message, sendResponse) =>
+    forwardCreatedNativeRequest(runtime, () => createListPlaylistRequest(message.playlistId), sendResponse),
   listCachedVideos: (runtime, _message, sendResponse) => {
     return forwardNativeRequest(runtime, createListCachedVideosRequest(), sendResponse);
   },
@@ -104,6 +110,9 @@ const nativeMessageHandlers = {
       }),
       sendResponse,
     );
+  },
+  cancelQueueJob: (runtime, message, sendResponse) => {
+    return forwardCreatedNativeRequest(runtime, () => createCancelQueueJobRequest(message.jobId,message.claimId), sendResponse);
   },
   removeQueueJob: (runtime, message, sendResponse) => {
     return forwardCreatedNativeRequest(runtime, () => createRemoveQueueJobRequest(message.jobId), sendResponse);

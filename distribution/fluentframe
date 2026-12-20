@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+dir=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
+if [ "${1:-}" = update ]; then exec /bin/bash "$dir/install.sh"; fi
+exec "$dir/node" "$dir/manage.mjs" "$@"

@@ -35,7 +35,7 @@ export function decodeNativeMessage(buffer: Buffer): unknown {
 
 type NativeMessageReadable = AsyncIterable<Buffer | Uint8Array | string>;
 
-class NativeFrameReader {
+export class NativeFrameReader {
   private buffered = Buffer.alloc(0);
   private readonly iterator: AsyncIterator<Buffer | Uint8Array | string>;
 
@@ -68,6 +68,10 @@ function toBuffer(chunk: Buffer | Uint8Array | string): Buffer {
 
 export async function readNativeMessage(stdin: NativeMessageReadable = process.stdin): Promise<unknown> {
   const reader = new NativeFrameReader(stdin);
+  return readFrame(reader,true);
+}
+
+export async function readFrame(reader: NativeFrameReader, strict = false): Promise<unknown> {
   const header = await reader.readExact(4, "Native message buffer is missing length header");
   const length = header.readUInt32LE(0);
   if (length > INBOUND_MAX_BODY_BYTES) {
@@ -75,7 +79,7 @@ export async function readNativeMessage(stdin: NativeMessageReadable = process.s
   }
 
   const body = await reader.readExact(length, "Native message body length mismatch");
-  if (reader.hasBufferedBytes()) {
+  if (strict && reader.hasBufferedBytes()) {
     throw new Error("Native message has trailing bytes");
   }
 
