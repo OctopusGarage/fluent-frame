@@ -10,6 +10,8 @@
 
 [下载轻量版 ZIP](https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip) · [完整版安装](https://octopusgarage.github.io/fluent-frame/zh.html#install) · [升级、迁移与卸载](docs/distribution.md#中文指南)
 
+[复制 AI 安装或更新提示词](https://octopusgarage.github.io/fluent-frame/zh.html#ai-setup) · 粘贴给能操作本机的 AI 助手，或让聊天助手逐步指导。
+
 实时翻译需要视频提供英文 CC，支持 Chrome 内置翻译的设备和语言组合无需 API 密钥。把 ZIP 解压到固定目录，打开 `chrome://extensions`，启用开发者模式，加载已解压的扩展程序。固定插件，按欢迎页提示准备语言包。
 
 整片翻译和 AI 学习请直接使用完整版安装器，包含插件并自动注册助手。Mac 请先执行 `brew install yt-dlp`。首次仍需在 Chrome 手动加载一次。

@@ -12,6 +12,8 @@
 
 [Download Chrome ZIP](https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip) · [Full installer](https://octopusgarage.github.io/fluent-frame/#install) · [Update, migrate or uninstall](docs/distribution.md)
 
+[Copy an AI prompt to install or update FluentFrame](https://octopusgarage.github.io/fluent-frame/#ai-setup) · Paste it into a local agent or chat assistant for guidance.
+
 For live captions, choose a video with English CC. No API key is needed for Chrome Translator on supported devices. Extract the ZIP into a permanent folder. Open `chrome://extensions`, enable Developer mode and load that folder unpacked. Pin FluentFrame and follow the welcome page. No build tools required.
 
 For full videos or AI notes, use the helper installer. On macOS, first install yt-dlp with Homebrew (`brew install yt-dlp`). The installer includes the extension and registers the helper for the release ID. You still need to load the folder once in Chrome.

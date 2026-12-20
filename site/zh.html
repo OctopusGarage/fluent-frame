@@ -5,7 +5,7 @@
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer=""></script>
-<noscript><style>#modes,#copy,.switch,.tag{display:none}</style></noscript>
+<noscript><style>#modes,#copy,.prompt-actions,.switch,.tag{display:none}</style></noscript>
 <title>FluentFrame – YouTube 中英双语字幕翻译与英语学习 Chrome 插件</title><link rel="canonical" href="https://octopusgarage.github.io/fluent-frame/zh.html">
 <link rel="alternate" hreflang="en" href="https://octopusgarage.github.io/fluent-frame/">
 <link rel="alternate" hreflang="zh-CN" href="https://octopusgarage.github.io/fluent-frame/zh.html">
@@ -57,11 +57,23 @@
 <p>轻量版无需编程环境。下载并解压到固定目录，保留该文件夹。需要整片翻译或 AI 笔记？可直接选择完整版。</p>
 <a class="cta download" href="https://github.com/OctopusGarage/fluent-frame/releases/latest/download/fluent-frame-chrome.zip">下载 Chrome 插件 ZIP ↓</a>
 <p><a href="https://github.com/OctopusGarage/fluent-frame/releases/latest">发行记录与 SHA256 校验 ↗</a></p>
-<a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md">翻译设置与数据流向 ↗</a></div>
+<a href="https://github.com/OctopusGarage/fluent-frame/blob/main/docs/translation.md">翻译设置与数据流向 ↗</a>
+<div id="ai-setup">
+<h3>让 AI 帮你安装或更新</h3>
+<p>复制一段提示词，粘贴到能操作本机的 AI 助手中。普通聊天助手也可以逐步指导你。</p>
+<div class="prompt-actions">
+<button data-copy="install-prompt" aria-live="polite">复制安装提示词</button>
+<button data-copy="update-prompt" aria-live="polite">复制更新提示词</button>
+</div>
+<details><summary>查看安装提示词</summary>
+<p id="install-prompt">请帮我在这台电脑的桌面版 Chrome 安装 FluentFrame。先检查操作系统、架构和已有安装，避免重复安装。问我需要实时双语字幕（轻量版）还是整片翻译和 AI 学习笔记（完整版）。按 https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md 操作，从 https://github.com/OctopusGarage/fluent-frame/releases/latest 下载对应稳定版，按同版 SHA256SUMS 校验，检查脚本后再运行。轻量版将 fluent-frame-chrome.zip 解压到固定目录。完整版使用 install.sh 或 install.ps1，macOS 先检查 Homebrew 的 yt-dlp。不要关闭安全防护、读取 Cookie 或索要密钥。给我包含 manifest.json 的完整目录，指导我在 chrome://extensions 开启开发者模式并加载已解压的扩展程序。用 YouTube 英文 CC 验证双语字幕，完整版再检查助手连接。没有本机权限时请逐步指导，说明哪些步骤还没完成。</p></details>
+<details><summary>查看更新提示词</summary>
+<p id="update-prompt">请帮我把 FluentFrame 更新到最新稳定版。按 https://github.com/OctopusGarage/fluent-frame/blob/main/docs/distribution.md 检查系统、现有版本、安装方式和 Chrome 加载目录，与 https://github.com/OctopusGarage/fluent-frame/releases/latest 比较。已是最新版就停止。路径不明、源码安装或有未完成任务时先问我。保留原目录、Chrome 配置、视频库、笔记和设置，不卸载、不清空数据。手动下载时按同版 SHA256SUMS 校验，检查脚本再执行。轻量版备份后原位替换插件文件，完整版按平台更新助手和插件，旧版 Mac 使用最新安装器和 Homebrew 的 yt-dlp。不要关闭安全防护、读取 Cookie 或索要密钥。必要时指导我在 chrome://extensions 点重新加载，刷新 YouTube 并验证字幕和助手连接。报告更新前后版本、未完成步骤和失败时的恢复办法。没有本机权限时请逐步指导。</p></details>
+</div></div>
 <div class="setup"><div id="modes"><button aria-pressed="true">轻量版</button><button aria-pressed="false">macOS / Linux</button><button aria-pressed="false">Windows</button></div>
 <p id="details"></p>
 <button id="recommend" hidden=""></button>
-<div id="terminal" hidden=""><a id="review" target="_blank" rel="noopener">查看安装脚本 ↗</a><pre><code id="command"></code></pre><button id="copy" aria-live="polite">复制命令</button></div>
+<div id="terminal" hidden=""><a id="review" target="_blank" rel="noopener">查看安装脚本 ↗</a><pre><code id="command"></code></pre><button id="copy" data-copy="command" aria-live="polite">复制命令</button></div>
 <ol><li>打开 chrome://extensions 并启用开发者模式。</li>
 <li id="folder">点击「加载已解压的扩展程序」，选择包含 manifest.json 的文件夹。</li>
 <li>固定扩展，准备 Chrome 语言包。打开 YouTube 英文 CC，在面板开始翻译。</li></ol>
