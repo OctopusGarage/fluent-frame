@@ -30,10 +30,11 @@ export type ProcessVideoEvent =
       cachedBatches: number;
       totalBatches?: number;
     }
-  | { type: "partialResult"; result: LearningSubtitleResult; completedBatches: number; totalBatches: number }
+  | { type: "partialResult"; study?: boolean; result: LearningSubtitleResult; completedBatches: number; totalBatches: number }
   | { type: "fallback"; mode: Extract<ProcessVideoMode, "partialFallback" | "sourceFallback">; reason: string };
 
 export type ProcessVideoDeps = {
+  regenerate?: boolean;
   cacheDir: string;
   verifySource?: boolean;
   cueProgress?: boolean;
@@ -44,6 +45,7 @@ export type ProcessVideoDeps = {
   downloadCaptions: (videoId: string, captionLanguage: string) => Promise<string>;
   runAgent: AgentRunner;
   onEvent?: (event: ProcessVideoEvent) => Promise<void> | void;
+  usedSports?: () => boolean;
   onPartialResult?: (result: LearningSubtitleResult, progress: AgentBatchProgress) => Promise<void> | void;
   backfillRemoteCache?: (result: LearningSubtitleResult) => Promise<unknown>;
 };
@@ -99,7 +101,7 @@ export async function processVideo(
 ): Promise<ProcessVideoOutput> {
   const source = deps.verifySource ? await deps.readCachedCaptions?.(videoId, captionLanguage) : undefined;
   const matches = (result: LearningSubtitleResult) => !source || result.sourceDigest === sourceDigest(source);
-  const cached = await readCacheEntry(deps.cacheDir, videoId, captionLanguage);
+  const cached = deps.regenerate ? { status: "miss" as const } : await readCacheEntry(deps.cacheDir, videoId, captionLanguage);
   if (cached.status === "hit" && matches(cached.result)) {
     await writeCachedVideoTitle(deps.cacheDir, videoId, captionLanguage, deps.title).catch(() => undefined);
     await deps.onEvent?.({
@@ -117,7 +119,7 @@ export async function processVideo(
     throw cached.error;
   }
 
-  const remoteResult = await deps.remoteCache?.readResult(videoId, captionLanguage).catch(() => undefined);
+  const remoteResult = deps.regenerate ? undefined : await deps.remoteCache?.readResult(videoId, captionLanguage).catch(() => undefined);
   if (remoteResult && matches(remoteResult)) {
     await deps.onEvent?.({
       type: "cacheStatus",
@@ -142,7 +144,7 @@ export async function processVideo(
     await deps.writeCachedCaptions?.(videoId, captionLanguage, captionText).catch(() => undefined);
   }
   const digest = deps.verifySource ? { sourceDigest: sourceDigest(captionText) } : {};
-  let cachedPartial = await readCachedPartialResult(deps.cacheDir, videoId, captionLanguage).catch(() => undefined);
+  let cachedPartial = deps.regenerate ? undefined : await readCachedPartialResult(deps.cacheDir, videoId, captionLanguage).catch(() => undefined);
   if (cachedPartial && deps.verifySource && cachedPartial.result.sourceDigest !== digest.sourceDigest)
     cachedPartial = undefined;
   // Older checkpoints can include cues discarded by today's parser. Resuming
@@ -176,7 +178,10 @@ export async function processVideo(
     ? buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, lastSuccessfulAgentOutput)
     : undefined;
   let preview: LearningSubtitleResult | undefined;
+  const sportsSource = () => deps.usedSports?.() || cachedPartial?.result.sportsSource === "sportscore"
+    ? { sportsSource: "sportscore" as const } : {};
   function withPreview(result: LearningSubtitleResult, preferLearning = false) {
+    result = { ...result, ...sportsSource() };
     if (!preview) return result;
     // Both arrays were projected onto the same source order, even for sparse IDs.
     const prior = preview.subtitles;
@@ -205,13 +210,15 @@ export async function processVideo(
       lastSuccessfulAgentOutput = progress.output;
       const partialResult = {
         ...buildLearningSubtitleResult(videoId, captionLanguage, fallbackSubtitles, progress.output),
+        ...sportsSource(),
         ...digest,
       };
       committed = partialResult;
-      await writeCachedPartialResult(deps.cacheDir, partialResult, progress).catch(() => undefined);
+      if (!deps.regenerate) await writeCachedPartialResult(deps.cacheDir, partialResult, progress).catch(() => undefined);
       await deps.onEvent?.({
         type: "partialResult",
         result: withPreview(partialResult),
+        ...(!progress.output.translationOnly && deps.cueProgress ? { study: true } : {}),
         completedBatches: progress.completedBatches,
         totalBatches: progress.totalBatches,
       });

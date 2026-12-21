@@ -64,6 +64,10 @@ export function normalizeNativeResponse(expectedId: string, response: unknown): 
 
 async function configuredRequest(request: HostRequest): Promise<NativeRequest> {
   if (request.type === "listPlaylist") return request;
+  if (request.type === "processVideo") {
+    const { sportsLookup } = await chrome.storage.local.get("sportsLookup");
+    if (sportsLookup === true) request = { ...request, sportsLookup: true };
+  }
   const selected = await readTranslationPreference();
   if (!selected || request.type === "getPersonalNotes" || request.type === "savePersonalNotes") return request;
   if (selected.engine === "chrome") {

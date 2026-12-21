@@ -71,6 +71,40 @@ Pick **Magpie · ChatGPT learning** to generate full-video study notes. To keep 
 
 Run `FF_EVAL_ENGINE=api FF_EVAL_PROFILE=magpie pnpm eval:ai` to measure six synthetic cues. The benchmark measures the first validated cue at the playhead and time to complete all cues. It does not download a video. After installing the host, run `FF_LIVE_MAGPIE=1 pnpm exec playwright test e2e/magpie.spec.ts` to exercise the popup, the installed native helper, ChatGPT delivery and a warm-cache replay with the same sample and a temporary browser profile.
 
+## Names and video context
+
+Learning and AI correction modes can send the video title, selected names from labeled lines in the current video description, nearby speech and relevant spelling hints to the selected model. The extension omits the rest of the description and comments. Plain translation and browser-only live captions do not need the entity index. No additional model call is made for name retrieval.
+
+The helper indexes likely names across the original transcript once per job. It compares spelling, sound keys and split names. Hints are read-only suggestions. The model can still be wrong. An English name in the same sentence as a goal does not prove that person scored it. Highlights often reorder plays. The helper never equates the video clock with the match clock.
+
+To supply checked spellings, create a UTF-8 file at `~/.fluent-frame/references/VIDEO_ID.json` matching the eleven-character YouTube ID. Here is a fictional example for `abcdefghijk.json`.
+
+```json
+{
+  "version": 1,
+  "videoId": "abcdefghijk",
+  "sport": "basketball",
+  "names": [{ "name": "Alex Rivers", "zh": "亚历克斯·里弗斯", "aliases": ["Alex Rivas"] }],
+  "events": ["Rivers assists Lee"]
+}
+```
+
+Sport, Chinese labels, aliases and events are optional. Sport accepts `football` or `basketball`. Other subjects can use the same file without a sport. Files are limited to 32 KiB, 96 names, six aliases per name and 16 short text events. Keep sensitive information out of these files. Hints may go to the selected model. Reference files stay on the device and are excluded from library backups. After editing, choose **Display settings → Regenerate subtitles**. This can use model quota. Normal generation still opens existing results. Source captions stay unchanged.
+
+### Public match references
+
+Open **Setup & diagnostics → Look up football and NBA players** in the extension popup. This optional setting is off by default. For an existing result, use **Display settings → Regenerate subtitles** on the video. A checked local reference for that video takes priority. The switch applies to interactive AI correction and learning jobs. Background queue jobs, plain translation and browser-only captions do not initiate this lookup.
+
+<a href="https://sportscore.com/" rel="dofollow" title="Sports data by SportScore">Powered by SportScore</a>. This third-party [public API](https://sportscore.com/developers/) requires no key. The helper sends the sport, two predefined team identifiers and a fixed app identifier. It does not send the video URL, title, captions, account data or cookies to SportScore. As with other references, the selected AI provider can receive spelling hints. The panel credits the source when the model receives those hints. This does not certify any correction.
+
+The helper recognizes English names for selected football clubs and NBA teams. It requests up to two team orders within five seconds and checks the finished fixture against the title. Include an ISO or English date, for example **Lakers vs Nuggets Highlights December 19, 2026**. NBA dates use US Eastern time. Football uses UTC. When only a year is available, the score and at least three distinct matching surnames in the captions are required. Football uses confirmed starting lineups and listed substitutes. Basketball uses players with positive minutes. Historical fixtures, ambiguous titles and incomplete lineups may have no match.
+
+The first batch never waits for a network response. Later batches can use the lookup. Completed batches stay unchanged. The helper keeps one derived name list per team pair in `~/.fluent-frame/sports/` for reuse for seven days, checks inconclusive matches again after 15 minutes and skips expired entries. Turning the option off stops new public lookups and use of these name lists. Existing generated captions retain their content and attribution.
+
+### Optional credentialed football provider
+
+Optional football data is provided by [football-data.org](https://www.football-data.org/). The integration is off by default. Only enable it with an account that permits [match lineups](https://docs.football-data.org/general/v4/match.html). Set `FF_FOOTBALL_DATA_TOKEN` in the native helper environment. With no local reference and an explicit ISO date and score in the title, the helper may request matches for that day. It sends the API token and date range to the provider, never the video ID, title or captions. It accepts a unique finished match with matching UTC date, ordered team names, score and two starting elevens. The first batch does not wait. Late matches can guide subsequent batches only. Ambiguity, missing permissions, network errors or a 2.5-second timeout leave local processing available.
+
 ## AI enhancement and privacy
 
 Enable **Add AI learning notes** to send the full English captions to a separate learning provider. Leave **Learning model profile** blank to use the configured CLI or enter a model alias. Chrome live translation keeps running. In Chrome mode you can also specify an **AI correction profile**. This adds an independent full-video correction request stream, which may incur additional charges. Leaving both options off keeps Chrome captions in the browser.

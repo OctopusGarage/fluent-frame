@@ -139,6 +139,20 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
     if (!local) title.textContent = "Generate";
   }
   const stopButton = doc.getElementById("ff-stop")!;
+  const runningLine = doc.getElementById("ff-running")!;
+  const provider = doc.getElementById("ff-provider")!;
+  const switchButton = doc.getElementById("ff-switch")!;
+  const regenerate = doc.getElementById("ff-regenerate")!;
+  let pending: { newValue?: unknown } | undefined;
+  function notifyPopup() {
+    if (typeof chrome !== "undefined" && chrome.runtime?.id)
+      void chrome.runtime.sendMessage({ type: "taskStateChanged" }).catch(() => {});
+  }
+  function showTask(running: boolean) {
+    runningLine.hidden = !running;
+    switchButton.hidden = !pending || !(running || live.active());
+    regenerate.hidden = running || selection?.engine === "chrome";
+  }
   const liveStatus = doc.getElementById("ff-live-status")!;
   const fallback = doc.querySelector<HTMLButtonElement>("#ff-caption-fallback")!;
   const live = liveTranslator(
@@ -189,7 +203,9 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
   const session = createVideoLearningSession({
     doc,
     win,
-    engine: () => (selection ? [selection.engine, selection.mode, selection.enhance].join("/") : undefined),
+    engine: () => selection
+      ? [selection.engine, selection.mode, selection.enhance, selection.profile, selection.learningProfile].join("/")
+      : undefined,
     generationClient: createRuntimeLearningGenerationClient(runtime, doc),
     onProgress(ready, total) {
       completion.max = Math.max(1, total);
@@ -214,7 +230,14 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
       }
       fallback.hidden = selection?.engine === "chrome" || !("Translator" in win) || !canUsePlayerCaptions(message);
     },
+    onProvider(name) {
+      provider.textContent = name;
+      notifyPopup();
+    },
     onRunning(running) {
+      provider.textContent = "…";
+      showTask(running);
+      if (!running) notifyPopup();
       if (running) fallback.hidden = true;
       openPhrases = false;
       completion.hidden = true;
@@ -251,13 +274,30 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
     session.cancel();
     ui.setStatus("Generation stopped.");
   });
-  let pending: { newValue?: unknown } | undefined;
+  function switchNow() {
+    const id = page.currentVideoId();
+    if (!pending || !id) return false;
+    session.cancel();
+    live.stop();
+    liveStatus.hidden = true;
+    applyPending();
+    generate(id);
+    return true;
+  }
+  switchButton.onclick = switchNow;
+  regenerate.onclick = () => {
+    const id = page.currentVideoId();
+    if (!id || session.active() || selection?.engine === "chrome") return;
+    (doc.getElementById("ff-display") as HTMLDetailsElement).open = false;
+    generate(id, true);
+  };
   function applyPending() {
     if (!pending || live.active() || session.active()) return;
-    apply(pending.newValue);
+    const next = pending.newValue;
     pending = undefined;
+    apply(next);
   }
-  function generate(videoId: string) {
+  function generate(videoId: string, fresh = false) {
     if (!fallback.hidden && live.active()) {
       live.stop();
       updateSyncLoop();
@@ -280,7 +320,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
       updateSyncLoop();
       if (!selection.enhance || session.active()) return;
     }
-    session.start(videoId);
+    session.start(videoId, fresh);
   }
   function apply(raw: unknown) {
     const value =
@@ -289,6 +329,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
         : (raw as Translation | undefined);
     fallback.hidden = true;
     selection = value;
+    showTask(false);
     loaded = true;
     const local = value?.engine === "chrome";
     const enqueue = doc.getElementById("ff-enqueue");
@@ -315,7 +356,10 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
       if (area !== "local" || !changes.translation) return;
       lastMarkedVideoMetadataKey = "";
       if (live.active() || session.active()) {
-        pending = changes.translation;
+        pending = JSON.stringify(selection ?? null) === JSON.stringify(changes.translation.newValue ?? null)
+          ? undefined : changes.translation;
+        showTask(session.active());
+        if (!pending) { ui.setStatus("Translation settings updated."); return; }
         ui.setStatus("New settings apply after the current session.");
         return;
       }
@@ -368,6 +412,14 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
         acknowledge({ ok: true });
         return true;
       }
+      if ((message as { type?: unknown }).type === "popupTask") {
+        acknowledge({ ok: true, provider: session.active() ? provider.textContent : "", pending: Boolean(pending) });
+        return true;
+      }
+      if ((message as { type?: unknown }).type === "popupSwitch") {
+        acknowledge({ ok: switchNow() });
+        return true;
+      }
       if ((message as { type?: unknown }).type === "popupLiveState") {
         acknowledge({ ok: true, active: live.active() });
         return true;
@@ -379,6 +431,10 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
       if (!videoId) {
         ui.setError("Open a YouTube video first.");
         acknowledge({ ok: false, message: "Open a YouTube video first." });
+        return true;
+      }
+      if (session.active() && selection?.engine !== "chrome") {
+        acknowledge({ ok: false, message: "Already generating this video." });
         return true;
       }
       generate(videoId);

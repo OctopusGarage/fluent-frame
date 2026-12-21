@@ -71,7 +71,7 @@ describe("handleProcessVideoRequest", () => {
         id: "process1",
         ok: true,
         type: "progress",
-        progress: { stage: "cache", message: "Checking subtitle cache" },
+        progress: { stage: "cache", provider: "Codex CLI", message: "Checking subtitle cache" },
       },
       {
         id: "process1",
@@ -143,7 +143,7 @@ describe("handleProcessVideoRequest", () => {
         id: "process2",
         ok: true,
         type: "progress",
-        progress: { stage: "cache", message: "Checking subtitle cache" },
+        progress: { stage: "cache", provider: "Codex CLI", message: "Checking subtitle cache" },
       },
     ]);
     expect(logger.log).toHaveBeenCalledWith(expect.objectContaining({ event: "generation.failed" }));

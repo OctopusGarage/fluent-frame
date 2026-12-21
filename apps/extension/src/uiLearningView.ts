@@ -382,6 +382,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       dictionary = new Map();
       busy = false;
       allCards = result = undefined;
+      deps.byId("ff-sports-source").hidden = true;
       filters.hidden = true;
       download.disabled = true;
       deps.byId("ff-study").dataset.filtered = "false";
@@ -398,6 +399,7 @@ export function createUiLearningView(deps: UiLearningViewDeps): UiLearningView {
       deps.setProgress(message);
     },
     setResult(nextResult, message = "Learning subtitles ready") {
+      deps.byId("ff-sports-source").hidden = nextResult.sportsSource !== "sportscore";
       nextResult = withoutSoundCards(nextResult);
       if (result && result.videoId !== nextResult.videoId) {
         historyLimit = pageSize;

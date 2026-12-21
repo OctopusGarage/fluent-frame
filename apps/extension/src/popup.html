@@ -406,6 +406,9 @@
       #saved-list strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
       #saved-list a:focus-visible strong {-webkit-line-clamp:unset}
       #saved-list a:focus-visible {outline-offset:-1px}
+      #setup > label {display:flex;align-items:center;margin-top:12px;font-weight:600}
+      #setup > p {font-size:12px;color:var(--muted);line-height:1.5}
+      #setup > p a {color:var(--accent)}
       #setup-guide {font-size:12px;overflow-wrap:anywhere}
       #native-host:not([data-state="missing"]) ~ #setup-guide {display:none}
       #saved-list a:hover {color:var(--accent)}
@@ -567,6 +570,7 @@
         <button id="apply-provider" type="button" hidden>Apply settings</button>
         <button id="discard" type="button" hidden>Cancel</button>
       </div>
+      <div id="task-state" hidden><small>Running</small> · <strong id="task-provider"></strong></div>
       <button id="generate" type="button" disabled>Generate learning subtitles</button>
     </main>
     <section id="queue" hidden>
@@ -696,6 +700,8 @@
     </footer>
     <details id="setup" hidden>
       <summary>Setup &amp; diagnostics</summary>
+      <label><input type="checkbox" id="sports-lookup" disabled> <span>Look up football and NBA players</span></label>
+      <p><span>Shares team identifiers with SportScore for AI captions. Regenerate to update existing captions.</span> <a href="https://sportscore.com/" rel="dofollow noopener noreferrer" target="_blank" title="Sports data by SportScore">Powered by SportScore</a></p>
       <section aria-label="Setup status">
         <div id="native-host" class="health-line"></div>
         <div id="yt-dlp" class="health-line"></div>

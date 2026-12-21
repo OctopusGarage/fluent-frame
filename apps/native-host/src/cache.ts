@@ -64,7 +64,7 @@ function validTitle(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() && value.trim().length <= 500 ? value.trim() : undefined;
 }
 
-async function readCacheMetadata(cacheDir: string, videoId: string, captionLanguage: string): Promise<CacheMetadata> {
+export async function readCacheMetadata(cacheDir: string, videoId: string, captionLanguage: string): Promise<CacheMetadata> {
   try {
     const content = await readFile(metadataPath(cacheDir, videoId, captionLanguage), "utf8");
     const parsed = JSON.parse(content) as { lastWatchedAt?: unknown; title?: unknown };

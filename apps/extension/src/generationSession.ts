@@ -18,7 +18,7 @@ type CacheProgress = {
 
 export type VideoLearningSession = {
   active(): boolean;
-  start(videoId: string): void;
+  start(videoId: string, regenerate?: boolean): void;
   cancel(): void;
   handleNavigation(videoId: string | undefined): void;
 };
@@ -32,6 +32,7 @@ export type VideoLearningSessionDeps = {
   markVideoWatched?(videoId: string, captionLanguage: string): void;
   engine?(): string | undefined;
   onFailure?(message: string): void;
+  onProvider?(provider: string): void;
   onRunning?(running: boolean): void;
   onProgress?(ready: number, total: number): void;
   onComplete?(state: "complete" | "partial", study: boolean): void;
@@ -49,6 +50,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
         request?: ActiveLearningGeneration;
         disconnecting: boolean;
         statusPrefix?: string;
+        study?: { first: number; since: number; at: number; count: number; total: number };
         cache?: CacheProgress;
       }
     | undefined;
@@ -63,7 +65,20 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
   }
 
   function statusMessage(startedMs: number, estimate: string | undefined): string {
-    const suffix = generationProgressMessage(startedMs, estimate);
+    const study = activeGeneration?.study;
+    let suffix = generationProgressMessage(startedMs, estimate);
+    if (study) {
+      const now = Date.now();
+      const span = study.at - study.since;
+      const gained = study.count - study.first;
+      suffix = study.count + "/" + study.total + " studied · elapsed " + formatDuration(now - startedMs);
+      if (study.count < study.total && now - study.at >= 90000) {
+        suffix += " · Slow generation. Check the engine.";
+      } else if (span >= 5000 && gained > 0 && study.count < study.total) {
+        suffix += " · " + (60000 * gained / span).toFixed(1) + " cues/min · Remaining ~" +
+          formatDuration((study.total - study.count) * span / gained);
+      }
+    }
     return activeGeneration?.statusPrefix ? `${activeGeneration.statusPrefix} · ${suffix}` : suffix;
   }
 
@@ -166,12 +181,24 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     requestSequence: number,
     startedMs: number,
     estimate: string | undefined,
+    regenerate: boolean,
   ): void {
     const request = deps.generationClient.start(videoId, {
+      ...(regenerate ? { regenerate } : {}),
       onProgress(progress) {
         if (isStale(requestSequence, videoId)) {
           return;
         }
+        if (activeGeneration && progress.study && progress.totalBatches && progress.completedBatches !== undefined) {
+          const previous = activeGeneration.study;
+          const at = Date.now();
+          const count = progress.completedBatches;
+          activeGeneration.study = {
+            first: previous?.first ?? count, since: previous?.since ?? at,
+            at, count, total: progress.totalBatches,
+          };
+        }
+        if (progress.provider) deps.onProvider?.(progress.provider);
         if (progress.cache) {
           activeGeneration = activeGeneration ? { ...activeGeneration, cache: progress.cache } : activeGeneration;
           activeGeneration = activeGeneration
@@ -237,7 +264,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     }
   }
 
-  function start(videoId: string): void {
+  function start(videoId: string, regenerate = false): void {
     if (activeGeneration?.videoId === videoId) {
       deps.ui.setProgress(
         `Already generating this video · ${statusMessage(activeGeneration.startedMs, estimateGenerationDuration(deps.win, deps.engine?.(), duration()))}`,
@@ -258,7 +285,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     );
     deps.onRunning?.(true);
     startGenerationProgress(startedMs, estimate);
-    startClientRequest(videoId, requestSequence, startedMs, estimate);
+    startClientRequest(videoId, requestSequence, startedMs, estimate, regenerate);
   }
 
   function handleNavigation(videoId: string | undefined): void {

@@ -34,7 +34,17 @@ process.stdin.on("data", (chunk) => {
     return;
   }
   done = true;
-  const request = JSON.parse(input.subarray(4, 4 + length).toString("utf8"));
+  const wire = JSON.parse(input.subarray(4, 4 + length).toString("utf8"));
+  const request = wire.request ?? wire;
+  if (request.type === "processVideo" && request.videoId === "Wa27Y3MAkEo") {
+    const provider = wire.translation?.profile === "magpie" ? "Magpie · ChatGPT" : "Apple + Codex CLI";
+    const data = Buffer.from(JSON.stringify({ id: request.id, ok: true, type: "progress",
+      progress: { stage: "cache", message: "Checking subtitle cache", provider } }));
+    const size = Buffer.alloc(4);
+    size.writeUInt32LE(data.length);
+    process.stdout.write(Buffer.concat([size, data]));
+    return;
+  }
   const queueJob = {
     id: "dQw4w9WgXcQ:en:e2e",
     videoId: "dQw4w9WgXcQ",
@@ -96,6 +106,7 @@ process.stdin.on("data", (chunk) => {
     type: "result",
     result: {
       videoId: request.videoId,
+      ...(request.sportsLookup ? {sportsSource: "sportscore"} : {}),
       sourceLanguage: request.captionLanguage,
       workflowVersion: "e2e",
       generatedAt: "2026-07-18T00:00:00.000Z",
@@ -175,6 +186,55 @@ process.stdin.on("data", (chunk) => {
 
   return writeNativeHostManifests(extensionId, hostPath, "FluentFrame Playwright mock native host", extraManifestDirs);
 }
+
+test("switches a running Apple + CLI task to the saved Magpie profile from the popup", async () => {
+  const extensionPath = resolve("apps/extension/dist");
+  const discovery = await launchExtensionContext(extensionPath);
+  const extensionId = await extensionIdFromContext(discovery.context);
+  await discovery.context.close();
+  await rm(discovery.userDataDir, { recursive: true, force: true });
+
+  const hostDir = await mkdtemp(join(tmpdir(), "ff-native-host-"));
+  const testUserDataDir = await mkdtemp(join(tmpdir(), "ff-playwright-"));
+  const restoreNativeHost = await installMockNativeHost(extensionId, hostDir, [
+    join(testUserDataDir, "NativeMessagingHosts"),
+    join(testUserDataDir, "Default", "NativeMessagingHosts"),
+  ]);
+  const { context, userDataDir } = await launchExtensionContext(extensionPath, testUserDataDir);
+
+  try {
+    const video = context.pages()[0]!;
+    const popup = await context.newPage();
+    await popup.goto("chrome-extension://" + extensionId + "/popup.html");
+    await popup.evaluate(() => chrome.storage.local.set({ translation: {
+      engine: "apple", mode: "quick", profile: "default", target: "zh-Hans", enhance: true,
+    } }));
+    await video.route("https://www.youtube.com/**", route => route.fulfill({
+      contentType: "text/html", body: '<div class="html5-video-player"><video></video></div>',
+    }));
+    await video.goto("https://www.youtube.com/watch?v=Wa27Y3MAkEo");
+    await video.bringToFront();
+    await video.locator("#ff-generate").click();
+    await expect(video.locator("#ff-provider")).toHaveText("Apple + Codex CLI");
+    await popup.reload();
+    await popup.locator("#engine").selectOption("magpie");
+    await popup.locator("#apply-provider").click();
+    await expect(video.locator("#ff-switch")).toBeVisible();
+    await expect(popup.locator("#task-provider")).toHaveText("Apple + Codex CLI");
+    await expect(popup.locator("#generate")).toHaveText("Switch now");
+    await popup.locator("#generate").click();
+    await expect(video.locator("#ff-provider")).toHaveText("Magpie · ChatGPT");
+    await expect(video.locator("#ff-switch")).toBeHidden();
+    await expect(popup.locator("#task-provider")).toHaveText("Magpie · ChatGPT");
+    await video.locator("#ff-stop").click();
+    await expect(popup.locator("#task-state")).toBeHidden();
+  } finally {
+    await restoreNativeHost();
+    await context.close();
+    await rm(userDataDir, { recursive: true, force: true });
+    await rm(hostDir, { recursive: true, force: true });
+  }
+});
 
 test("loads on YouTube SPA navigation and renders subtitles through native messaging", async () => {
   const extensionPath = resolve("apps/extension/dist");
@@ -261,7 +321,20 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await evaluateSurface(page, "queued", "#ff-panel");
     await expect(page.locator("#related .ff-recommendation-queue-button")).toHaveCount(0);
 
+    const sportPopup = await context.newPage();
+    await sportPopup.goto("chrome-extension://" + extensionId + "/popup.html");
+    await sportPopup.locator("#setup summary").click();
+    const sports = sportPopup.locator("#sports-lookup");
+    await expect(sports).not.toBeChecked();
+    await sports.check();
+    await expect(sports).toBeEnabled();
+    await sportPopup.reload();
+    await expect(sports).toBeChecked();
+    await sportPopup.close();
+    await expect(page.locator("#ff-sports-source")).toBeHidden();
     await page.getByRole("button", { name: "Generate learning subtitles" }).click();
+    await expect(page.locator("#ff-sports-source a")).toBeVisible();
+    await expect(page.locator("#ff-sports-source a")).toHaveAttribute("href", "https://sportscore.com/");
     await expect(page.locator("#ff-status")).toContainText("Learning subtitles ready in");
     const level = page.locator("#ff-level");
     await expect(level).toHaveValue("useful");

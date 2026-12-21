@@ -1,3 +1,8 @@
+import { sportsReference } from "./sportsReference.js";
+import type { RawSubtitleCue } from "@fluent-frame/shared";
+import { footballReference } from "./footballReference.js";
+import { readCacheMetadata } from "./cache.js";
+import { readVideoReference, type VideoContext } from "./videoContext.js";
 import { formatCue } from "./agentBatcher.js";
 import type { LearningSubtitleResult } from "@fluent-frame/shared";
 import { scopeTranslation } from "./translationConfig.js";
@@ -12,9 +17,12 @@ import { processVideo, type ProcessVideoEvent, type ProcessVideoOutput } from ".
 import { createRemoteCacheProvider } from "./remoteCache.js";
 
 export type VideoProcessingPipelineInput = {
+  sportsLookup?: boolean;
+  regenerate?: boolean;
   videoId: string;
   captionLanguage: string;
   title?: string;
+  pageNames?: string[];
   onEvent?: (event: ProcessVideoEvent) => Promise<void> | void;
   onPartialResult?: (
     result: LearningSubtitleResult,
@@ -39,11 +47,32 @@ export async function runVideoProcessingPipeline(
       : await createConfiguredRunner(config.agent, config);
   const plain = !!scope && !preview && scope.settings.mode !== "learn";
   const parallel = scope && ["api", "cloud"].includes(scope.settings.engine);
+  // Resolve once, only after the result cache misses. Share across learning and refinement.
+  let context: Promise<VideoContext> | undefined;
+  let usedSports = false;
+  function loadContext(cues: RawSubtitleCue[]) {
+    return context ??= Promise.all([
+      readVideoReference(config.dataDir, input.videoId),
+      input.title ? undefined : readCacheMetadata(config.cacheDir, input.videoId, input.captionLanguage).catch(() => undefined),
+    ]).then(async ([reference, metadata]) => {
+      const title = input.title || metadata?.title || "";
+      const base = { title, names: input.pageNames ?? [] };
+      if (reference) return { ...base, reference };
+      if (input.sportsLookup) {
+        const sports = await sportsReference(config.dataDir, title, cues, config.playback?.signal);
+        if (sports.reference || sports.lookup)
+          return { ...base, ...sports, onReference: () => { usedSports = true; } };
+      }
+      const token = process.env.FF_FOOTBALL_DATA_TOKEN;
+      return token ? { ...base, lookup: footballReference(title, token, config.playback?.signal) } : base;
+    });
+  }
   const scheduled = scheduleCaptions(
     raw,
     config.playback,
     scope?.learningModel || (parallel && !preview) ? 2 : 1,
     plain,
+    !plain || scope?.settings.mode === "refine" ? loadContext : undefined,
   );
   const runAgent: typeof raw = async (text, options = {}) => {
     if (!scope || !preview) return scheduled(text, options);
@@ -55,6 +84,7 @@ export async function runVideoProcessingPipeline(
     const fast = async () => {
       const translated = await processVideo(input.videoId, input.captionLanguage, {
         cacheDir: quick.cacheDir,
+        usedSports: () => usedSports,
         cueProgress: true,
         verifySource: true,
         readCachedCaptions: async () => text,
@@ -64,6 +94,7 @@ export async function runVideoProcessingPipeline(
           config.playback,
           parallel ? 2 : 1,
           true,
+          settings.mode === "refine" ? loadContext : undefined,
         ),
         onPartialResult: async (_, progress) => options.onPreview?.(progress),
       });
@@ -84,6 +115,8 @@ export async function runVideoProcessingPipeline(
   };
   const remoteCache = createRemoteCacheProvider(config.remoteCache);
   return processVideo(input.videoId, input.captionLanguage, {
+    regenerate: input.regenerate === true,
+    usedSports: () => usedSports,
     cacheDir: config.cacheDir,
     cueProgress: true,
     verifySource: Boolean(config.translation),

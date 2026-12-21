@@ -55,6 +55,43 @@ const health = createPopupHealth({
   setStatus: statusFor("translate"),
 });
 
+const sports = document.querySelector<HTMLInputElement>("#sports-lookup");
+if (sports && chrome.storage?.local) {
+  void chrome.storage.local.get("sportsLookup").then(({ sportsLookup }) => {
+    sports.checked = sportsLookup === true;
+    sports.disabled = false;
+  }).catch(() => setStatus("Cannot read sports settings"));
+  sports.addEventListener("change", async () => {
+    sports.disabled = true;
+    try {
+      await chrome.storage.local.set({ sportsLookup: sports.checked });
+    } catch {
+      sports.checked = !sports.checked;
+      setStatus("Cannot save sports settings");
+    } finally {
+      sports.disabled = false;
+    }
+  });
+}
+
+const generateButton = document.getElementById("generate")!;
+let taskRevision = 0;
+async function refreshTask() {
+  const revision = ++taskRevision;
+  const task = await tabs.readTask();
+  if (revision !== taskRevision) return;
+  const label = document.getElementById("task-provider")!;
+  label.textContent = typeof task?.provider === "string" ? task.provider : "";
+  document.getElementById("task-state")!.hidden = !label.textContent;
+  if (generateButton.dataset.repair) return;
+  if (task?.pending) {
+    generateButton.dataset.switch = "true";
+    generateButton.textContent = "Switch now";
+  } else if (generateButton.dataset.switch) {
+    location.reload();
+  }
+}
+
 document.getElementById("generate")?.addEventListener("click", async () => {
   if (document.getElementById("generate")!.dataset.repair) {
     const setup = document.querySelector<HTMLDetailsElement>("#setup")!;
@@ -62,7 +99,9 @@ document.getElementById("generate")?.addEventListener("click", async () => {
     document.getElementById("refresh-health")!.focus();
     return;
   }
-  await tabs.generate();
+  if (generateButton.dataset.switch) await tabs.switchTask();
+  else await tabs.generate();
+  await refreshTask();
 });
 
 document.getElementById("toggle-page-pane")?.addEventListener("click", async () => {
@@ -99,6 +138,12 @@ void bindProviders(setStatus)
         label.hidden = false;
       })
       .catch(() => {});
+    if (!location.hash) {
+      chrome.runtime.onMessage?.addListener((message) => {
+        if (message?.type === "taskStateChanged") void refreshTask();
+      });
+      void refreshTask();
+    }
     if (!native) {
       void tabs.readLiveState();
       document.querySelector<HTMLButtonElement>('[aria-controls="queue"]')!.hidden = true;

@@ -23,12 +23,13 @@ function optionalNativeText(value: unknown, mode: "drop" | "truncate"): string |
   return mode === "truncate" ? trimmed.slice(0, NATIVE_OPTIONAL_TEXT_MAX_LENGTH) : undefined;
 }
 
-export function createProcessVideoRequest(videoId: unknown, stream = false): HostRequest {
+export function createProcessVideoRequest(videoId: unknown, stream = false, regenerate = false): HostRequest {
   return {
     id: createRequestId(),
     type: "processVideo",
     videoId: parseYoutubeVideoId(videoId),
     captionLanguage: "en",
+    ...(regenerate ? { regenerate: true } : {}),
     ...(stream ? { stream: true } : {}),
   };
 }

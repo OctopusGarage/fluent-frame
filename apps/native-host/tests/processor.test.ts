@@ -930,3 +930,33 @@ it("keeps sparse previews on the original timeline without persisting speculativ
   const checkpoint = await readCachedPartialResult(dir, video, "en");
   expect(checkpoint?.output.subtitles.map(c => c.id)).toEqual([2]);
 });
+
+it("regenerates from saved English captions without replacing a good result on failure", async () => {
+  const id = "dQw4w9WgXcQ";
+  const deps = {
+    cacheDir: dir,
+    readCachedCaptions: async () => "1\n00:00:00,000 --> 00:00:01,000\nNice pass.\n",
+    downloadCaptions: async (): Promise<string> => { throw Error("unexpected download"); },
+    runAgent: async () => ({
+      translationOnly: true,
+      subtitles: [{ id: 1, startMs: 0, endMs: 1000, english: "Nice pass.", chinese: "妙传。", phraseIds: [] }],
+      phrases: [],
+    }),
+  };
+  const first = await processVideo(id, "en", deps);
+  const failed = await processVideo(id, "en", {
+    ...deps, regenerate: true, runAgent: async () => { throw Error("offline"); },
+  });
+  expect(failed.mode).toBe("sourceFallback");
+  expect((await processVideo(id, "en", deps)).result).toEqual(first.result);
+  const fresh = await processVideo(id, "en", {
+    ...deps, regenerate: true, runAgent: async (_, opts) => {
+      expect(opts?.resumeFrom).toBeUndefined();
+      const output = await deps.runAgent();
+      output.subtitles[0]!.chinese = "传得漂亮。";
+      return output;
+    },
+  });
+  expect(fresh.mode).toBe("generated");
+  expect((await processVideo(id, "en", deps)).result.subtitles[0]?.chinese).toBe("传得漂亮。");
+});

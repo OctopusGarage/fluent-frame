@@ -31,7 +31,10 @@ export type ContentScriptRuntime = {
 };
 
 export type LearningGenerationHandlers = {
+  regenerate?: boolean;
   onProgress(progress: {
+    provider?: string;
+    study?: boolean;
     message: string;
     completedBatches?: number;
     totalBatches?: number;
@@ -76,6 +79,8 @@ function handleResponse(
   if (response.type === "progress") {
     handlers.onProgress({
       message: response.progress.message,
+      ...(response.progress.study ? { study: true } : {}),
+      ...(response.progress.provider ? { provider: response.progress.provider } : {}),
       ...(response.progress.completedBatches === undefined
         ? {}
         : { completedBatches: response.progress.completedBatches }),
@@ -101,12 +106,33 @@ function handleResponse(
   }
 }
 
+// Only use the active watch page. Never send a raw description, links, comments or sidebar text.
+export function videoMetadata(doc: Document, videoId: string) {
+  const watch = doc.querySelector("ytd-watch-flexy[video-id]");
+  if (!watch || watch.getAttribute("video-id") !== videoId) return {};
+  const title = watch.querySelector("ytd-watch-metadata h1")?.textContent?.trim().slice(0, 300);
+  const description = watch.querySelector("ytd-watch-metadata #description-inline-expander")?.textContent?.slice(0, 5000);
+  const pageNames = new Set<string>();
+  for (const line of description?.split(/\r?\n/) ?? []) {
+    const list = line.match(/^\s*(?:line[ -]?ups?|starting (?:xi|five|11)|starters|subs(?:titutes)?|bench|players|cast|guests?)\s*[:：]\s*(.+)/i);
+    if (!list) continue;
+    for (const item of list[1]!.split(/[,;|、]/)) {
+      const name = item.trim().replace(/^#?\d+[.)]?\s+/, "");
+      if (/^\p{Lu}[\p{L}\p{M}’'-]+(?: +\p{Lu}[\p{L}\p{M}’'-]+){0,3}$/u.test(name) && name.length <= 60)
+        pageNames.add(name);
+      if (pageNames.size === 48) break;
+    }
+  }
+  return { ...(title ? { title } : {}), ...(pageNames.size ? { pageNames: [...pageNames].slice(0, 48) } : {}) };
+}
+
 export function createRuntimeLearningGenerationClient(
   runtime: ContentScriptRuntime,
   doc?: Document,
 ): LearningGenerationClient {
   return {
     start(videoId, handlers) {
+      const options = handlers.regenerate ? { regenerate: true } : {};
       if (runtime.connect) {
         try {
           const port = runtime.connect({ name: "fluent-frame-process-video" });
@@ -153,6 +179,8 @@ export function createRuntimeLearningGenerationClient(
           });
           port.postMessage({
             type: "processCurrentVideoStream",
+            ...options,
+            ...(doc ? videoMetadata(doc, videoId) : {}),
             videoId,
             ...(doc ? { positionMs: position(), captionUpdates: true } : {}),
           });
@@ -172,7 +200,7 @@ export function createRuntimeLearningGenerationClient(
         }
       }
       try {
-        runtime.sendMessage({ type: "processCurrentVideo", videoId }, (response: HostResponse | undefined) => {
+        runtime.sendMessage({ type: "processCurrentVideo", videoId, ...options }, (response: HostResponse | undefined) => {
           const error = runtime.lastError;
           if (error) {
             handlers.onError(error.message ?? "Local helper failed");

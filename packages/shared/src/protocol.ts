@@ -40,6 +40,7 @@ export type PhraseExplanation = {
 };
 
 export type LearningSubtitleResult = {
+  sportsSource?: "sportscore";
   sourceDigest?: string;
   videoId: string;
   sourceLanguage: string;
@@ -112,6 +113,8 @@ export type HostHealth = {
 };
 
 export type HostProgress = {
+  provider?: string;
+  study?: boolean;
   stage: "cache" | "download" | "agent" | "codex" | "done";
   message: string;
   completedBatches?: number;
@@ -133,7 +136,7 @@ export type HostRequest =
   | { id: string; type: "listCachedVideos" }
   | { id: string; type: "getCachedVideo"; videoId: string; captionLanguage: string }
   | { id: string; type: "markCachedVideoWatched"; videoId: string; captionLanguage: string; title?: string }
-  | { id: string; type: "processVideo"; videoId: string; captionLanguage: string; stream?: boolean }
+  | { id: string; type: "processVideo"; videoId: string; captionLanguage: string; stream?: boolean; sportsLookup?: boolean; regenerate?: boolean; title?: string; pageNames?: string[] }
   | { id: string; type: "clearVideoCache"; videoId: string; captionLanguage: string }
   | { id: string; type: "enqueueVideo"; videoId: string; captionLanguage: string; url?: string; title?: string }
   | { id: string; type: "getQueue" }
@@ -264,6 +267,11 @@ export function parseHostRequest(value: unknown): HostRequest {
       type: "processVideo",
       videoId: parseYoutubeVideoId(raw.videoId),
       captionLanguage: parseCaptionLanguage(raw.captionLanguage),
+      ...(typeof raw.title === "string" && raw.title.length <= 300 && raw.title.trim() ? { title: raw.title.trim() } : {}),
+      ...(Array.isArray(raw.pageNames) ? { pageNames: raw.pageNames.slice(0, 48).filter((n): n is string =>
+        typeof n === "string" && n.length <= 60 && /^[\p{L}][\p{L}\p{M} .’'-]+$/u.test(n)) } : {}),
+      ...(raw.sportsLookup === true ? { sportsLookup: true } : {}),
+      ...(raw.regenerate === true ? { regenerate: true } : {}),
       ...(raw.stream === true ? { stream: true } : {}),
     };
   }

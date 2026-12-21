@@ -25,6 +25,13 @@ export async function handleProcessVideoRequest(
   context: { config: HostConfig; logger: Logger; emit?: (response: HostResponse) => void },
 ): Promise<HostResponse> {
   const { config, logger, emit } = context;
+  const settings = config.translation?.settings;
+  const cli = config.agent === "claude" ? "Claude CLI" : "Codex CLI";
+  const api = (profile: string) => profile === "magpie" ? "Magpie · ChatGPT" : "API · " + profile;
+  const base = !settings ? cli : settings.engine === "api" ? api(settings.profile)
+    : settings.engine === "apple" ? "Apple" : settings.engine === "google" ? "Google"
+    : settings.engine === "cloud" ? "Google Cloud" : cli;
+  const provider = settings?.enhance ? base + " + " + (settings.learningProfile ? api(settings.learningProfile) : cli) : base;
   try {
     await logger.log({
       level: "info",
@@ -40,12 +47,16 @@ export async function handleProcessVideoRequest(
         id: request.id,
         ok: true,
         type: "progress",
-        progress: { stage: "cache", message: "Checking subtitle cache" },
+        progress: { stage: "cache", provider, message: "Checking subtitle cache" },
       });
     }
     const output = await runVideoProcessingPipeline(config, {
       videoId: request.videoId,
       captionLanguage: request.captionLanguage,
+      sportsLookup: request.sportsLookup === true,
+      regenerate: request.regenerate === true,
+      ...(request.title ? { title: request.title } : {}),
+      ...(request.pageNames ? { pageNames: request.pageNames } : {}),
       ...(request.stream
         ? {
             onEvent(event) {
@@ -86,6 +97,7 @@ export async function handleProcessVideoRequest(
                   type: "progress",
                   progress: {
                     stage: "agent",
+                    ...(event.study ? { study: true } : {}),
                     message: `Part ${event.completedBatches} of ${event.totalBatches} ready`,
                     completedBatches: event.completedBatches,
                     totalBatches: event.totalBatches,

@@ -61,8 +61,11 @@ export function createCoachRoot(doc: Document): HTMLElement {
         </button>
       </div>
       <div id="ff-live-status" role="status" hidden></div>
+      <div id="ff-running" hidden><span class="ff-setting-label">Running</span> · <strong id="ff-provider"></strong></div>
+      <button type="button" id="ff-switch" hidden>Switch now</button>
       <button type="button" id="ff-stop" hidden>Stop generation</button>
       <div id="ff-status" role="status">Ready</div>
+      <div id="ff-sports-source" hidden><a href="https://sportscore.com/" rel="dofollow noopener noreferrer" target="_blank" title="Sports data by SportScore">Powered by SportScore</a></div>
       <button type="button" id="ff-caption-fallback" hidden>Translate English CC with Chrome</button>
       <progress id="ff-completion" hidden aria-label="Generation progress"></progress>
       <div id="ff-progress" aria-live="off" hidden></div>
@@ -70,6 +73,7 @@ export function createCoachRoot(doc: Document): HTMLElement {
       <details id="ff-display">
         <summary>Display settings</summary>
         <button type="button" id="ff-reopen" hidden>Reload subtitles</button>
+        <button type="button" id="ff-regenerate" title="Use original captions and generate fresh results">Regenerate subtitles</button>
         <div class="ff-control-row">
           <button id="ff-toggle-overlay" class="ff-quiet-button" type="button" aria-pressed="false">
             <span class="ff-command-title">Subtitles</span>

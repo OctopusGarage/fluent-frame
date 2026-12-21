@@ -60,6 +60,7 @@ test("Magpie preset delivers streamed learning notes through the installed host,
       await page.goto("https://www.youtube.com/watch?v=" + videoId);
       const start = Date.now();
       await page.locator("#ff-generate").click();
+      await expect(page.locator("#ff-provider")).toHaveText("Magpie · ChatGPT");
       await expect(page.locator("#ff-chinese")).toHaveText(/\p{Script=Han}/u, { timeout: 60000 });
       await expect(page.locator("#ff-current-phrase .ff-current-phrase-item").first()).toBeVisible();
       const firstMs = Date.now() - start;
@@ -69,7 +70,14 @@ test("Magpie preset delivers streamed learning notes through the installed host,
       const warm = Date.now();
       await page.locator("#ff-generate").click();
       await expect(page.locator("#ff-status")).toContainText("Learning subtitles ready", { timeout: 5000 });
-      console.log({ firstMs, totalMs, warmMs: Date.now() - warm });
+      const warmMs = Date.now() - warm;
+      await page.locator("#ff-display summary").click();
+      const fresh = Date.now();
+      await page.locator("#ff-regenerate").click();
+      await expect(page.locator("#ff-provider")).toHaveText("Magpie · ChatGPT");
+      await expect(page.locator("#ff-chinese")).toHaveText(/\p{Script=Han}/u, { timeout: 60000 });
+      await expect(page.locator("#ff-status")).toContainText("Learning subtitles ready", { timeout: 60000 });
+      console.log({ firstMs, totalMs, warmMs, regenerateMs: Date.now() - fresh });
     } finally {
       await context.close();
     }

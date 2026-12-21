@@ -207,6 +207,10 @@ const labels: Record<string, string> = {
   "Show / hide panel": "显示或隐藏面板",
   "Reset page pane layout": "重置面板布局",
   "Reset layout": "重置布局",
+  "Look up football and NBA players": "查询足球和 NBA 比赛球员名单",
+  "Shares team identifiers with SportScore for AI captions. Regenerate to update existing captions.": "仅向 SportScore 发送球队标识，辅助 AI 校对人名。已有字幕需重新生成。",
+  "Cannot read sports settings": "读取赛事设置失败",
+  "Cannot save sports settings": "保存赛事设置失败",
   "Setup & diagnostics": "设置与诊断",
   "Setup status": "配置状态",
   "Refresh status": "刷新状态",
@@ -277,6 +281,12 @@ const labels: Record<string, string> = {
   Play: "播放",
   Replay: "回看",
   "Open phrases": "查看短语",
+  "Running": "正在使用",
+  "Slow generation. Check the engine.": "生成较慢，请检查当前引擎。",
+  "Switch now": "立即切换并生成",
+  "Regenerate subtitles": "重新生成字幕",
+  "Use original captions and generate fresh results": "复用原文字幕，重新生成翻译或学习资料",
+  "Already generating this video.": "该视频正在生成中。",
   "Reload subtitles": "重新加载字幕",
   "Finish subtitles": "补全字幕",
   "Add note": "添加笔记",
@@ -429,6 +439,9 @@ export function chinese(text: string): string {
     .replace(/^Preparing captions - updated /, "准备字幕 · 更新于 ")
     .replace(/^Resuming$/, "继续生成")
     .replace(/^(\d+(?:\/\d+)?) saved$/, "已保存 $1")
+    .replace(/^(\d+\/\d+) studied$/, "学习字幕已处理 $1")
+    .replace(/^([\d.]+) cues\/min$/, "每分钟 $1 条")
+    .replace(/^Remaining ~/, "预计剩余约 ")
     .replace(/^(\d+\/\d+) translated$/, "已翻译 $1")
     .replace(/^elapsed /, "已用时 ")
     .replace(/^ETA about /, "预计用时 ")

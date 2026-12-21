@@ -1047,6 +1047,10 @@
 #ff-status .ff-undo {font:inherit;background:transparent;color:#86e6ca;min-height:28px;padding:3px 8px;border:1px solid #41776b;border-radius:6px;cursor:pointer}
 #ff-panel #ff-completion {width:100%;height:5px;border:0;border-radius:5px;overflow:hidden;accent-color:#86e6ca;margin-top:8px}
 #ff-panel #ff-completion[hidden]{display:none!important}
+#ff-panel #ff-running {font-size:12px; margin-top:8px; overflow-wrap:anywhere}
+#ff-panel #ff-running strong {color:#86e6ca}
+#ff-panel #ff-switch:not([hidden]) {background:#86e6ca;color:#101722;border:0;border-radius:8px;padding:6px 12px;margin:8px 6px 0 0;cursor:pointer}
+#ff-panel #ff-regenerate:not([hidden]),
 #ff-panel #ff-reopen:not([hidden]) {font:inherit;color:#86e6ca;background:transparent;border:0;min-height:30px;cursor:pointer}
 #ff-bookmark-inline {
   display:inline-flex; align-items:center; padding:5px 12px; margin:6px 0;
@@ -1074,3 +1078,4 @@
 .ff-occurrences summary { cursor: pointer; }
 .ff-occurrences button { margin: 6px 6px 0 0; font-variant-numeric: tabular-nums; }
 #ff-panel:has(#ff-ipa:not(:checked)) .ff-pronunciation { display: none; }
+#ff-sports-source a { color: #89e4cc; font-size: 12px; }

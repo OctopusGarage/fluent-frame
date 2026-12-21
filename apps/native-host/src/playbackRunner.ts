@@ -1,3 +1,4 @@
+import { buildVideoHints, type VideoContext } from "./videoContext.js";
 import type { BrowserTrack } from "@fluent-frame/shared/dist/browserCaptions.js";
 import { IncompleteLearning } from "./compactLearning.js";
 import { learningContext, localCaption } from "./learningContext.js";
@@ -17,11 +18,15 @@ export function scheduleCaptions(
   playback: Playback | undefined,
   concurrency: number,
   plain: boolean,
+  loadContext?: (cues: ReturnType<typeof parseSrt>) => Promise<VideoContext>,
 ): AgentRunner {
   return async (text, options = {}) => {
     const cues = parseSrt(text);
     if (!cues.length) throw Error("No captions");
-    const contextFor = plain ? undefined : learningContext(cues);
+    const neighbours = plain ? undefined : learningContext(cues);
+    const hints = !plain || loadContext ? buildVideoHints(cues, await loadContext?.(cues)) : undefined;
+    const contextFor = hints ? (targets: typeof cues) =>
+      [hints(targets), neighbours?.(targets)].filter(Boolean).join("\n") : undefined;
     const previous = options.resumeFrom?.output;
     const outputs: AgentOutput[] = previous && !!previous.translationOnly === plain ? [withoutSoundCards(previous)] : [];
     const done = new Set(outputs.flatMap((o) => o.subtitles.map((s) => s.id)));

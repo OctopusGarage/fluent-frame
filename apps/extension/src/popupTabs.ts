@@ -61,6 +61,18 @@ export function createPopupTabs(deps: PopupTabsDeps) {
       const tab = await activeTab();
       return extractYoutubeVideoIdFromUrl(tab?.url) ? tab?.title?.replace(/ - YouTube$/, "") : undefined;
     },
+    async readTask() {
+      try {
+        const tab = await activeTab();
+        if (!tab?.id || !extractYoutubeVideoIdFromUrl(tab.url)) return;
+        return await deps.tabs.sendMessage(tab.id, { type: "popupTask" });
+      } catch {
+        return undefined;
+      }
+    },
+    switchTask() {
+      return sendActiveTabMessage({ type: "popupSwitch" }, "Starting generation on this YouTube tab...", "Generation started on the YouTube page.");
+    },
     async readLiveState() {
       try {
         const tab = await activeTab();

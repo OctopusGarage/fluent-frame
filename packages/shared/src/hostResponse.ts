@@ -133,6 +133,8 @@ function parseProgress(value: unknown): HostProgress {
   const cache = parseProgressCache(value.cache);
   return {
     stage: value.stage,
+    ...(value.study === true ? { study: true } : {}),
+    ...(typeof value.provider === "string" ? { provider: value.provider.slice(0, 140) } : {}),
     message: value.message,
     ...(completedBatches !== undefined ? { completedBatches } : {}),
     ...(totalBatches !== undefined ? { totalBatches } : {}),

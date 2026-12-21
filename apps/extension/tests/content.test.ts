@@ -142,6 +142,46 @@ describe("bootstrapContentScript", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows the host provider, switches explicitly, rejects late frames and requests fresh output", async () => {
+    const ports: MockRuntimePort[] = [];
+    const listeners: Array<(changes: object, area: string) => void> = [];
+    const apple = { engine: "apple", enhance: true, mode: "quick", target: "zh-Hans", profile: "default" };
+    const magpie = { ...apple, engine: "api", enhance: false, mode: "learn", profile: "magpie" };
+    vi.stubGlobal("chrome", { storage: {
+      local: { get: async () => ({ translation: apple }) },
+      onChanged: { addListener: (fn: typeof listeners[number]) => listeners.push(fn) },
+    } });
+    const runtime = { ...createRuntime(), connect: () => {
+      const port = createRuntimePort("fluent-frame-process-video");
+      ports.push(port);
+      return port;
+    } };
+    const win = { addEventListener: vi.fn(), setInterval: vi.fn(() => 1), clearInterval: vi.fn() } as unknown as Window;
+    bootstrapContentScript(document, win, runtime);
+    await Promise.resolve();
+    const el = (id: string) => document.getElementById("ff-" + id)!;
+    el("generate").click();
+    const frame = (provider: string) => ({ ok: true, type: "progress", progress: { provider, message: "Starting" } });
+    ports[0]!.emitMessage(frame("Apple + Codex CLI"));
+    listeners.forEach(fn => fn({ translation: { newValue: magpie } }, "local"));
+    expect(el("provider").textContent).toBe("Apple + Codex CLI");
+    expect(el("switch").hidden).toBe(false);
+    el("switch").click();
+    expect(ports[0]!.disconnect).toHaveBeenCalledOnce();
+    expect(ports).toHaveLength(2);
+    ports[1]!.emitMessage(frame("Magpie · ChatGPT"));
+    ports[0]!.emitMessage(frame("Codex CLI"));
+    ports[0]!.emitMessage({ ok: true, type: "result", result });
+    expect(el("provider").textContent).toBe("Magpie · ChatGPT");
+    expect(el("switch").hidden).toBe(true);
+    ports[1]!.emitMessage({ ok: true, type: "result", result: newerResult });
+    expect(el("running").hidden).toBe(true);
+    el("regenerate").click();
+    expect(ports[2]!.postMessage).toHaveBeenCalledWith(expect.objectContaining({ regenerate: true }));
+    el("stop").click();
+    vi.unstubAllGlobals();
+  });
+
   it("offers temporary Chrome translation after a blocked download and releases it on retry", async () => {
     const { captionErrors } = await import("@fluent-frame/shared/dist/captionErrors.js");
     const runtime = createRuntime();
