@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -154,4 +154,91 @@ it("falls back on malformed, oversized, offline and cancelled responses", async 
   for (let i = 0; i < 4; i++)
     expect(await (await sportsReference(root, title, [cue], control.signal)).lookup).toBeUndefined();
   expect(request).toHaveBeenCalledTimes(4);
+});
+
+it("keeps only known participants and supported match actions on cold and warm reads", async () => {
+  const data = game();
+  const incidents = [
+    { type: "Yellow card", player: "Kai Havertz" },
+    { type: "Goal", player: "Unknown Player" },
+    { type: "Unverified", player: "Harry Maguire" },
+  ];
+  request.mockResolvedValueOnce(Response.json({ ...data, match: { ...data.match, incidents } }));
+  const cold = await sportsReference(root, title, [cue]);
+  expect((await cold.lookup)?.events).toEqual(["Yellow card by Kai Havertz"]);
+  expect((await sportsReference(root, title, [cue])).reference?.events).toEqual(["Yellow card by Kai Havertz"]);
+  expect(request).toHaveBeenCalledOnce();
+});
+
+it("retains validated substitutions through the cache", async () => {
+  const data = game();
+  const sub = { type: "Substitution", time: 67, player_in: "Kai Havertz", player_out: "Home Playerb" };
+  const incidents = [sub, { ...sub, time: 400 }, { ...sub, player_out: "Unknown" }];
+  request.mockResolvedValueOnce(Response.json({ ...data, match: { ...data.match, incidents } }));
+  const cold = await sportsReference(root, title, [cue]);
+  const expected = [{ minute: 67, incoming: sub.player_in, outgoing: sub.player_out }];
+  expect((await cold.lookup)?.changes).toEqual(expected);
+  expect((await sportsReference(root, title, [cue])).reference?.changes).toEqual(expected);
+  expect(request).toHaveBeenCalledOnce();
+});
+
+it("requires recent results and multiple independent surnames from both sides for undated highlights", async () => {
+  const d = game(),
+    t = "Arsenal 3-2 Man Utd Highlights";
+  d.match.time = new Date(Date.now() - 86400000).toISOString();
+  d.match.lineups.home_xi[1]!.name = "Ben Chilwell";
+  const all = { ...cue, text: cue.text + " Chilwell" };
+  request.mockResolvedValueOnce(Response.json(d));
+  expect((await (await sportsReference(root, t, [all])).lookup)?.names.length).toBe(22);
+  expect(await sportsReference(root, t, [cue])).toEqual({});
+  expect(await sportsReference(root, t, [{ ...cue, text: "Havertz Chilwell Playerc Playerd" }])).toEqual({});
+  expect(await sportsReference(root, t + " classic", [all])).toEqual({});
+  expect(request).toHaveBeenCalledOnce();
+  d.match.time = new Date(Date.now() - 16 * 86400000).toISOString();
+  request.mockImplementation(() => Response.json(d));
+  expect(await (await sportsReference(root, t, [all], undefined, true)).lookup).toBeUndefined();
+});
+it("uses only unique shirt numbers and supported goal scores through a cached lookup", async () => {
+  const data = game(),
+    m = data.match;
+  Object.assign(m.lineups.home_xi[0]!, { number: 10 });
+  Object.assign(m.lineups.away_xi[1]!, { number: 10 });
+  Object.assign(m.lineups.away_xi[0]!, { number: 8 });
+  const goal = { type: "Goal", player: "Kai Havertz", home_score: 1, away_score: 0 };
+  request.mockResolvedValueOnce(
+    Response.json({
+      ...data,
+      match: { ...m, incidents: [goal, { ...goal, player: "Unknown" }, { ...goal, home_score: -1 }] },
+    }),
+  );
+  const cold = await (await sportsReference(root, title, [cue])).lookup;
+  expect(cold?.shirts).toEqual([{ number: "8", player: "Bruno Fernandes" }]);
+  expect(cold?.goals).toEqual([{ player: "Kai Havertz", score: "1-0" }]);
+  const action = { ...cue, text: "He scores! One nil." };
+  expect(buildVideoHints([action], { reference: cold })([action])).toContain("Scorer at 1-0");
+  const warm = (await sportsReference(root, title, [cue])).reference;
+  expect(warm).toEqual(cold);
+  const shirt = { ...cue, text: "Number 8 gets the ball" };
+  expect(buildVideoHints([shirt], { reference: warm })([shirt])).toContain("Shirt number 8 belongs to Bruno Fernandes");
+  for (const text of ["Almost scores! One nil.", "Still one nil.", "1-0", "Number 10", "Goal! One nil or two nil?"]) {
+    const line = { ...cue, text };
+    expect(buildVideoHints([line], { reference: warm })([line])).not.toContain('"plays"');
+  }
+});
+it("enriches exact full names only and refreshes shared spellings on cache hits", async () => {
+  request.mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(Response.json(game()));
+  expect((await (await sportsReference(root, title, [cue])).lookup)?.names.length).toBe(22);
+  await mkdir(join(root, "references"));
+  const names = [
+    { name: "Kai Havertz", zh: "哈弗茨", aliases: ["Haverts"] },
+    { name: "Maguire", zh: "错" },
+    { name: "Bruno Fernandes", zh: "一" },
+    { name: "Bruno Fernandes", zh: "二" },
+    { name: "Absent Player" },
+  ];
+  await writeFile(join(root, "references", "football.json"), JSON.stringify({ version: 1, sport: "football", names }));
+  const ref = (await sportsReference(root, title, [cue])).reference!;
+  expect(ref.names).toHaveLength(22);
+  expect(ref.names.filter((n) => n.zh)).toEqual([names[0]]);
+  expect(request).toHaveBeenCalledTimes(2);
 });

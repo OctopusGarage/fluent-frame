@@ -168,3 +168,57 @@ it("suggests unique clipped name pairs and does not promote ambiguous aliases", 
   expect(data.candidates).toEqual([["Martin Zubos", "Martín Zubimendi"]]);
   expect(data.names).toContain("Martín Zubimendi / 马丁·苏比门迪");
 });
+
+describe("cross-batch roster evidence", () => {
+  const bruno = { name: "Bruno Guimarães", zh: "吉马良斯" };
+  const team: VideoReference = {
+    sport: "football",
+    names: [bruno, { name: "Bruno Fernandes" }, { name: "Christos Tzolis" }, ...reference.names],
+    events: ["Yellow card by Christos Tzolis", "Goal by Christos Tzolis"],
+  };
+  const transcript = [
+    cue("Gimmear", 56), cue("Kimmeish.", 67),
+    cue("And Gimme", 164), cue("And Gimme with a", 166), cue("mistimed header.", 167),
+    cue("Gimme a break.", 190), cue("And Gimme some water", 191),
+  ];
+  function data(hints: ReturnType<typeof buildVideoHints>, i: number) {
+    return JSON.parse(hints([transcript[i]!]).split("\n")[1]!);
+  }
+  it("links ASR variants across isolated batches and leaves ordinary speech untouched", () => {
+    const hints = buildVideoHints(transcript, { reference: team });
+    for (const i of [0, 1, 2, 3]) {
+      const row = data(hints, i).recurring;
+      expect(row).toEqual([[transcript[i]!.id, ["Gimmear","Kimmeish","Gimme","Gimme"][i], bruno.name, bruno.zh]]);
+    }
+    for (const i of [4,5,6]) expect(data(hints,i).recurring).toBeUndefined();
+  });
+  it("requires distinct supporting spellings and rejects collisions, non-sports and isolated clips", () => {
+    const single = buildVideoHints([transcript[0]!, cue("Gimmear",2)],{reference:team});
+    expect(data(single,0).recurring).toBeUndefined();
+    const isolated = buildVideoHints(transcript.slice(0,3),{reference:team});
+    expect(data(isolated,2).recurring).toBeUndefined();
+    for (const ref of [{names:team.names,events:[]}, {...team,names:[...team.names,{name:"Other Guimaraes"}]}]) {
+      expect(data(buildVideoHints(transcript,{reference:ref}),0).recurring).toBeUndefined();
+    }
+  });
+  it("matches the action close to the affected cue even across a batch boundary", () => {
+    const rows=[cue("by Solace", 103),cue("a yellow card",104),cue("Solis wins it",150),cue("Goal!",180)];
+    const hints=buildVideoHints(rows,{reference:team});
+    expect(hints([rows[0]!])).toContain("Yellow card by Christos Tzolis");
+    expect(hints([rows[0]!])).not.toContain("Goal by");
+    expect(hints([rows[2]!])).not.toContain("card by");
+    expect(hints([rows[2]!])).not.toContain("Goal by");
+  });
+  it("supplements aliases and translations after lookup without losing local evidence", async () => {
+    const onReference = vi.fn();
+    const lookup = Promise.resolve<VideoReference>({ sport:"football",names:[{name:"Bruno Guimaraes"},{name:"Kai Havertz"}],events:[] });
+    const hints=buildVideoHints(transcript,{reference:team,lookup,onReference});
+    expect(data(hints,0).roster).not.toContain("Havertz");
+    expect(onReference).not.toHaveBeenCalled();
+    await lookup;
+    expect(data(hints,0).roster).toContain("Havertz");
+    expect(data(hints,0).roster).not.toContain("Guimaraes");
+    expect(data(hints,0).names).toContain("Bruno Guimarães / 吉马良斯");
+    expect(onReference).toHaveBeenCalled();
+  });
+});

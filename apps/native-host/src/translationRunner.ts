@@ -58,12 +58,13 @@ async function request(
     throw Error("Invalid translation response");
   });
 }
-async function chat(
+export async function chat(
   model: ModelProfile,
   prompt: string,
   signal?: AbortSignal,
   stream?: (items: unknown[]) => Promise<void>,
   getCredential = credential,
+  retry = true,
 ) {
   const data = await request(
     model.baseUrl.replace(/\/+$/, "") + "/chat/completions",
@@ -71,6 +72,7 @@ async function chat(
     model.keyEnv ? { Authorization: "Bearer " + (await getCredential(model.keyEnv)) } : {},
     stream,
     signal,
+    retry,
   );
   try {
     return JSON.parse(data.choices[0].message.content.replace(/^\s*```(?:json)?|```\s*$/g, ""));

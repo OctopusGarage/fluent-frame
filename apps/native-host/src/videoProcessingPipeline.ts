@@ -1,3 +1,4 @@
+import { supplement } from "./rosterHints.js";
 import { sportsReference } from "./sportsReference.js";
 import type { RawSubtitleCue } from "@fluent-frame/shared";
 import { footballReference } from "./footballReference.js";
@@ -7,7 +8,8 @@ import { formatCue } from "./agentBatcher.js";
 import type { LearningSubtitleResult } from "@fluent-frame/shared";
 import { scopeTranslation } from "./translationConfig.js";
 import { scheduleCaptions } from "./playbackRunner.js";
-import { createTranslationRunner } from "./translationRunner.js";
+import { reviewNames } from "./nameReview.js";
+import { chat, createTranslationRunner } from "./translationRunner.js";
 import { createConfiguredRunner } from "./agentRunner.js";
 import { backfillRemoteCache } from "./cacheBackfill.js";
 import { readCachedCaptions, writeCachedCaptions } from "./captionCache.js";
@@ -51,6 +53,8 @@ export async function runVideoProcessingPipeline(
   // Resolve once, only after the result cache misses. Share across learning and refinement.
   let context: Promise<VideoContext> | undefined;
   let usedSports = false;
+  let sourceCues: RawSubtitleCue[] | undefined;
+  let available: VideoContext["reference"];
   function loadContext(cues: RawSubtitleCue[]) {
     return context ??= Promise.all([
       readVideoReference(config.dataDir, input.videoId),
@@ -58,12 +62,21 @@ export async function runVideoProcessingPipeline(
     ]).then(async ([reference, metadata]) => {
       const title = input.title || metadata?.title || "";
       const base = { title, names: input.pageNames ?? [] };
-      if (reference) return { ...base, reference };
+      sourceCues = cues;
+      available = reference;
       if (input.sportsLookup) {
         const sports = await sportsReference(config.dataDir, title, cues, config.playback?.signal, input.refreshSource);
-        if (sports.reference || sports.lookup)
-          return { ...base, ...sports, onReference: () => { usedSports = true; } };
+        const onReference = () => { usedSports = true; };
+        if (sports.reference) {
+          available = supplement(reference, sports.reference);
+          return { ...base, reference: available, onReference };
+        }
+        if (sports.lookup) {
+          void sports.lookup.then(remote => { if (remote) available = supplement(reference, remote); });
+          return { ...base, ...(reference ? { reference } : {}), lookup: sports.lookup, onReference };
+        }
       }
+      if (reference) return { ...base, reference };
       const token = process.env.FF_FOOTBALL_DATA_TOKEN;
       return token ? { ...base, lookup: footballReference(title, token, config.playback?.signal) } : base;
     });
@@ -75,7 +88,7 @@ export async function runVideoProcessingPipeline(
     plain,
     !plain || scope?.settings.mode === "refine" ? loadContext : undefined,
   );
-  const runAgent: typeof raw = async (text, options = {}) => {
+  const generate: typeof raw = async (text, options = {}) => {
     if (!scope || !preview) return scheduled(text, options);
     const { learningProfile, ...settings } = scope.settings;
     const quick = scopeTranslation(
@@ -115,6 +128,19 @@ export async function runVideoProcessingPipeline(
     if (learning.status === "fulfilled") return learning.value;
     if (translation.status === "rejected") throw translation.reason;
     throw learning.reason;
+  };
+  const runAgent: typeof raw = async (text, options) => {
+    const output = await generate(text, options);
+    const model = scope?.learningModel ?? (!preview && !plain ? scope?.model : undefined);
+    const playback = config.playback;
+    if (!model || !available?.sport || !sourceCues || playback?.cancelled) return output;
+    const reviewed = await reviewNames(output, sourceCues, available, prompt => {
+      const timeout = AbortSignal.timeout(20000);
+      const signal = playback?.signal ? AbortSignal.any([timeout,playback.signal]) : timeout;
+      return chat(model, prompt, signal, undefined, undefined, false);
+    }).catch(()=>output);
+    playback?.signal?.throwIfAborted();
+    return reviewed;
   };
   const remoteCache = createRemoteCacheProvider(config.remoteCache);
   return processVideo(input.videoId, input.captionLanguage, {
