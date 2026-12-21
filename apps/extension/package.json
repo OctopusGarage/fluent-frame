@@ -14,7 +14,7 @@
     "vite": "^7.3.8"
   },
   "devDependencies": {
-    "@types/chrome": "^0.3.7",
+    "@types/chrome": "^0.3.10",
     "jsdom": "^26.1.0"
   }
 }
