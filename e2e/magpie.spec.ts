@@ -71,7 +71,7 @@ test("Magpie preset delivers streamed learning notes through the installed host,
       await page.locator("#ff-generate").click();
       await expect(page.locator("#ff-status")).toContainText("Learning subtitles ready", { timeout: 5000 });
       const warmMs = Date.now() - warm;
-      await page.locator("#ff-display summary").click();
+      await page.locator("#ff-generation-options").click();
       const fresh = Date.now();
       await page.locator("#ff-regenerate").click();
       await expect(page.locator("#ff-provider")).toHaveText("Magpie · ChatGPT");

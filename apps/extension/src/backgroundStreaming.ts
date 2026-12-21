@@ -42,7 +42,7 @@ export function registerStreamingPortListener(runtime: StreamingRuntime): void {
       }
       let request: HostRequest;
       try {
-        request = createProcessVideoRequest(message.videoId, true, message.regenerate === true);
+        request = createProcessVideoRequest(message.videoId, true, message.regenerate === true, message.refreshSource === true);
         if (request.type === "processVideo") {
           if (typeof message.title === "string") request.title = message.title.slice(0, 300);
           if (Array.isArray(message.pageNames)) request.pageNames = message.pageNames.slice(0, 48);

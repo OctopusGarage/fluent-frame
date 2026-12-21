@@ -960,3 +960,43 @@ it("regenerates from saved English captions without replacing a good result on f
   expect(fresh.mode).toBe("generated");
   expect((await processVideo(id, "en", deps)).result.subtitles[0]?.chinese).toBe("传得漂亮。");
 });
+
+it("only publishes a new source after a successful forced run and keeps previews transient", async () => {
+  const id = "dQw4w9WgXcQ";
+  const original = "1\n00:00:00,000 --> 00:00:01,000\nHello.\n";
+  const replacement = original.replace("Hello", "Updated");
+  let saved = original;
+  let reads = 0;
+  const deps = {
+    cacheDir: dir,
+    verifySource: true,
+    readCachedCaptions: async () => { reads++; return saved; },
+    writeCachedCaptions: async (_id: string, _lang: string, text: string) => { saved = text; },
+    downloadCaptions: async () => replacement,
+    runAgent: async (text: string) => ({
+      translationOnly: true,
+      subtitles: [{ id: 1, startMs: 0, endMs: 1000, english: text.trim().split("\n").at(-1)!, chinese: "译文", phraseIds: [] }],
+      phrases: [],
+    }),
+  };
+  const first = await processVideo(id, "en", deps);
+  const force = { ...deps, regenerate: true, refreshSource: true };
+  reads = 0;
+  await expect(processVideo(id, "en", { ...force, downloadCaptions: async () => { throw Error("offline"); } })).rejects.toThrow("offline");
+  const failed = await processVideo(id, "en", { ...force, runAgent: async () => { throw Error("model offline"); } });
+  expect(failed.mode).toBe("sourceFallback");
+  expect(reads).toBe(0);
+  expect(saved).toBe(original);
+  const preview = await processVideo(id, "en", { ...force, previewOnly: true });
+  expect(preview.result.subtitles[0]?.english).toBe("Updated.");
+  expect(saved).toBe(original);
+  expect((await processVideo(id, "en", deps)).result).toEqual(first.result);
+  reads = 0;
+  const fresh = await processVideo(id, "en", force);
+  expect(reads).toBe(0);
+  expect(fresh.mode).toBe("generated");
+  expect(saved).toBe(replacement);
+  const reopened = await processVideo(id, "en", deps);
+  expect(reopened.cacheHit).toBe(true);
+  expect(reopened.result.subtitles[0]?.english).toBe("Updated.");
+});

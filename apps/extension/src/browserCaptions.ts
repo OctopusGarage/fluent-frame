@@ -141,7 +141,7 @@ export async function readPlayerTrack(videoId: string): Promise<PageResult | nul
           !english(url.searchParams.get("lang") ?? "")) continue;
       if (!source.player) url.searchParams.set("fmt", "vtt");
       attempted.add(url.href);
-      const res = await fetch(url, { credentials: "same-origin", redirect: "error", signal });
+      const res = await fetch(url, { credentials: "same-origin", redirect: "error", cache: "no-store", signal });
       if (!res.ok || !res.body) continue;
       const reader = res.body.getReader();
       const decoder = new TextDecoder();

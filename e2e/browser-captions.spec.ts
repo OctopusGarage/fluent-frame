@@ -37,6 +37,7 @@ test("signed-in page supplies English CC on cache miss, then reopens offline", a
     await context.addCookies([{ url: origin, name: "fixture", value: "test-only", httpOnly: true, secure: true }]);
     const page = context.pages()[0]!;
     let downloads = 0;
+    let greeting = "Hello world.";
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
@@ -53,7 +54,7 @@ test("signed-in page supplies English CC on cache miss, then reopens offline", a
         }
         if (await route.request().headerValue("cookie") !== "fixture=test-only" ||
             url.searchParams.get("fmt") !== "vtt" || url.searchParams.get("lang") !== "en") return route.abort();
-        return route.fulfill({ contentType: "text/vtt", body: "WEBVTT\n\n00:00.000 --> 00:03.000\nHello world.\n\n00:03.000 --> 00:06.000\nGoodbye." });
+        return route.fulfill({ contentType: "text/vtt", body: `WEBVTT\n\n00:00.000 --> 00:03.000\n${greeting}\n\n00:03.000 --> 00:06.000\nGoodbye.` });
       }
       return route.fulfill({ contentType: "text/html", body: `
         <div id="movie_player" class="html5-video-player"><video style="width:960px;height:540px"></video></div>
@@ -79,13 +80,35 @@ test("signed-in page supplies English CC on cache miss, then reopens offline", a
     expect(await readCachedCaptions(cache, videoId, "en")).toBe(
       "1\n00:00:00,000 --> 00:00:03,000\nHello world.\n\n2\n00:00:03,000 --> 00:00:06,000\nGoodbye.",
     );
+    const options = page.locator("#ff-generation-options");
+    await options.click();
+    await expect(page.locator("#ff-regenerate")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(options).toBeFocused();
+    await options.click();
+    await page.locator("#ff-regenerate").click();
+    await expect(page.locator("#ff-status")).toContainText(/ready/i);
+    expect(downloads).toBe(1);
+    await context.addCookies([{ url: origin, name: "fixture", value: "test-only", httpOnly: true, secure: true }]);
+    greeting = "Updated track.";
+    await options.click();
+    await page.locator("#ff-force").click();
+    await expect(page.locator("#ff-english")).toHaveText(greeting);
+    await expect(page.locator("#ff-status")).toContainText(/ready/i);
+    expect(downloads).toBe(2);
+    expect(await readCachedCaptions(cache, videoId, "en")).toContain(greeting);
+    await context.clearCookies();
+    await page.reload();
+    await page.locator("#ff-generate").click();
+    await expect(page.locator("#ff-english")).toHaveText(greeting);
+    expect(downloads).toBe(2);
     // A different video with no session must fall through to the configured
     // downloader, without caching the previous track under the new ID.
     videoId = "abcdefghijk";
     await page.goto(origin + "/watch?v=" + videoId);
     await page.locator("#ff-generate").click();
     await expect(page.locator("#ff-english")).toHaveText("Downloaded fallback.");
-    expect(downloads).toBe(2);
+    expect(downloads).toBe(3);
     expect(await readCachedCaptions(cache, videoId, "en")).toContain("Downloaded fallback.");
     videoId = "lateTrack01";
     await page.goto(origin + "/watch?v=" + videoId);

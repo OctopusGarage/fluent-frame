@@ -1050,7 +1050,6 @@
 #ff-panel #ff-running {font-size:12px; margin-top:8px; overflow-wrap:anywhere}
 #ff-panel #ff-running strong {color:#86e6ca}
 #ff-panel #ff-switch:not([hidden]) {background:#86e6ca;color:#101722;border:0;border-radius:8px;padding:6px 12px;margin:8px 6px 0 0;cursor:pointer}
-#ff-panel #ff-regenerate:not([hidden]),
 #ff-panel #ff-reopen:not([hidden]) {font:inherit;color:#86e6ca;background:transparent;border:0;min-height:30px;cursor:pointer}
 #ff-bookmark-inline {
   display:inline-flex; align-items:center; padding:5px 12px; margin:6px 0;
@@ -1079,3 +1078,47 @@
 .ff-occurrences button { margin: 6px 6px 0 0; font-variant-numeric: tabular-nums; }
 #ff-panel:has(#ff-ipa:not(:checked)) .ff-pronunciation { display: none; }
 #ff-sports-source a { color: #89e4cc; font-size: 12px; }
+
+.ff-actions:has(#ff-generation-options:not([hidden])) #ff-generate {
+  border-radius: 8px 0 0 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#ff-generation-options {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  margin-left: -8px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid #0a302838;
+  border-radius: 0 8px 8px 0;
+  background: #86e6ca;
+  color: #0a3028;
+  cursor: pointer;
+}
+#ff-generation-options:hover, #ff-generation-options[aria-expanded="true"] { background: #abf5e0; }
+#ff-generation-options[aria-expanded="true"] svg { transform: rotate(180deg); }
+#ff-generation-choices {
+  border: 1px solid var(--ff-border);
+  border-radius: 10px;
+  padding: 4px;
+  margin-top: 6px;
+  background: var(--ff-surface-solid);
+}
+#ff-generation-choices button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ff-text);
+  text-align: left;
+  cursor: pointer;
+  font: 13px/1.45 system-ui, sans-serif;
+}
+#ff-generation-choices button:is(:hover,:focus-visible) { background: var(--ff-raised-strong); }
+#ff-generation-choices span, #ff-generation-choices p { color: var(--ff-muted); font-size: 12px; }
+#ff-generation-choices p { margin: 4px 9px 6px; }

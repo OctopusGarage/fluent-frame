@@ -68,6 +68,10 @@ it("keeps hints local until the response, then reuses the match and checks each 
   ).toHaveLength(22);
   expect(await sportsReference(root, title, [])).toEqual({});
   expect(request).toHaveBeenCalledOnce();
+  request.mockResolvedValueOnce(Response.json(game()));
+  const fresh = await sportsReference(root, title, [cue], undefined, true);
+  expect((await fresh.lookup)?.names).toHaveLength(22);
+  expect(request).toHaveBeenCalledTimes(2);
 });
 it("matches NBA away first on the US game date and ignores nonparticipants", async () => {
   const home = players("Home"),

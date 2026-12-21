@@ -142,7 +142,26 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
   const runningLine = doc.getElementById("ff-running")!;
   const provider = doc.getElementById("ff-provider")!;
   const switchButton = doc.getElementById("ff-switch")!;
-  const regenerate = doc.getElementById("ff-regenerate")!;
+  const generationOptions = doc.getElementById("ff-generation-options")!;
+  const choices = doc.getElementById("ff-generation-choices")!;
+  function toggleChoices(open: boolean) {
+    choices.hidden = !open;
+    generationOptions.setAttribute("aria-expanded", String(open));
+  }
+  generationOptions.onclick = () => {
+    toggleChoices(choices.hidden);
+    if (!choices.hidden) doc.getElementById("ff-regenerate")!.focus({ preventScroll: true });
+  };
+  doc.getElementById("ff-panel")!.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || choices.hidden) return;
+    event.stopPropagation();
+    toggleChoices(false);
+    generationOptions.focus();
+  });
+  doc.addEventListener("pointerdown", (event) => {
+    if (!choices.hidden && !event.composedPath().includes(choices) && !event.composedPath().includes(generationOptions))
+      toggleChoices(false);
+  }, true);
   let pending: { newValue?: unknown } | undefined;
   function notifyPopup() {
     if (typeof chrome !== "undefined" && chrome.runtime?.id)
@@ -151,7 +170,8 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
   function showTask(running: boolean) {
     runningLine.hidden = !running;
     switchButton.hidden = !pending || !(running || live.active());
-    regenerate.hidden = running || selection?.engine === "chrome";
+    toggleChoices(false);
+    generationOptions.hidden = !page.currentVideoId() || running || (selection?.engine === "chrome" && !selection.enhance);
   }
   const liveStatus = doc.getElementById("ff-live-status")!;
   const fallback = doc.querySelector<HTMLButtonElement>("#ff-caption-fallback")!;
@@ -285,19 +305,23 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
     return true;
   }
   switchButton.onclick = switchNow;
-  regenerate.onclick = () => {
+  function regenerate(mode: true | "force") {
+    toggleChoices(false);
     const id = page.currentVideoId();
-    if (!id || session.active() || selection?.engine === "chrome") return;
-    (doc.getElementById("ff-display") as HTMLDetailsElement).open = false;
-    generate(id, true);
-  };
+    if (!id) return ui.setError("Open a YouTube video first.");
+    if (session.active() || (selection?.engine === "chrome" && !selection.enhance)) return;
+    generate(id, mode);
+  }
+  doc.getElementById("ff-regenerate")!.onclick = () => regenerate(true);
+  doc.getElementById("ff-force")!.onclick = () => regenerate("force");
   function applyPending() {
     if (!pending || live.active() || session.active()) return;
     const next = pending.newValue;
     pending = undefined;
     apply(next);
   }
-  function generate(videoId: string, fresh = false) {
+  function generate(videoId: string, fresh: boolean | "force" = false) {
+    toggleChoices(false);
     if (!fallback.hidden && live.active()) {
       live.stop();
       updateSyncLoop();
@@ -307,7 +331,7 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
       ui.setError("Translation settings unavailable. Reload the page.");
       return;
     }
-    if (selection?.engine === "chrome") {
+    if (selection?.engine === "chrome" && !(fresh && selection.enhance && live.active())) {
       if (live.active()) {
         live.stop();
         liveStatus.hidden = true;
@@ -542,11 +566,13 @@ export function bootstrapContentScript(doc: Document, win: Window, runtime: Cont
       const id = page.currentVideoId();
       if (id !== previous) {
         previous = id;
+        toggleChoices(false);
         fallback.hidden = true;
         updateAction(false);
         live.stop();
         liveStatus.hidden = true;
         session.handleNavigation(id);
+        showTask(session.active());
         reconcilePlayerUi();
       }
       applyPending();

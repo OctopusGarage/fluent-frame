@@ -176,8 +176,16 @@ describe("bootstrapContentScript", () => {
     expect(el("switch").hidden).toBe(true);
     ports[1]!.emitMessage({ ok: true, type: "result", result: newerResult });
     expect(el("running").hidden).toBe(true);
+    expect(el("generation-choices").hidden).toBe(true);
+    el("generation-options").click();
+    expect(el("generation-choices").hidden).toBe(false);
     el("regenerate").click();
     expect(ports[2]!.postMessage).toHaveBeenCalledWith(expect.objectContaining({ regenerate: true }));
+    expect(el("generation-options").hidden).toBe(true);
+    el("stop").click();
+    el("generation-options").click();
+    el("force").click();
+    expect(ports[3]!.postMessage).toHaveBeenCalledWith(expect.objectContaining({ regenerate: true, refreshSource: true }));
     el("stop").click();
     vi.unstubAllGlobals();
   });

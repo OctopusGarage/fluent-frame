@@ -181,6 +181,7 @@ export async function sportsReference(
   title: string,
   cues: RawSubtitleCue[],
   signal?: AbortSignal,
+  refresh = false,
 ): Promise<VideoContext> {
   const f = fixture(title);
   if (!f || signal?.aborted) return {};
@@ -193,17 +194,18 @@ export async function sportsReference(
     const reference = corroborate(f, names, cues);
     return reference ? { reference } : {};
   };
-  try {
-    const cache = JSON.parse(await readFile(path, "utf8"));
-    const age = Date.now() - cache.saved;
-    if (cache.key === key && age >= 0 && Array.isArray(cache.names)) {
-      if (!cache.names.length && age < 900000) return {};
-      if (age < 7 * 86400000 && cache.names.length >= 10 && cache.names.length <= 64 && cache.names.every(valid))
-        return context(cache.names);
+  if (!refresh)
+    try {
+      const cache = JSON.parse(await readFile(path, "utf8"));
+      const age = Date.now() - cache.saved;
+      if (cache.key === key && age >= 0 && Array.isArray(cache.names)) {
+        if (!cache.names.length && age < 900000) return {};
+        if (age < 7 * 86400000 && cache.names.length >= 10 && cache.names.length <= 64 && cache.names.every(valid))
+          return context(cache.names);
+      }
+    } catch {
+      /* optional cache */
     }
-  } catch {
-    /* optional cache */
-  }
   const timeout = AbortSignal.timeout(5000);
   const request = signal ? AbortSignal.any([timeout, signal]) : timeout;
   return {

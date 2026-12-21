@@ -23,7 +23,7 @@ it("localizes generated status copy and preserves variable fields", () => {
 
 it("switches only interface copy, with dynamic buttons and no changes to video text", async () => {
   document.body.innerHTML =
-    '<section id="ff-panel"><select id="ff-ui-language"><option value="en">English</option><option value="zh-CN">简体中文</option></select><button aria-label="Play">Play</button><article>Save</article></section><button>Play</button>';
+    '<section id="ff-panel"><select id="ff-ui-language"><option value="en">English</option><option value="zh-CN">简体中文</option></select><button aria-label="Play">Play</button><article>Save</article><div id="ff-generation-choices"><button><strong>Force regeneration</strong><span>Fetch captions again and refresh any enabled match lookup.</span></button><p>Both options may use model quota.</p></div></section><button>Play</button>';
   const set = vi.fn(async () => {});
   vi.stubGlobal("chrome", {
     storage: { local: { get: async () => ({ uiLanguage: "zh-CN" }), set }, onChanged: { addListener: vi.fn() } },
@@ -33,6 +33,9 @@ it("switches only interface copy, with dynamic buttons and no changes to video t
     const button = document.querySelector("button")!;
     await vi.waitFor(() => expect(button.textContent).toBe("播放"));
     expect(button.getAttribute("aria-label")).toBe("播放");
+    expect(document.querySelector("#ff-generation-choices strong")?.textContent).toBe("强制重新生成");
+    expect(document.querySelector("#ff-generation-choices span")?.textContent).toContain("重新获取原文字幕");
+    expect(document.querySelector("#ff-generation-choices p")?.textContent).toContain("模型额度");
     expect(document.querySelector("article")?.textContent).toBe("Save");
     expect(document.querySelector("body > button")?.textContent).toBe("Play");
     button.textContent = "Add note";
@@ -42,6 +45,7 @@ it("switches only interface copy, with dynamic buttons and no changes to video t
     picker.dispatchEvent(new Event("change"));
     await vi.waitFor(() => expect(button.textContent).toBe("Add note"));
     expect(button.getAttribute("aria-label")).toBe("Play");
+    expect(document.querySelector("#ff-generation-choices strong")?.textContent).toBe("Force regeneration");
     expect(set).toHaveBeenCalledWith({ uiLanguage: "en" });
   } finally {
     vi.unstubAllGlobals();

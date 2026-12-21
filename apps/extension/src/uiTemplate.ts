@@ -53,12 +53,26 @@ export function createCoachRoot(doc: Document): HTMLElement {
         <button id="ff-generate" class="ff-command ff-primary" type="button" aria-label="Generate learning subtitles">
           <span class="ff-command-title">Generate subtitles</span>
         </button>
+        <button id="ff-generation-options" type="button" aria-label="Generation options" title="Generation options" aria-expanded="false" aria-controls="ff-generation-choices">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
         <button id="ff-save-video" hidden class="ff-command" type="button" aria-label="Save to Library">
           <svg width="15" height="17" viewBox="0 0 16 18" aria-hidden="true"><path d="M3 2h10v14l-5-3.5L3 16z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Save to Library</span>
         </button>
         <button id="ff-enqueue" title="Queue subtitle generation" class="ff-command" type="button" aria-label="Add current video to FluentFrame queue">
           <svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 5h13M3 10h6M3 15h5M15 10v7m-3.5-3.5h7"/></svg>
         </button>
+      </div>
+      <div id="ff-generation-choices" hidden>
+        <button type="button" id="ff-regenerate">
+          <strong>Regenerate subtitles</strong>
+          <span>Keep the original captions and redo the translation and notes.</span>
+        </button>
+        <button type="button" id="ff-force">
+          <strong>Force regeneration</strong>
+          <span>Fetch captions again and refresh any enabled match lookup.</span>
+        </button>
+        <p>Both options may use model quota.</p>
       </div>
       <div id="ff-live-status" role="status" hidden></div>
       <div id="ff-running" hidden><span class="ff-setting-label">Running</span> · <strong id="ff-provider"></strong></div>
@@ -73,7 +87,6 @@ export function createCoachRoot(doc: Document): HTMLElement {
       <details id="ff-display">
         <summary>Display settings</summary>
         <button type="button" id="ff-reopen" hidden>Reload subtitles</button>
-        <button type="button" id="ff-regenerate" title="Use original captions and generate fresh results">Regenerate subtitles</button>
         <div class="ff-control-row">
           <button id="ff-toggle-overlay" class="ff-quiet-button" type="button" aria-pressed="false">
             <span class="ff-command-title">Subtitles</span>

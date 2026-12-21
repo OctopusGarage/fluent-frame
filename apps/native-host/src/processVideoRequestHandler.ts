@@ -55,6 +55,7 @@ export async function handleProcessVideoRequest(
       captionLanguage: request.captionLanguage,
       sportsLookup: request.sportsLookup === true,
       regenerate: request.regenerate === true,
+      refreshSource: request.regenerate === true && request.refreshSource === true,
       ...(request.title ? { title: request.title } : {}),
       ...(request.pageNames ? { pageNames: request.pageNames } : {}),
       ...(request.stream

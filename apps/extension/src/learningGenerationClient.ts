@@ -31,7 +31,7 @@ export type ContentScriptRuntime = {
 };
 
 export type LearningGenerationHandlers = {
-  regenerate?: boolean;
+  regenerate?: boolean | "force";
   onProgress(progress: {
     provider?: string;
     study?: boolean;
@@ -132,7 +132,9 @@ export function createRuntimeLearningGenerationClient(
 ): LearningGenerationClient {
   return {
     start(videoId, handlers) {
-      const options = handlers.regenerate ? { regenerate: true } : {};
+      const options = handlers.regenerate
+        ? { regenerate: true, ...(handlers.regenerate === "force" ? { refreshSource: true } : {}) }
+        : {};
       if (runtime.connect) {
         try {
           const port = runtime.connect({ name: "fluent-frame-process-video" });

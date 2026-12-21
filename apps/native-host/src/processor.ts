@@ -35,6 +35,8 @@ export type ProcessVideoEvent =
 
 export type ProcessVideoDeps = {
   regenerate?: boolean;
+  refreshSource?: boolean;
+  previewOnly?: boolean;
   cacheDir: string;
   verifySource?: boolean;
   cueProgress?: boolean;
@@ -99,7 +101,8 @@ export async function processVideo(
   captionLanguage: string,
   deps: ProcessVideoDeps,
 ): Promise<ProcessVideoOutput> {
-  const source = deps.verifySource ? await deps.readCachedCaptions?.(videoId, captionLanguage) : undefined;
+  const refresh = deps.regenerate && deps.refreshSource;
+  const source = !refresh && deps.verifySource ? await deps.readCachedCaptions?.(videoId, captionLanguage) : undefined;
   const matches = (result: LearningSubtitleResult) => !source || result.sourceDigest === sourceDigest(source);
   const cached = deps.regenerate ? { status: "miss" as const } : await readCacheEntry(deps.cacheDir, videoId, captionLanguage);
   if (cached.status === "hit" && matches(cached.result)) {
@@ -134,13 +137,13 @@ export async function processVideo(
   }
 
   const cachedCaptionText =
-    source ?? (await deps.readCachedCaptions?.(videoId, captionLanguage).catch(() => undefined));
+    refresh ? undefined : source ?? (await deps.readCachedCaptions?.(videoId, captionLanguage).catch(() => undefined));
   const captionText = cachedCaptionText ?? (await deps.downloadCaptions(videoId, captionLanguage));
   const fallbackSubtitles = sourceSubtitles(captionText);
   if (fallbackSubtitles.length === 0) {
     throw new Error("No subtitles parsed from downloaded captions");
   }
-  if (!cachedCaptionText) {
+  if (!cachedCaptionText && !refresh) {
     await deps.writeCachedCaptions?.(videoId, captionLanguage, captionText).catch(() => undefined);
   }
   const digest = deps.verifySource ? { sourceDigest: sourceDigest(captionText) } : {};
@@ -249,8 +252,10 @@ export async function processVideo(
         phrases: [],
       };
   const result = { ...withPreview(rawResult), ...digest };
-  if (successfulAgentOutput) {
+  if (successfulAgentOutput && !deps.previewOnly) {
+    // Keep the previous source and its digest valid until generation succeeds.
     await writeCachedResult(deps.cacheDir, result);
+    if (refresh) await deps.writeCachedCaptions?.(videoId, captionLanguage, captionText);
     await writeCachedVideoTitle(deps.cacheDir, videoId, captionLanguage, deps.title).catch(() => undefined);
     await clearCachedPartialResult(deps.cacheDir, videoId, captionLanguage).catch(() => undefined);
     const remoteWrite = await deps.remoteCache?.writeResult(result).catch(() => false);

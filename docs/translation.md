@@ -71,6 +71,16 @@ Pick **Magpie · ChatGPT learning** to generate full-video study notes. To keep 
 
 Run `FF_EVAL_ENGINE=api FF_EVAL_PROFILE=magpie pnpm eval:ai` to measure six synthetic cues. The benchmark measures the first validated cue at the playhead and time to complete all cues. It does not download a video. After installing the host, run `FF_LIVE_MAGPIE=1 pnpm exec playwright test e2e/magpie.spec.ts` to exercise the popup, the installed native helper, ChatGPT delivery and a warm-cache replay with the same sample and a temporary browser profile.
 
+## Refreshing subtitles
+
+On a YouTube video, use the arrow next to the main generation button. The arrow remains available when the main action opens phrases. Press Escape to dismiss the choices.
+
+- **Generate** opens an existing result or resumes saved work when available.
+- **Regenerate subtitles** uses the saved English track when available. It reruns translation and any enabled learning step, skipping saved results, checkpoints and previously generated previews.
+- **Force regeneration** also requests a new English track from the player or the configured downloader. It bypasses public match lookup caches when enabled. Explicit local reference files still take priority. A fresh track can change results for other translation profiles that verify the source.
+
+Both refresh actions may use model quota. A failed download or model run leaves the prior saved result available. Unsaved previews can appear during a retry. Chrome live translation alone has no saved generation to refresh. With AI enhancement enabled, the menu refreshes AI output without interrupting active live translation.
+
 ## Names and video context
 
 Learning and AI correction modes can send the video title, selected names from labeled lines in the current video description, nearby speech and relevant spelling hints to the selected model. The extension omits the rest of the description and comments. Plain translation and browser-only live captions do not need the entity index. No additional model call is made for name retrieval.
@@ -89,11 +99,11 @@ To supply checked spellings, create a UTF-8 file at `~/.fluent-frame/references/
 }
 ```
 
-Sport, Chinese labels, aliases and events are optional. Sport accepts `football` or `basketball`. Other subjects can use the same file without a sport. Files are limited to 32 KiB, 96 names, six aliases per name and 16 short text events. Keep sensitive information out of these files. Hints may go to the selected model. Reference files stay on the device and are excluded from library backups. After editing, choose **Display settings → Regenerate subtitles**. This can use model quota. Normal generation still opens existing results. Source captions stay unchanged.
+Sport, Chinese labels, aliases and events are optional. Sport accepts `football` or `basketball`. Other subjects can use the same file without a sport. Files are limited to 32 KiB, 96 names, six aliases per name and 16 short text events. Keep sensitive information out of these files. Hints may go to the selected model. Reference files stay on the device and are excluded from library backups. After editing, choose **Generation options → Regenerate subtitles**. This can use model quota. Normal generation still opens existing results. Source captions stay unchanged.
 
 ### Public match references
 
-Open **Setup & diagnostics → Look up football and NBA players** in the extension popup. This optional setting is off by default. For an existing result, use **Display settings → Regenerate subtitles** on the video. A checked local reference for that video takes priority. The switch applies to interactive AI correction and learning jobs. Background queue jobs, plain translation and browser-only captions do not initiate this lookup.
+Open **Setup & diagnostics → Look up football and NBA players** in the extension popup. This optional setting is off by default. For an existing result, use **Generation options → Regenerate subtitles** on the video. A checked local reference for that video takes priority. The switch applies to interactive AI correction and learning jobs. Background queue jobs, plain translation and browser-only captions do not initiate this lookup.
 
 <a href="https://sportscore.com/" rel="dofollow" title="Sports data by SportScore">Powered by SportScore</a>. This third-party [public API](https://sportscore.com/developers/) requires no key. The helper sends the sport, two predefined team identifiers and a fixed app identifier. It does not send the video URL, title, captions, account data or cookies to SportScore. As with other references, the selected AI provider can receive spelling hints. The panel credits the source when the model receives those hints. This does not certify any correction.
 

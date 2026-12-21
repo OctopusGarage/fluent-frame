@@ -43,7 +43,7 @@ type NativeBackgroundMessage =
   | { type: "healthCheck" }
   | { type: "getPersonalNotes" }
   | { type: "savePersonalNotes"; notes: unknown }
-  | { type: "processCurrentVideo"; videoId: unknown; regenerate?: boolean };
+  | { type: "processCurrentVideo"; videoId: unknown; regenerate?: boolean; refreshSource?: boolean };
 type NativeMessageHandler<Message extends NativeBackgroundMessage = NativeBackgroundMessage> = (
   runtime: NativeMessageRuntime,
   message: Message,
@@ -130,7 +130,7 @@ const nativeMessageHandlers = {
     return forwardCreatedNativeRequest(runtime, () => createSavePersonalNotesRequest(message.notes), sendResponse);
   },
   processCurrentVideo: (runtime, message, sendResponse) => {
-    return forwardCreatedNativeRequest(runtime, () => createProcessVideoRequest(message.videoId, false, message.regenerate === true), sendResponse);
+    return forwardCreatedNativeRequest(runtime, () => createProcessVideoRequest(message.videoId, false, message.regenerate === true, message.refreshSource === true), sendResponse);
   },
 } satisfies NativeMessageHandlers;
 

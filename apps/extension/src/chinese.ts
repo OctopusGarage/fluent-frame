@@ -285,7 +285,11 @@ const labels: Record<string, string> = {
   "Slow generation. Check the engine.": "生成较慢，请检查当前引擎。",
   "Switch now": "立即切换并生成",
   "Regenerate subtitles": "重新生成字幕",
-  "Use original captions and generate fresh results": "复用原文字幕，重新生成翻译或学习资料",
+  "Generation options": "生成选项",
+  "Force regeneration": "强制重新生成",
+  "Keep the original captions and redo the translation and notes.": "复用原文字幕，重新生成翻译和学习资料。",
+  "Fetch captions again and refresh any enabled match lookup.": "重新获取原文字幕并重新生成。已开启的赛事名单查询也会刷新。",
+  "Both options may use model quota.": "两种方式都可能消耗模型额度。",
   "Already generating this video.": "该视频正在生成中。",
   "Reload subtitles": "重新加载字幕",
   "Finish subtitles": "补全字幕",
@@ -451,6 +455,7 @@ export function chinese(text: string): string {
     .replace(/^(\d+[ms]) ahead$/, "已提前生成 $1")
     .replace(/(\d+)s$/, "$1 秒")
     .replace(/(\d+)m$/, "$1 分钟")
+    .replace(/^Regeneration incomplete\. Previous saved results are unchanged/, "重新生成未完成，已保留原有结果")
     .replace(/^Partial subtitles saved/, "已保存部分字幕")
     .replace(/^Source subtitles only/, "仅显示原文")
     .replace(/^Note not saved:/, "笔记保存失败：")

@@ -312,6 +312,9 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
 
     const beforeSave = await page.locator("#ff-generate").boundingBox();
     await evaluateSurface(page, "video-save", "#ff-panel");
+    await page.locator("#ff-generation-options").click();
+    await evaluateSurface(page, "generation-choices", "#ff-panel");
+    await page.locator("#ff-generation-options").click();
     await page.getByRole("button", { name: "Save to Library" }).click();
     await expect(page.getByRole("button", { name: "Open Library" })).toBeVisible();
     await evaluateSurface(page, "video-saved", "#ff-panel");

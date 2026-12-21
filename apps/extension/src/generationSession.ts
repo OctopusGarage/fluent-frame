@@ -18,7 +18,7 @@ type CacheProgress = {
 
 export type VideoLearningSession = {
   active(): boolean;
-  start(videoId: string, regenerate?: boolean): void;
+  start(videoId: string, regenerate?: boolean | "force"): void;
   cancel(): void;
   handleNavigation(videoId: string | undefined): void;
 };
@@ -153,18 +153,21 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     startedMs: number,
     result: LearningSubtitleResult,
     meta: LearningGenerationResultMeta,
+    regenerating: boolean,
   ): void {
     cancel();
     record(videoId, startedMs, "failed");
     const detail = meta.fallbackReason ? `: ${meta.fallbackReason}` : "";
     const pending = /^Learning captions pending: (\d+)\/(\d+)$/.exec(meta.fallbackReason ?? "");
-    const message = pending
+    const message = regenerating
+      ? `Regeneration incomplete. Previous saved results are unchanged${detail}`
+      : pending
       ? `Study notes · ${Number(pending[2]) - Number(pending[1])}/${pending[2]} ready. Generate again to retry ${pending[1]}.`
       : meta.mode === "sourceFallback"
         ? `Source subtitles only${detail}`
         : `Partial subtitles saved${detail}`;
     deps.ui.setResult(result, message);
-    deps.onComplete?.("partial", result.phrases.length > 0);
+    if (!regenerating) deps.onComplete?.("partial", result.phrases.length > 0);
     deps.markVideoWatched?.(result.videoId, result.sourceLanguage);
     deps.reconcilePlayerUi();
   }
@@ -181,7 +184,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     requestSequence: number,
     startedMs: number,
     estimate: string | undefined,
-    regenerate: boolean,
+    regenerate: boolean | "force",
   ): void {
     const request = deps.generationClient.start(videoId, {
       ...(regenerate ? { regenerate } : {}),
@@ -234,7 +237,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
       onResult(result, meta) {
         if (!isStale(requestSequence, videoId)) {
           if (meta?.mode === "partialFallback" || meta?.mode === "sourceFallback") {
-            finishIncomplete(videoId, startedMs, result, meta);
+            finishIncomplete(videoId, startedMs, result, meta, Boolean(regenerate));
             return;
           }
           finishSuccess(videoId, startedMs, result, meta?.cacheHit);
@@ -264,7 +267,7 @@ export function createVideoLearningSession(deps: VideoLearningSessionDeps): Vide
     }
   }
 
-  function start(videoId: string, regenerate = false): void {
+  function start(videoId: string, regenerate: boolean | "force" = false): void {
     if (activeGeneration?.videoId === videoId) {
       deps.ui.setProgress(
         `Already generating this video · ${statusMessage(activeGeneration.startedMs, estimateGenerationDuration(deps.win, deps.engine?.(), duration()))}`,

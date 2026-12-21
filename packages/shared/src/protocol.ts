@@ -136,7 +136,7 @@ export type HostRequest =
   | { id: string; type: "listCachedVideos" }
   | { id: string; type: "getCachedVideo"; videoId: string; captionLanguage: string }
   | { id: string; type: "markCachedVideoWatched"; videoId: string; captionLanguage: string; title?: string }
-  | { id: string; type: "processVideo"; videoId: string; captionLanguage: string; stream?: boolean; sportsLookup?: boolean; regenerate?: boolean; title?: string; pageNames?: string[] }
+  | { id: string; type: "processVideo"; videoId: string; captionLanguage: string; stream?: boolean; sportsLookup?: boolean; regenerate?: boolean; refreshSource?: boolean; title?: string; pageNames?: string[] }
   | { id: string; type: "clearVideoCache"; videoId: string; captionLanguage: string }
   | { id: string; type: "enqueueVideo"; videoId: string; captionLanguage: string; url?: string; title?: string }
   | { id: string; type: "getQueue" }
@@ -271,7 +271,7 @@ export function parseHostRequest(value: unknown): HostRequest {
       ...(Array.isArray(raw.pageNames) ? { pageNames: raw.pageNames.slice(0, 48).filter((n): n is string =>
         typeof n === "string" && n.length <= 60 && /^[\p{L}][\p{L}\p{M} .’'-]+$/u.test(n)) } : {}),
       ...(raw.sportsLookup === true ? { sportsLookup: true } : {}),
-      ...(raw.regenerate === true ? { regenerate: true } : {}),
+      ...(raw.regenerate === true ? { regenerate: true, ...(raw.refreshSource === true ? { refreshSource: true } : {}) } : {}),
       ...(raw.stream === true ? { stream: true } : {}),
     };
   }

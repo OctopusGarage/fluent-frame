@@ -19,6 +19,7 @@ import { createRemoteCacheProvider } from "./remoteCache.js";
 export type VideoProcessingPipelineInput = {
   sportsLookup?: boolean;
   regenerate?: boolean;
+  refreshSource?: boolean;
   videoId: string;
   captionLanguage: string;
   title?: string;
@@ -59,7 +60,7 @@ export async function runVideoProcessingPipeline(
       const base = { title, names: input.pageNames ?? [] };
       if (reference) return { ...base, reference };
       if (input.sportsLookup) {
-        const sports = await sportsReference(config.dataDir, title, cues, config.playback?.signal);
+        const sports = await sportsReference(config.dataDir, title, cues, config.playback?.signal, input.refreshSource);
         if (sports.reference || sports.lookup)
           return { ...base, ...sports, onReference: () => { usedSports = true; } };
       }
@@ -84,6 +85,8 @@ export async function runVideoProcessingPipeline(
     const fast = async () => {
       const translated = await processVideo(input.videoId, input.captionLanguage, {
         cacheDir: quick.cacheDir,
+        regenerate: input.regenerate === true,
+        previewOnly: input.regenerate === true,
         usedSports: () => usedSports,
         cueProgress: true,
         verifySource: true,
@@ -116,6 +119,7 @@ export async function runVideoProcessingPipeline(
   const remoteCache = createRemoteCacheProvider(config.remoteCache);
   return processVideo(input.videoId, input.captionLanguage, {
     regenerate: input.regenerate === true,
+    refreshSource: input.refreshSource === true,
     usedSports: () => usedSports,
     cacheDir: config.cacheDir,
     cueProgress: true,
