@@ -950,7 +950,7 @@ describe("background helpers", () => {
     }));
   });
 
-  it("forwards healthCheck messages to the native host", async () => {
+  it("shares healthy startup checks until manual refresh, expiry or a profile change", async () => {
     const { runtime, getListener } = createRuntimeMock((request: unknown) => ({
       id: (request as { id: string }).id,
       ok: true,
@@ -976,6 +976,44 @@ describe("background helpers", () => {
     await vi.waitFor(() => {
       expect(sendResponse).toHaveBeenCalledWith(expect.objectContaining({ ok: true, type: "health" }));
     });
+
+    const check = (allowCached: boolean) => new Promise(resolve =>
+      getListener()({ type: "healthCheck", allowCached }, {}, resolve),
+    );
+    await check(true);
+    expect(runtime.sendNativeMessage).toHaveBeenCalledTimes(1);
+    await check(false);
+    expect(runtime.sendNativeMessage).toHaveBeenCalledTimes(2);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 16_000);
+    try {
+      await Promise.all([check(true), check(true)]);
+      expect(runtime.sendNativeMessage).toHaveBeenCalledTimes(3);
+    } finally {
+      clock.mockRestore();
+    }
+
+    const translation = { engine: "api", mode: "learn", target: "zh-Hans", enhance: false, profile: "first" };
+    vi.stubGlobal("chrome", { storage: { local: { get: async () => ({ translation }) } } });
+    try {
+      await check(true);
+      await check(true);
+      expect(runtime.sendNativeMessage).toHaveBeenCalledTimes(4);
+      translation.profile = "second";
+      await check(true);
+      expect(runtime.sendNativeMessage).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("retries automatic health checks after a host failure", async () => {
+    const { runtime, getListener } = createRuntimeMock(() => undefined);
+    registerBackgroundListener(runtime);
+    for (let i = 0; i < 2; i++) {
+      await new Promise(resolve => getListener()({ type: "healthCheck", allowCached: true }, {}, resolve));
+    }
+    expect(runtime.sendNativeMessage).toHaveBeenCalledTimes(2);
   });
 
   it("forwards personal notes messages to the native host", async () => {

@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { defineConfig } from "vite";
 
@@ -46,6 +46,13 @@ export default defineConfig({
     {
       name: "copy-extension-static",
       generateBundle(_, bundle) {
+        // Discover the entry's static dependencies while parsing the popup.
+        // Dynamically imported views stay off the startup path.
+        const popup = bundle["popup.js"];
+        if (!popup || popup.type !== "chunk") this.error("Missing popup entry");
+        const preload = popup.imports.map(file => `<link rel="modulepreload" href="${file}">`).join("\n");
+        const html = readFileSync(resolve(__dirname, "src/popup.html"), "utf8");
+        this.emitFile({ type: "asset", fileName: "popup.html", source: html.replace("<head>", "<head>" + preload) });
         // Manifest scripts share a classic-script global scope after minification.
         for (const file of ["content.js", "language.js"]) {
           const chunk = bundle[file];
@@ -58,7 +65,6 @@ export default defineConfig({
       closeBundle() {
         mkdirSync(resolve(__dirname, "dist"), { recursive: true });
         copyFileSync(resolve(__dirname, "manifest.json"), resolve(__dirname, "dist/manifest.json"));
-        copyFileSync(resolve(__dirname, "src/popup.html"), resolve(__dirname, "dist/popup.html"));
         copyFileSync(resolve(__dirname, "src/styles.css"), resolve(__dirname, "dist/styles.css"));
         copyDirectory(resolve(__dirname, "dictionary"), resolve(__dirname, "dist/dictionary"));
         copyDirectory(resolve(__dirname, "icons"), resolve(__dirname, "dist/icons"));

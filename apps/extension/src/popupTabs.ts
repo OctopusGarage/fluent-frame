@@ -22,9 +22,12 @@ function failedTabResponseMessage(response: unknown): string | undefined {
 }
 
 export function createPopupTabs(deps: PopupTabsDeps) {
-  async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
-    const [tab] = await deps.tabs.query({ active: true, currentWindow: true });
-    return tab;
+  // Share concurrent reads only. A later command must see the current tab.
+  let pending: Promise<chrome.tabs.Tab | undefined> | undefined;
+  function activeTab() {
+    return pending ??= deps.tabs.query({ active: true, currentWindow: true })
+      .then(([tab]) => tab)
+      .finally(() => { pending = undefined; });
   }
 
   async function sendActiveTabMessage(message: unknown, pendingMessage: string, successMessage: string): Promise<void> {

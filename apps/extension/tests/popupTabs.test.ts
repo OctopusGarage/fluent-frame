@@ -2,6 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 import { createPopupTabs } from "../src/popupTabs.js";
 
 describe("createPopupTabs", () => {
+  it("shares concurrent startup reads but re-queries for later actions and after failures", async () => {
+    const query = vi.fn().mockRejectedValueOnce(new Error("tab closed"))
+      .mockResolvedValueOnce([{ id: 7, url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }])
+      .mockResolvedValueOnce([{ id: 8 }]);
+    const sendMessage = vi.fn().mockResolvedValue({ ok: true });
+    const popup = createPopupTabs({ tabs: { query, sendMessage } as unknown as typeof chrome.tabs, setStatus: vi.fn() });
+    await popup.readTask();
+    await Promise.all([popup.videoTitle(), popup.readTask(), popup.readLiveState()]);
+    expect(query).toHaveBeenCalledTimes(2);
+    await popup.togglePane();
+    expect(sendMessage).toHaveBeenLastCalledWith(8, { type: "popupTogglePanel" });
+  });
+
   it("shows immediate feedback when generation is clicked", async () => {
     const setStatus = vi.fn();
     const tabs = {

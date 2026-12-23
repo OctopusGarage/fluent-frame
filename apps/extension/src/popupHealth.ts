@@ -58,9 +58,14 @@ export function createPopupHealth(deps: PopupHealthDeps) {
     target.dataset.state = healthy ? "ok" : "missing";
   }
 
-  async function refresh(): Promise<void> {
+  let revision = 0;
+  async function refresh(automatic = false): Promise<void> {
+    const current = ++revision;
     try {
-      const response = (await deps.runtime.sendMessage({ type: "healthCheck" })) as PopupHealthResponse;
+      const response = (await deps.runtime.sendMessage(
+        automatic ? { type: "healthCheck", allowCached: true } : { type: "healthCheck" },
+      )) as PopupHealthResponse;
+      if (current !== revision) return;
       if (!response?.ok || response.type !== "health") {
         readiness(false);
         if (response?.code === "BAD_REQUEST") {
@@ -108,6 +113,7 @@ export function createPopupHealth(deps: PopupHealthDeps) {
           : "Check the helper and selected provider.",
       );
     } catch {
+      if (current !== revision) return;
       readiness(false);
       setHealthLine("native-host", "Native host", false, "not connected");
       setHealthLine("yt-dlp", "yt-dlp", false, "");
@@ -118,5 +124,8 @@ export function createPopupHealth(deps: PopupHealthDeps) {
 
   return {
     refresh,
+    checkOnOpen() {
+      if (!revision) void refresh(true);
+    },
   };
 }

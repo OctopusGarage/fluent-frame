@@ -40,7 +40,7 @@ type NativeBackgroundMessage =
   | { type: "cancelQueueJob"; jobId: unknown; claimId: unknown }
   | { type: "removeQueueJob"; jobId: unknown }
   | { type: "retryQueueJob"; jobId: unknown }
-  | { type: "healthCheck" }
+  | { type: "healthCheck"; allowCached?: boolean }
   | { type: "getPersonalNotes" }
   | { type: "savePersonalNotes"; notes: unknown }
   | { type: "processCurrentVideo"; videoId: unknown; regenerate?: boolean; refreshSource?: boolean };
@@ -59,8 +59,9 @@ function forwardNativeRequest(
   runtime: NativeMessageRuntime,
   request: HostRequest,
   sendResponse: (response: HostResponse) => void,
+  allowCached = false,
 ): true {
-  sendNativeRequest(runtime, request).then(sendResponse, (error) => {
+  sendNativeRequest(runtime, request, allowCached).then(sendResponse, (error) => {
     const extensionError = normalizeExtensionError(error);
     sendResponse(createErrorResponse(request.id, extensionError.code, extensionError.message));
   });
@@ -120,8 +121,8 @@ const nativeMessageHandlers = {
   retryQueueJob: (runtime, message, sendResponse) => {
     return forwardCreatedNativeRequest(runtime, () => createRetryQueueJobRequest(message.jobId), sendResponse);
   },
-  healthCheck: (runtime, _message, sendResponse) => {
-    return forwardNativeRequest(runtime, createHealthCheckRequest(), sendResponse);
+  healthCheck: (runtime, message, sendResponse) => {
+    return forwardNativeRequest(runtime, createHealthCheckRequest(), sendResponse, message.allowCached === true);
   },
   getPersonalNotes: (runtime, _message, sendResponse) => {
     return forwardNativeRequest(runtime, createGetPersonalNotesRequest(), sendResponse);

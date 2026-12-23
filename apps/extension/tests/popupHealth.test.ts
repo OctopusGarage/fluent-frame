@@ -11,6 +11,23 @@ function renderHealthDom(): void {
 }
 
 describe("createPopupHealth", () => {
+  it("never lets a late automatic check overwrite a manual refresh", async () => {
+    renderHealthDom();
+    let finish!: (value: unknown) => void;
+    const sendMessage = vi.fn().mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValue({ ok: false, code: "BAD_REQUEST", message: "New settings" });
+    const setStatus = vi.fn();
+    const health = createPopupHealth({ doc: document, runtime: { sendMessage }, setStatus });
+    health.checkOnOpen();
+    expect(sendMessage).toHaveBeenCalledWith({ type: "healthCheck", allowCached: true });
+    await health.refresh();
+    health.checkOnOpen();
+    finish({ ok: false });
+    await Promise.resolve();
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(setStatus).toHaveBeenCalledExactlyOnceWith("New settings");
+  });
+
   it("renders healthy native host checks", async () => {
     renderHealthDom();
     const setStatus = vi.fn();

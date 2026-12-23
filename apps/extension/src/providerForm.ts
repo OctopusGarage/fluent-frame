@@ -1,4 +1,4 @@
-import { readTranslationPreference } from "./translationPreference.js";
+import { translationPreference } from "./translationPreference.js";
 import { parseTranslation, type Translation } from "@fluent-frame/shared";
 import type { TranslatorWindow } from "./browserTranslator.js";
 
@@ -16,7 +16,22 @@ export async function bindProviders(status: (text: string) => void) {
   let saved: Translation | undefined;
   let invalid = false;
   try {
-    saved = await readTranslationPreference();
+    const { translation, sportsLookup } = await chrome.storage.local.get(["translation", "sportsLookup"]);
+    const sports = document.querySelector<HTMLInputElement>("#sports-lookup")!;
+    sports.checked = sportsLookup === true;
+    sports.disabled = false;
+    sports.onchange = async () => {
+      sports.disabled = true;
+      try {
+        await chrome.storage.local.set({ sportsLookup: sports.checked });
+      } catch {
+        sports.checked = !sports.checked;
+        status("Cannot save sports settings");
+      } finally {
+        sports.disabled = false;
+      }
+    };
+    saved = translationPreference(translation);
   } catch {
     invalid = true;
     status("Invalid settings. Choose a provider and apply again.");

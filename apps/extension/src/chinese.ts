@@ -209,7 +209,7 @@ const labels: Record<string, string> = {
   "Reset layout": "重置布局",
   "Look up football and NBA players": "查询足球和 NBA 比赛球员名单",
   "Shares team identifiers with SportScore for AI captions. Regenerate to update existing captions.": "仅向 SportScore 发送球队标识，辅助 AI 校对人名。已有字幕需重新生成。",
-  "Cannot read sports settings": "读取赛事设置失败",
+  "Could not open view. Please try again.": "无法打开此页面，请重试。",
   "Cannot save sports settings": "保存赛事设置失败",
   "Setup & diagnostics": "设置与诊断",
   "Setup status": "配置状态",

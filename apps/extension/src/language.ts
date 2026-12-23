@@ -94,6 +94,7 @@ function installLanguage(picker: HTMLSelectElement) {
     }
   });
   function apply(value: unknown) {
+    const previous = language;
     language = value === "zh-CN" ? "zh-CN" : "en";
     picker.value = language;
     observer.disconnect();
@@ -104,7 +105,7 @@ function installLanguage(picker: HTMLSelectElement) {
     }
     for (const root of roots) {
       if (!popup) root.lang = language;
-      scan(root);
+      if (previous !== "en" || language !== "en") scan(root);
       if (language !== "en") observer.observe(root, { childList: true, subtree: true, attributeFilter: attributes });
     }
   }

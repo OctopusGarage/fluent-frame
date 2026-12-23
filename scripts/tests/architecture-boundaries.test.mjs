@@ -513,14 +513,16 @@ test("extension native client does not re-export request-id helpers", () => {
 test("extension popup entrypoint delegates queue and active-tab workflows to popup modules", () => {
   const popupPath = resolve(repoRoot, "apps/extension/src/popup.ts");
   const source = readFileSync(popupPath, "utf8");
-  const runtimeSpecifiers = findRuntimeImportSpecifiers(source);
+  assert.match(source, /import\("\.\/popupViews\.js"\)/);
+  const views = readFileSync(resolve(repoRoot, "apps/extension/src/popupViews.ts"), "utf8");
+  const runtimeSpecifiers = findRuntimeImportSpecifiers(views);
 
   assert.ok(runtimeSpecifiers.includes("./popupQueue.js"));
-  assert.ok(runtimeSpecifiers.includes("./popupTabs.js"));
-  assert.ok(!runtimeSpecifiers.includes("./youtubeUrl.js"));
-  assert.doesNotMatch(source, /chrome\.tabs\.(?:query|sendMessage)\(/);
-  assert.doesNotMatch(source, /chrome\.runtime\.sendMessage\(\s*\{\s*type:\s*["'](?:getQueue|enqueueVideo|removeQueueJob|retryQueueJob)["']/);
-  assert.doesNotMatch(source, /enqueue-url-form|extractYoutubeVideoIdFromUrl/);
+  assert.ok(findRuntimeImportSpecifiers(source).includes("./popupTabs.js"));
+  assert.ok(![...runtimeSpecifiers, ...findRuntimeImportSpecifiers(source)].includes("./youtubeUrl.js"));
+  assert.doesNotMatch(source + views, /chrome\.tabs\.(?:query|sendMessage)\(/);
+  assert.doesNotMatch(source + views, /chrome\.runtime\.sendMessage\(\s*\{\s*type:\s*["'](?:getQueue|enqueueVideo|removeQueueJob|retryQueueJob)["']/);
+  assert.doesNotMatch(source + views, /enqueue-url-form|extractYoutubeVideoIdFromUrl/);
 });
 
 test("extension popup entrypoint delegates health checks to popup health module", () => {
@@ -536,11 +538,13 @@ test("extension popup entrypoint delegates health checks to popup health module"
 test("extension popup entrypoint delegates subtitle library workflows to popup library module", () => {
   const popupPath = resolve(repoRoot, "apps/extension/src/popup.ts");
   const source = readFileSync(popupPath, "utf8");
-  const runtimeSpecifiers = findRuntimeImportSpecifiers(source);
+  assert.match(source, /import\("\.\/popupViews\.js"\)/);
+  const views = readFileSync(resolve(repoRoot, "apps/extension/src/popupViews.ts"), "utf8");
+  const runtimeSpecifiers = findRuntimeImportSpecifiers(views);
 
   assert.ok(runtimeSpecifiers.includes("./popupLibrary.js"));
-  assert.doesNotMatch(source, /chrome\.runtime\.sendMessage\(\s*\{\s*type:\s*["']listCachedVideos["']/);
-  assert.doesNotMatch(source, /subtitle-library-(?:summary|list)|listCachedVideos/);
+  assert.doesNotMatch(source + views, /chrome\.runtime\.sendMessage\(\s*\{\s*type:\s*["']listCachedVideos["']/);
+  assert.doesNotMatch(source + views, /subtitle-library-(?:summary|list)|listCachedVideos/);
 });
 
 test("extension content script delegates native personal-notes transport", () => {

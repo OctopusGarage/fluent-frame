@@ -530,10 +530,19 @@ test("loads on YouTube SPA navigation and renders subtitles through native messa
     await expect(page.getByRole("button", { name: "Reset page pane layout" })).toBeVisible();
     if (process.env.FF_UI_EVAL) await page.setViewportSize({ width: 380, height: 600 });
     await expect(page.locator("#status")).toContainText("ready");
+    const libraryBound = () => page.locator("#save-form").evaluate(form => form.onsubmit !== null);
+    expect(await libraryBound()).toBe(false);
     await evaluateSurface(page, "popup-native", "body");
     await page.locator("#setup summary").press("Enter");
     await evaluateSurface(page, "popup-diagnostics", "body");
     await page.locator("#setup summary").press("Enter");
+    // Changing one's mind during the dynamic import must leave Translate selected.
+    await page.evaluate(() => {
+      document.querySelector<HTMLButtonElement>('[aria-controls="library"]')!.click();
+      document.querySelector<HTMLButtonElement>('[aria-controls="translate"]')!.click();
+    });
+    await expect.poll(libraryBound).toBe(true);
+    await expect(page.locator("#translate")).toBeVisible();
     await page.locator('[aria-controls="library"]').click();
     await expect(page.locator("#saved-list a")).toHaveAttribute("href", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
     await page.locator("#save-url").fill("https://youtu.be/dQw4w9WgXcQ");

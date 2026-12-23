@@ -114,16 +114,47 @@ async function configuredRequest(request: HostRequest): Promise<NativeRequest> {
   };
 }
 
-export async function sendNativeRequest(runtime: NativeClientRuntime, request: HostRequest): Promise<HostResponse> {
+// One short-lived result per worker. Key by the configured host payload so
+// changing a model profile cannot reuse the previous profile's diagnostics.
+const healthChecks = new WeakMap<NativeClientRuntime, {
+  key: string;
+  expires: number;
+  result: Promise<HostResponse>;
+}>();
+
+export async function sendNativeRequest(
+  runtime: NativeClientRuntime, request: HostRequest, allowCached = false,
+): Promise<HostResponse> {
   const wire = typeof chrome !== "undefined" && chrome.storage?.local ? await configuredRequest(request) : request;
+  if (request.type !== "healthCheck") return sendWire(runtime, wire, request.id);
+  const key = JSON.stringify("translation" in wire ? wire.translation : null);
+  const cached = healthChecks.get(runtime);
+  if (allowCached && cached?.key === key && cached.expires > Date.now()) {
+    return { ...await cached.result, id: request.id };
+  }
+  const result = sendWire(runtime, wire, request.id);
+  healthChecks.set(runtime, { key, expires: Date.now() + 15_000, result });
+  try {
+    const response = await result;
+    const healthy = response.ok && response.type === "health" && response.health.checks.ytDlp &&
+      response.health.checks[response.health.agent];
+    if (!healthy && healthChecks.get(runtime)?.result === result) healthChecks.delete(runtime);
+    return response;
+  } catch (error) {
+    if (healthChecks.get(runtime)?.result === result) healthChecks.delete(runtime);
+    throw error;
+  }
+}
+
+function sendWire(runtime: NativeClientRuntime, wire: NativeRequest, id: string): Promise<HostResponse> {
   return new Promise((resolve) => {
     runtime.sendNativeMessage(NATIVE_HOST_NAME, wire, (response) => {
       const error = runtime.lastError;
       if (error) {
-        resolve(createErrorResponse(request.id, "NATIVE_HOST_UNAVAILABLE", error.message ?? "Native host unavailable"));
+        resolve(createErrorResponse(id, "NATIVE_HOST_UNAVAILABLE", error.message ?? "Native host unavailable"));
         return;
       }
-      resolve(normalizeNativeResponse(request.id, response));
+      resolve(normalizeNativeResponse(id, response));
     });
   });
 }
